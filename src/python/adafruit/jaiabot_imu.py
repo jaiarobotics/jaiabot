@@ -70,13 +70,13 @@ def do_port_loop(imu: IMU, wave_analyzer: AccelerationAnalyzer):
             return
         else:
             imu_data = reading.convertToIMUData()
-            wave_analyzer.addIMUData(imu_data)
+            # wave_analyzer.addIMUData(imu_data)
 
-            if wave_analyzer._sampling_for_wave_height:
-                imu_data.significant_wave_height = wave_analyzer.getSignificantWaveHeight()
+            # if wave_analyzer._sampling_for_wave_height:
+            #     imu_data.significant_wave_height = wave_analyzer.getSignificantWaveHeight()
 
-            if wave_analyzer._sampling_for_bottom_characterization:
-                imu_data.max_acceleration = wave_analyzer.getMaximumAcceleration()
+            # if wave_analyzer._sampling_for_bottom_characterization:
+            #     imu_data.max_acceleration = wave_analyzer.getMaximumAcceleration()
 
             imu_data.imu_type = args.device_type
 
