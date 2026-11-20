@@ -63,6 +63,9 @@ docker_run -t ${image_name} ./scripts/build/container-build.sh "${build_dir}"
 echo "🟢 Cleaning old library files"
 docker_run -t ${image_name} ./scripts/build/clean-lib-directory.py
 
+# The container builds as root; the per-target debconf selections are written here as this user
+docker_run ${image_name} chown -R "$(id -u):$(id -g)" "${build_dir}"
+
 # The targets must have the same goby and dccl versions as the image the binaries were built against.
 # The image can hold a package for both the build and the target architecture.
 image_package_version() {
@@ -102,7 +105,8 @@ for remote in "$@"; do
         exit 1
     fi
 
-    rsync -za --force --relative --delete --exclude node_modules/ --exclude venv/ \
+    # Python services running as root leave root-owned __pycache__ on the target that rsync can't delete
+    rsync -za --force --relative --delete --exclude node_modules/ --exclude venv/ --exclude __pycache__/ \
           ./${build_dir}/bin ./${build_dir}/include ./${build_dir}/share/ ./${build_dir}/lib \
           ./${selections} ./config ./scripts ./src/sh \
           ${botuser}@"${remote}":/home/${botuser}/jaiabot/
