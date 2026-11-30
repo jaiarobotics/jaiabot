@@ -63,12 +63,17 @@ docker_run -t ${image_name} ./scripts/build/container-build.sh "${build_dir}"
 echo "🟢 Cleaning old library files"
 docker_run -t ${image_name} ./scripts/build/clean-lib-directory.py
 
-# The targets must have the same goby and dccl versions as the image the binaries were built against
+# The container builds as root; the per-target debconf selections are written here as this user
+docker_run ${image_name} chown -R "$(id -u):$(id -g)" "${build_dir}"
+
+# The targets must have the same goby and dccl versions as the image the binaries were built against.
+# The image can hold a package for both the build and the target architecture.
 image_package_version() {
-    docker_run ${image_name} dpkg-query -W -f='${Version}' "$1" | sed 's/~.*//'
+    docker_run ${image_name} dpkg-query -W -f='${Version}' "$1:${arch}" | sed 's/~.*//'
 }
 docker_libgoby_version=$(image_package_version libgoby3)
 docker_libdccl_version=$(image_package_version libdccl5)
+docker_runtime_packages=$(docker_run ${image_name} ./scripts/build/runtime-packages.sh "${build_dir}" "${arch}" | tr '\n' ' ')
 
 if [ $# -eq 0 ]; then
     echo "             -----------"
@@ -100,14 +105,15 @@ for remote in "$@"; do
         exit 1
     fi
 
-    rsync -za --force --relative --delete --exclude node_modules/ --exclude venv/ \
+    # Python services running as root leave root-owned __pycache__ on the target that rsync can't delete
+    rsync -za --force --relative --delete --exclude node_modules/ --exclude venv/ --exclude __pycache__/ \
           ./${build_dir}/bin ./${build_dir}/include ./${build_dir}/share/ ./${build_dir}/lib \
           ./${selections} ./config ./scripts ./src/sh \
           ${botuser}@"${remote}":/home/${botuser}/jaiabot/
 
     # Login to the target, and deploy the software
     ssh ${botuser}@"${remote}" \
-        "${remote_locale} jaiabot_repo=${repo} docker_libgoby_version=${docker_libgoby_version} docker_libdccl_version=${docker_libdccl_version} ./jaiabot/scripts/build/target-deploy.sh ${build_dir}"
+        "${remote_locale} jaiabot_repo=${repo} docker_libgoby_version=${docker_libgoby_version} docker_libdccl_version=${docker_libdccl_version} docker_runtime_packages='${docker_runtime_packages}' ./jaiabot/scripts/build/target-deploy.sh ${build_dir}"
 
     echo "When you're ready, ssh ${botuser}@${remote} and run 'sudo systemctl restart jaiabot'"
 done
