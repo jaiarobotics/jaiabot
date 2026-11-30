@@ -368,23 +368,54 @@ struct MissionManagerStateMachine
     }
     const std::string& data_offload_exclude() { return data_offload_exclude_; }
 
-    void set_motor_temperature_check(const protobuf::MotorTemperatureCheck& check)
+    // false (and unchanged) if the update would put resume_temperature above hot_temperature
+    bool set_motor_temperature_check(const protobuf::MotorTemperatureCheck& check)
     {
-        motor_temperature_check_.MergeFrom(check);
+        auto updated = motor_temperature_check_;
+        updated.MergeFrom(check);
+        if (updated.resume_temperature() > updated.hot_temperature())
+            return false;
+        motor_temperature_check_ = updated;
+        return true;
     }
     const protobuf::MotorTemperatureCheck& motor_temperature_check() const
     {
         return motor_temperature_check_;
     }
 
+    // The thermistor can't be read while the motor runs, so samples are only kept while
+    // the motor is stopped, and are cleared when it starts.
+    void set_motor_stopped(bool stopped)
+    {
+        if (stopped && !motor_stopped_since_)
+        {
+            motor_stopped_since_ = goby::time::SteadyClock::now();
+        }
+        else if (!stopped)
+        {
+            motor_stopped_since_.reset();
+            motor_temperature_samples_.clear();
+        }
+    }
+    // true once the motor has been stopped for pause_duration
+    bool motor_temperature_settled() const
+    {
+        return motor_stopped_since_ &&
+               goby::time::SteadyClock::now() - *motor_stopped_since_ >=
+                   std::chrono::seconds(motor_temperature_check_.pause_duration());
+    }
+
     void add_motor_temperature_sample(double celsius)
     {
         auto now = goby::time::SteadyClock::now();
+        last_motor_temperature_sample_time_ = now;
+        if (!motor_stopped_since_)
+            return;
         motor_temperature_samples_.push_back({now, celsius});
         while (motor_temperature_samples_.front().first < now - motor_temperature_sample_window_)
             motor_temperature_samples_.pop_front();
     }
-    void clear_motor_temperature_samples() { motor_temperature_samples_.clear(); }
+    // mean of the samples from the last few seconds with the motor stopped
     std::optional<double> mean_motor_temperature() const
     {
         auto oldest = goby::time::SteadyClock::now() - motor_temperature_sample_window_;
@@ -402,21 +433,10 @@ struct MissionManagerStateMachine
             return std::nullopt;
         return sum / count;
     }
-
-    // one result per check, matching the max_repeat of BotStatus.motor_temperature
-    void add_motor_temperature_result(double celsius)
+    // when the last thermistor reading arrived, motor running or not
+    std::optional<goby::time::SteadyClock::time_point> last_motor_temperature_sample_time() const
     {
-        motor_temperature_results_.push_back(celsius);
-        while (motor_temperature_results_.size() > 3) motor_temperature_results_.pop_front();
-    }
-    void update_latest_motor_temperature_result(double celsius)
-    {
-        if (!motor_temperature_results_.empty())
-            motor_temperature_results_.back() = celsius;
-    }
-    const std::deque<double>& motor_temperature_results() const
-    {
-        return motor_temperature_results_;
+        return last_motor_temperature_sample_time_;
     }
 
   private:
@@ -465,7 +485,8 @@ struct MissionManagerStateMachine
     // averaging smooths the ADC steps, which near 140 C are about 2 C each
     const std::chrono::seconds motor_temperature_sample_window_{5};
     std::deque<std::pair<goby::time::SteadyClock::time_point, double>> motor_temperature_samples_;
-    std::deque<double> motor_temperature_results_;
+    std::optional<goby::time::SteadyClock::time_point> motor_stopped_since_;
+    std::optional<goby::time::SteadyClock::time_point> last_motor_temperature_sample_time_;
 };
 
 } // namespace statechart

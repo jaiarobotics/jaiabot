@@ -288,4 +288,7 @@ message MissionManager
 
     // starting values; the engineering settings panel can change them until the next restart
     optional jaiabot.protobuf.MotorTemperatureCheck motor_temperature_check = 103;
+
+    optional double shallow_dive_depth = 104
+        [default = 1, (dccl.field).units = { base_dimensions: "L" }];
 }

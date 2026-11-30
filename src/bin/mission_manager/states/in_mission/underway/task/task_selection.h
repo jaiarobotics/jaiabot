@@ -53,7 +53,12 @@ struct TaskSelection : boost::statechart::state<TaskSelection, Task>,
             switch (current_task->type())
             {
                 case protobuf::MissionTask::NONE: return discard_event();
-                case protobuf::MissionTask::DIVE: return transit<Dive>();
+                case protobuf::MissionTask::DIVE:
+                    // planned dives only: a manual (RC) dive starts right away
+                    if (this->machine().motor_temperature_check().enabled() &&
+                        !context<Task>().has_manual_task())
+                        return transit<MotorTemperatureCheck>();
+                    return transit<Dive>();
                 case protobuf::MissionTask::STATION_KEEP: return transit<StationKeep>();
                 case protobuf::MissionTask::SURFACE_DRIFT: return transit<SurfaceDrift>();
                 case protobuf::MissionTask::CONSTANT_HEADING: return transit<ConstantHeading>();

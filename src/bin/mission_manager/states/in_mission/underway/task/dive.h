@@ -75,6 +75,8 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
         quantity<si::length> dz(context<Dive>().dive_packet().depth_achieved_with_units());
         quantity<si::velocity> vz = dz / dt;
         dive_packet().set_dive_rate_with_units(vz);
+        dive_packet().set_shallow_dive(dive_packet().bottom_dive() &&
+                                       dz < cfg().shallow_dive_depth_with_units());
 
         // ensure we don't exceed the bounds on the DCCL repeated field
         const auto max_measurement_size = dive_packet()

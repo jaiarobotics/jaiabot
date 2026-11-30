@@ -131,19 +131,21 @@ message MotorTemperatureCheck
 
     optional bool enabled = 1 [default = false];
 
-    // driving time between checks; time spent stopped, diving or drifting doesn't count
-    optional uint32 check_interval = 2 [
-        default = 120,
+    // longest the bot station keeps at a dive waypoint waiting for the motor to cool;
+    // after this it dives anyway
+    optional uint32 max_station_keep_time = 2 [
+        default = 300,
         (dccl.field) = { min: 10 max: 3600 units { base_dimensions: "T" } }
     ];
 
+    // time the motor must be stopped before the thermistor reading is used
     optional uint32 pause_duration = 3 [
-        default = 10,
+        default = 2,
         (dccl.field) = { min: 1 max: 300 units { base_dimensions: "T" } }
     ];
 
-    // celsius: at or above hot_temperature the bot stays stopped until the reading
-    // falls to resume_temperature
+    // celsius: at or above hot_temperature the bot station keeps at the dive waypoint
+    // until the reading falls to resume_temperature
     optional double hot_temperature = 4
         [default = 115, (dccl.field) = { min: 0 max: 150 precision: 0 }];
     optional double resume_temperature = 5

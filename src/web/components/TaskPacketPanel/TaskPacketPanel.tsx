@@ -104,6 +104,12 @@ export default function TaskPacketPanel(props: Props) {
                         <div className="label">Bottom Dive:</div>
                         <div>{taskPacket.dive.bottom_dive ? "Yes" : "No"}</div>
                         <div className="line-break"></div>
+                        <div className="label">Motor Hot:</div>
+                        <div>{taskPacket.dive.motor_temperature_high ? "Yes" : "No"}</div>
+                        <div className="line-break"></div>
+                        <div className="label">Shallow Dive:</div>
+                        <div>{taskPacket.dive.shallow_dive ? "Yes" : "No"}</div>
+                        <div className="line-break"></div>
                         <div className="label">Start Time:</div>
                         <div>{startTime}</div>
                         <div className="line-break"></div>

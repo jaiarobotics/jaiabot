@@ -56,9 +56,15 @@ namespace middleware = goby::middleware;
 // Main thread
 void jaiabot::apps::MissionManager::initialize()
 {
+    const auto& check = cfg().motor_temperature_check();
+    if (check.resume_temperature() > check.hot_temperature())
+        glog.is_die() && glog << "motor_temperature_check: resume_temperature ("
+                              << check.resume_temperature()
+                              << ") must not be above hot_temperature (" << check.hot_temperature()
+                              << ")" << std::endl;
+
     machine_.reset(new statechart::MissionManagerStateMachine(*this));
     machine_->initiate();
-    last_motor_temperature_check_loop_ = goby::time::SteadyClock::now();
 }
 
 void jaiabot::apps::MissionManager::finalize()
@@ -288,6 +294,7 @@ jaiabot::apps::MissionManager::MissionManager()
             {
                 statechart::EvMotorStopped ev;
                 ev.is_motor_stopped = arduino_response.motor() == 1500;
+                machine_->set_motor_stopped(ev.is_motor_stopped);
                 machine_->process_event(ev);
             }
         });
@@ -295,8 +302,7 @@ jaiabot::apps::MissionManager::MissionManager()
     interprocess().subscribe<jaiabot::groups::motor_status>(
         [this](const jaiabot::protobuf::Motor& motor)
         {
-            if (motor.thermistor().has_temperature() &&
-                machine_->state() == protobuf::IN_MISSION__PAUSE__CHECK_MOTOR_TEMPERATURE)
+            if (motor.thermistor().has_temperature())
                 machine_->add_motor_temperature_sample(motor.thermistor().temperature());
         });
 
@@ -416,9 +422,12 @@ jaiabot::apps::MissionManager::MissionManager()
             {
                 machine_->set_bottom_depth_safety_params(command.bottom_depth_safety_params());
             }
-            if (command.has_motor_temperature_check())
+            if (command.has_motor_temperature_check() &&
+                !machine_->set_motor_temperature_check(command.motor_temperature_check()))
             {
-                machine_->set_motor_temperature_check(command.motor_temperature_check());
+                glog.is_warn() && glog << "Ignoring motor temperature check update: "
+                                          "resume_temperature is above hot_temperature"
+                                       << std::endl;
             }
 
             // Publish only when we get a query for status
@@ -455,7 +464,7 @@ jaiabot::apps::MissionManager::MissionManager()
                 const auto& check = machine_->motor_temperature_check();
                 auto& reported_check = *engineering_status.mutable_motor_temperature_check();
                 reported_check.set_enabled(check.enabled());
-                reported_check.set_check_interval(check.check_interval());
+                reported_check.set_max_station_keep_time(check.max_station_keep_time());
                 reported_check.set_pause_duration(check.pause_duration());
                 reported_check.set_hot_temperature(check.hot_temperature());
                 reported_check.set_resume_temperature(check.resume_temperature());
@@ -732,7 +741,6 @@ void jaiabot::apps::MissionManager::loop()
     }
 
     check_forward_progress();
-    check_motor_temperature();
 
     machine_->process_event(statechart::EvLoop());
 }
@@ -751,9 +759,6 @@ void jaiabot::apps::MissionManager::publish_mission_report(protobuf::MissionStat
         report.set_command_from_hub_id(machine_->hub_id());
         report.set_mission_command_time(machine_->mission_command_time());
     }
-
-    for (double celsius : machine_->motor_temperature_results())
-        report.add_motor_temperature(celsius);
 
     // Relay the repeat_index
     if (in_mission && in_mission->goal_index() != statechart::InMission::RECOVERY_GOAL_INDEX)
@@ -1249,33 +1254,6 @@ void jaiabot::apps::MissionManager::check_forward_progress()
         // otherwise bump forward the timeout
         glog.is_debug2() && glog << "Forward progress timeout reset" << std::endl;
         fwd_progress_data_.no_forward_progress_timeout = now + trigger_seconds;
-    }
-}
-
-void jaiabot::apps::MissionManager::check_motor_temperature()
-{
-    auto now = goby::time::SteadyClock::now();
-    auto since_last_loop = now - last_motor_temperature_check_loop_;
-    last_motor_temperature_check_loop_ = now;
-
-    const auto& check = machine_->motor_temperature_check();
-    if (!check.enabled())
-    {
-        driving_since_motor_temperature_check_ = goby::time::SteadyClock::duration::zero();
-        return;
-    }
-
-    bool is_driving =
-        machine_->setpoint_type() == protobuf::SETPOINT_IVP_HELM &&
-        fwd_progress_data_.latest_desired_speed > 0 * boost::units::si::meters_per_second;
-    if (!is_driving)
-        return;
-
-    driving_since_motor_temperature_check_ += since_last_loop;
-    if (driving_since_motor_temperature_check_ >= std::chrono::seconds(check.check_interval()))
-    {
-        driving_since_motor_temperature_check_ = goby::time::SteadyClock::duration::zero();
-        machine_->process_event(statechart::EvCheckMotorTemperature());
     }
 }
 

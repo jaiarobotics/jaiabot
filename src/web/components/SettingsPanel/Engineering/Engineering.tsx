@@ -28,7 +28,7 @@ enum EngineeringInputs {
     AFTER_DIVE_GPS_FIX_CHECKS = "update-after-dive-gps-fix-checks",
     RF_DISABLE_TIMEOUT = "update-rf-disable-time",
     MOTOR_TEMPERATURE_CHECK_ENABLED = "update-motor-temperature-check-enabled",
-    MOTOR_TEMPERATURE_CHECK_INTERVAL = "update-motor-temperature-check-interval",
+    MOTOR_TEMPERATURE_MAX_STATION_KEEP_TIME = "update-motor-temperature-max-station-keep-time",
     MOTOR_TEMPERATURE_PAUSE_DURATION = "update-motor-temperature-pause-duration",
     MOTOR_HOT_TEMPERATURE = "update-motor-hot-temperature",
     MOTOR_RESUME_TEMPERATURE = "update-motor-resume-temperature",
@@ -36,7 +36,7 @@ enum EngineeringInputs {
 
 // must match the DCCL bounds of MotorTemperatureCheck in engineering.proto
 const motorTemperatureCheckBounds = {
-    check_interval: { min: 10, max: 3600 },
+    max_station_keep_time: { min: 10, max: 3600 },
     pause_duration: { min: 1, max: 300 },
     hot_temperature: { min: 0, max: 150 },
     resume_temperature: { min: 0, max: 150 },
@@ -199,8 +199,8 @@ export default function Engineering() {
             enabled:
                 getEngineeringInputValue(EngineeringInputs.MOTOR_TEMPERATURE_CHECK_ENABLED) ===
                 "true",
-            check_interval: Number(
-                getEngineeringInputValue(EngineeringInputs.MOTOR_TEMPERATURE_CHECK_INTERVAL),
+            max_station_keep_time: Number(
+                getEngineeringInputValue(EngineeringInputs.MOTOR_TEMPERATURE_MAX_STATION_KEEP_TIME),
             ),
             pause_duration: Number(
                 getEngineeringInputValue(EngineeringInputs.MOTOR_TEMPERATURE_PAUSE_DURATION),
@@ -219,6 +219,14 @@ export default function Engineering() {
                 error(`Bot ${botID} not updated: ${field} must be between ${min} and ${max}`);
                 return null;
             }
+        }
+
+        if (motorTemperatureCheck.resume_temperature > motorTemperatureCheck.hot_temperature) {
+            error(
+                `Bot ${botID} not updated: Resume Temp (${motorTemperatureCheck.resume_temperature} °C) ` +
+                    `must not be higher than Hot Temp (${motorTemperatureCheck.hot_temperature} °C)`,
+            );
+            return null;
         }
 
         return motorTemperatureCheck;
@@ -510,12 +518,12 @@ function MotorTemperatureCheckTable(props: Props) {
         <table>
             <tbody>
                 <tr>
-                    <td>Current Motor Temp Check</td>
+                    <td>Current Pre-Dive Motor Temp Check</td>
                     <td>{check.enabled ? "On" : "Off"}</td>
                 </tr>
                 <tr>
-                    <td>Current Check Interval (s)</td>
-                    <td>{check.check_interval ?? "-"}</td>
+                    <td>Current Max Station Keep (s)</td>
+                    <td>{check.max_station_keep_time ?? "-"}</td>
                 </tr>
                 <tr>
                     <td>Current Pause Duration (s)</td>
@@ -530,7 +538,7 @@ function MotorTemperatureCheckTable(props: Props) {
                     <td>{check.resume_temperature ?? "-"}</td>
                 </tr>
                 <tr>
-                    <td>Update Motor Temp Check</td>
+                    <td>Update Pre-Dive Motor Temp Check</td>
                     <td>
                         <select
                             id={EngineeringInputs.MOTOR_TEMPERATURE_CHECK_ENABLED}
@@ -542,9 +550,9 @@ function MotorTemperatureCheckTable(props: Props) {
                     </td>
                 </tr>
                 {numberRow(
-                    "Update Check Interval (s)",
-                    EngineeringInputs.MOTOR_TEMPERATURE_CHECK_INTERVAL,
-                    "check_interval",
+                    "Update Max Station Keep (s)",
+                    EngineeringInputs.MOTOR_TEMPERATURE_MAX_STATION_KEEP_TIME,
+                    "max_station_keep_time",
                 )}
                 {numberRow(
                     "Update Pause Duration (s)",

@@ -32,3 +32,31 @@ test("Shows the task packet's start and end as month/day/year", () => {
     expect(screen.getByText("10:21 10/29/2026")).toBeInTheDocument();
     expect(screen.getByText("10:25 10/29/2026")).toBeInTheDocument();
 });
+
+test("Shows whether a dive was flagged as motor hot or shallow", () => {
+    const startMicros = new Date(2026, 10, 30, 9, 0).getTime() * 1_000;
+    const taskPacket = {
+        bot_id: 1,
+        start_time: startMicros,
+        end_time: startMicros + 60_000_000,
+        dive: {
+            depth_achieved: 0.6,
+            dive_rate: 0.2,
+            bottom_dive: false,
+            motor_temperature_high: true,
+            shallow_dive: true,
+        },
+    } as unknown as TaskPacket;
+    const taskPackets = { getTaskPacket: () => taskPacket } as unknown as TaskPackets;
+
+    render(
+        <TaskPacketPanel
+            taskPackets={taskPackets}
+            selectedTaskPacket={{ botID: 1, startTime: startMicros, type: MapFeatureTypes.DIVE }}
+        />,
+    );
+
+    expect(screen.getByText("Motor Hot:").nextSibling).toHaveTextContent("Yes");
+    expect(screen.getByText("Shallow Dive:").nextSibling).toHaveTextContent("Yes");
+    expect(screen.getByText("Bottom Dive:").nextSibling).toHaveTextContent("No");
+});

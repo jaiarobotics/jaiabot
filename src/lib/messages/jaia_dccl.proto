@@ -153,11 +153,11 @@ message CommandForHub
 message BotStatus
 {
     /*
-    Actual maximum size of message: 58 bytes / 464 bits
+    Actual maximum size of message: 48 bytes / 384 bits
         dccl.id head...........................8
         user head..............................0
-        body.................................452
-        padding to full byte...................4
+        body.................................369
+        padding to full byte...................7
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {
@@ -382,11 +382,6 @@ message BotStatus
         },
         (jaia.field).rest_api.presence = GUARANTEED
     ];
-
-    // celsius, one per motor temperature check, oldest first. The motor
-    // thermistor can only be read with the motor stopped.
-    repeated double motor_temperature = 60
-        [(dccl.field) = { max_repeat: 3 min: -50 max: 150 precision: 0 }];
 
     optional uint64 mission_command_time = 71 [
         (dccl.field) = {
@@ -622,6 +617,11 @@ message DivePacket
 
     optional SubsurfaceCurrentVector subsurface_current = 21
         [(jaia.field).rest_api.presence = GUARANTEED];
+
+    // the pre-dive motor temperature check timed out with the motor still hot
+    optional bool motor_temperature_high = 22;
+    // a bottom dive whose depth_achieved was less than the mission manager's shallow_dive_depth
+    optional bool shallow_dive = 23;
 }
 
 message StormCTDProfile
@@ -666,11 +666,11 @@ message StormCTDProfile
 message TaskPacket
 {
     /*
-        Actual maximum size of message: 224 bytes / 1792 bits
+        Actual maximum size of message: 225 bytes / 1800 bits
             dccl.id head..........................16
             user head..............................0
-            body................................1776
-            padding to full byte...................0
+            body................................1780
+            padding to full byte...................4
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {

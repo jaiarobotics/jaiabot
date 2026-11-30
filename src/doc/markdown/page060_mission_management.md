@@ -43,6 +43,10 @@ The goal is to keep the state machine as simple as possible while still supporti
 				- SurfaceDrift: Bot is drifting to estimate currents.
 				- ConstantHeading: Bot is driving on a constant heading for a certain time.
 			* ConstantHeading: Bot is driving on a constant heading for a certain time.
+
+*This section written by Claude*
+
+			* MotorTemperatureCheck: Before a planned dive, when the pre-dive motor temperature check is on, the bot station keeps at the dive waypoint and reads the motor thermistor once the motor command has been off for `pause_duration` (default 2 s). Below `hot_temperature` it dives straight away. Otherwise it raises the `WARNING__VEHICLE__MOTOR_TEMPERATURE_HIGH` warning and station keeps until the reading falls to `resume_temperature`, or until `max_station_keep_time` (default 300 s), then clears the warning and dives. A dive that starts after timing out with the motor still hot has `motor_temperature_high` set in its DivePacket, and a bottom dive shallower than the mission manager's `shallow_dive_depth` (default 1 m) has `shallow_dive` set. With no reading, or a reading stuck at an end of the thermistor table (-39.4 °C or 177 °C, also reported by jaiabot_health as `WARNING__MOTOR_THERMISTOR_FAULT`), it dives without waiting. Manual (RC) dives are not checked. The settings come from the mission manager config's `motor_temperature_check` and can be changed in the engineering settings panel until the next restart. A `resume_temperature` above `hot_temperature` is refused: by the panel, by the bot for an engineering command (which it ignores), and at startup for the config.
 			* ...: Can be expanded in the future for other types of Tasks.
 		+ Recovery: Bot is returning to a safe location for recovery.
 			* Transit: Bot is transiting to the recovery location.
@@ -56,10 +60,6 @@ The goal is to keep the state machine as simple as possible while still supporti
 		* IMURestart: Bot is waiting (on the surface) for the IMU to restart.
 		* Manual: Operator has commanded the bot to pause its mission.
         * ResolveNoForwardProgress: Bot is not moving forward when it should be. Attempt to resolve this issue.
-
-*This section written by Claude*
-
-        * CheckMotorTemperature: Bot has stopped to read the motor temperature, which can only be read with the motor stopped, and stays stopped while the motor is too hot. Off unless enabled in the mission manager config or the engineering settings panel.
 - PostDeployment: To be performed after the bot is in the water. (Use Cases: "Post Mission")
 	+ Recovered: Bot has been recovered.
 	+ DataOffload: Hub is downloading data from Bot.

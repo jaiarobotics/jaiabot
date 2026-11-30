@@ -82,6 +82,13 @@ jaiabot::apps::MotorStatusThread::MotorStatusThread(const jaiabot::config::Motor
                 status_.mutable_thermistor()->set_voltage(voltage);
 
                 last_motor_thermistor_report_time_ = goby::time::SteadyClock::now();
+
+                bool clamped = !(resistance > resistance_to_temperature_.begin()->first &&
+                                 resistance < resistance_to_temperature_.rbegin()->first);
+                if (!clamped)
+                    thermistor_clamped_since_.reset();
+                else if (!thermistor_clamped_since_)
+                    thermistor_clamped_since_ = last_motor_thermistor_report_time_;
             }
 
             if (arduino_response.has_motor())
@@ -147,6 +154,15 @@ void jaiabot::apps::MotorStatusThread::health(goby::middleware::protobuf::Thread
         health_state = goby::middleware::protobuf::HEALTH__DEGRADED;
         health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
             ->add_warning(protobuf::WARNING__NOT_RESPONDING__JAIABOT_ARDUINO_MOTOR_TEMP);
+    }
+    else if (thermistor_clamped_since_ &&
+             goby::time::SteadyClock::now() - *thermistor_clamped_since_ >= thermistor_fault_time_)
+    {
+        glog.is_warn() && glog << "Motor thermistor reading stuck at the end of its range"
+                               << std::endl;
+        health_state = goby::middleware::protobuf::HEALTH__DEGRADED;
+        health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
+            ->add_warning(protobuf::WARNING__MOTOR_THERMISTOR_FAULT);
     }
 
     health.set_state(health_state);

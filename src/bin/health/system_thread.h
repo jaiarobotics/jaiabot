@@ -12,6 +12,8 @@
 #ifndef JAIABOT_SRC_BIN_HEALTH_SYSTEM_THREAD_H
 #define JAIABOT_SRC_BIN_HEALTH_SYSTEM_THREAD_H
 
+#include <optional>
+
 #include <boost/units/systems/si.hpp>
 #include <goby/acomms/protobuf/modem_driver_status.pb.h>
 #include <goby/zeromq/application/multi_thread.h>
@@ -134,6 +136,9 @@ class MotorStatusThread : public HealthMonitorThread<jaiabot::config::MotorStatu
     jaiabot::protobuf::Motor status_;
     goby::time::SteadyClock::time_point last_motor_rpm_report_time_{std::chrono::seconds(0)};
     goby::time::SteadyClock::time_point last_motor_thermistor_report_time_{std::chrono::seconds(0)};
+    // a single clamped reading happens as noise while the motor runs; a fault stays clamped
+    std::optional<goby::time::SteadyClock::time_point> thermistor_clamped_since_;
+    const std::chrono::seconds thermistor_fault_time_{10};
     goby::time::SteadyClock::time_point next_motor_usage_report_time_{
         goby::time::SteadyClock::now()};
     double rpm_value_{0};
