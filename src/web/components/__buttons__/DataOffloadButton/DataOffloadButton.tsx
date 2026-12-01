@@ -53,12 +53,10 @@ export default function DataOffloadButton(props: Props) {
     const getDisabledCode = () => {
         const missionState = props.bot.getMissionStatus().missionState;
 
-        if (
-            !(
-                isCommandAvailable(Command_CommandType.RECOVERED, missionState) ||
-                isCommandAvailable(Command_CommandType.RETRY_DATA_OFFLOAD, missionState)
-            )
-        ) {
+        if (!(
+            isCommandAvailable(Command_CommandType.RECOVERED, missionState) ||
+            isCommandAvailable(Command_CommandType.RETRY_DATA_OFFLOAD, missionState)
+        )) {
             return DisabledCodes.MISSION_STATE;
         }
 
