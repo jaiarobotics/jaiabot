@@ -62,7 +62,7 @@ hub2hub_buffer
     max_queue: 160
     newest_first: false
     ttl: 600
-    value_base: 1
+    value_base: 20
 }
 
 # Active mission summaries, and the missions another hub's summary shows it
@@ -76,7 +76,8 @@ hub2hub_active_mission_buffer
     max_queue: 96
     newest_first: false
     ttl: 60
-    value_base: 0.05
+    # whole numbers 1-1000 only: the other hub gets it in Goby's DCCL subscription
+    value_base: 1
 }
 
 expected_hubs {
