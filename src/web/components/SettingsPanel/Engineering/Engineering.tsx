@@ -278,6 +278,8 @@ export default function Engineering() {
                 engineering={jaiaContext.bots.getBot(Number(selectedBotID))?.getEngineering()}
             />
             <MotorTemperatureCheckTable
+                // the inputs are uncontrolled, so remount them to load another bot's settings
+                key={selectedBotID}
                 engineering={jaiaContext.bots.getBot(Number(selectedBotID))?.getEngineering()}
             />
             <PIDGainsTable
