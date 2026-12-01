@@ -3,7 +3,7 @@
 
 #include <sstream>
 
-#include "jaiabot/utils/pressure.h"
+#include "jaiabot/utils/cpu_pressure.h"
 
 using jaiabot::utils::parse_pressure_some;
 

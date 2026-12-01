@@ -17,7 +17,7 @@ extern "C"
 #include <boost/units/systems/information/byte.hpp>
 
 #include "jaiabot/groups.h"
-#include "jaiabot/utils/pressure.h"
+#include "jaiabot/utils/cpu_pressure.h"
 
 #include "system_thread.h"
 using goby::glog;

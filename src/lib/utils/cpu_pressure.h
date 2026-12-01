@@ -1,5 +1,5 @@
-#ifndef JAIABOT_UTILS_PRESSURE_H
-#define JAIABOT_UTILS_PRESSURE_H
+#ifndef JAIABOT_UTILS_CPU_PRESSURE_H
+#define JAIABOT_UTILS_CPU_PRESSURE_H
 
 #include <istream>
 #include <sstream>
