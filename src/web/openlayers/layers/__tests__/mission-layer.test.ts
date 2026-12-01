@@ -129,7 +129,7 @@ describe("mission layer waypoint markers", () => {
         ]);
     });
 
-    test("give detours the edit-mode colour in the mission being edited", () => {
+    test("keep detours orange in the mission being edited", () => {
         const mission = addMission([
             { location: WEST },
             { location: coord(41.001, -72.003), isDetour: true },
@@ -139,7 +139,11 @@ describe("mission layer waypoint markers", () => {
 
         missionLayer.updateFeatures();
 
-        expect(markers()[1].color).toEqual(color(OpenLayersColors.EDIT));
+        expect(markers().map((marker) => marker.color)).toEqual([
+            color(OpenLayersColors.EDIT),
+            color(OpenLayersColors.DETOUR),
+            color(OpenLayersColors.EDIT),
+        ]);
     });
 
     test("leave ghost missions uncoloured", () => {
