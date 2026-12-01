@@ -61,7 +61,7 @@ task_packet_buffer {
 # a Run All of 80-waypoint missions to 10 bots (8 fragments each); a full queue
 # drops each new message. A command that can't go out within a minute expires,
 # as the bots' own command subscriptions do.
-hub2hub_buffer
+hub2hub_command_buffer
 {
     ack_required: true
     blackout_time: 0
@@ -84,9 +84,9 @@ hub2hub_status_buffer
 }
 
 # Active mission summaries, and the missions another hub's summary shows it
-# lacks. Half the share of hub2hub_buffer, and a copy that can't go out within a
-# minute expires before the next summary asks again. Sized for catching up
-# 80-waypoint missions for 10 bots.
+# lacks. Half the share of hub2hub_command_buffer, and a copy that can't go out
+# within a minute expires before the next summary asks again. Sized for
+# catching up 80-waypoint missions for 10 bots.
 hub2hub_active_mission_buffer
 {
     ack_required: true

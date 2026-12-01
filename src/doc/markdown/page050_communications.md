@@ -153,7 +153,7 @@ Five message types use this link. Goby keeps a queue for each message type, and 
 
 | Message | Carries | Queue | Settings |
 | --- | --- | --- | --- |
-| `jaiabot::protobuf::Hub2HubData` | commands, mission fragments and command results | `hub2hub_buffer` | acked, in order, expires after 60 s like the bots' own commands; the largest share of the link |
+| `jaiabot::protobuf::Hub2HubData` | commands, mission fragments and command results | `hub2hub_command_buffer` | acked, in order, expires after 60 s like the bots' own commands; the largest share of the link |
 | `jaiabot::protobuf::Hub2HubStatus` | bot status relays and hub statuses | `hub2hub_status_buffer` | sent once without acks, newest first, expires after 30 s |
 | `jaiabot::protobuf::Hub2HubActiveMissionSummary`, `jaiabot::protobuf::Hub2HubActiveMission` | each bot's active mission, for hubs catching up (see [Active missions](#active-missions) below) | `hub2hub_active_mission_buffer` | acked, in order, expires after 60 s |
 | `jaiabot::protobuf::Hub2HubTaskPacket` | task packets | `hub2hub_task_packet_buffer` | acked, newest first, up to 1000 kept for 6 h; the smallest share of the link |

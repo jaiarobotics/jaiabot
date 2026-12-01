@@ -755,7 +755,7 @@ void jaiabot::apps::HubManager::intervehicle_subscribe(int bot_id,
 void jaiabot::apps::HubManager::hub2hub_subscribe(int other_hub_id)
 {
     goby::middleware::protobuf::TransporterConfig subscriber_cfg;
-    *subscriber_cfg.mutable_intervehicle()->mutable_buffer() = cfg().hub2hub_buffer();
+    *subscriber_cfg.mutable_intervehicle()->mutable_buffer() = cfg().hub2hub_command_buffer();
     auto publisher_modem_id = jaiabot::comms::hub_modem_id(
         cfg().subnet_mask(), jaiabot::protobuf::LINK_HUB2HUB, other_hub_id);
     subscriber_cfg.mutable_intervehicle()->add_publisher_id(publisher_modem_id);
