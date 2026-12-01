@@ -1,16 +1,17 @@
 import Bot from "../../data/bots/bot";
 import { buildGhostMissions, ghostMissionFromPlan } from "../ghost-missions";
-import { MissionPlan, MissionTask_TaskType } from "@proto/jaiabot/messages/mission";
+import { MissionPlan, MissionState, MissionTask_TaskType } from "@proto/jaiabot/messages/mission";
 
 const twoWaypointPlan: MissionPlan = {
     goal: [{ location: { lat: 41.66, lon: -71.27 } }, { location: { lat: 41.67, lon: -71.27 } }],
     repeats: 3,
 };
 
-function makeBot(botID: number, plan: MissionPlan | undefined) {
+function makeBot(botID: number, plan: MissionPlan | undefined, missionState?: MissionState) {
     const bot = new Bot();
     bot.setBotID(botID);
     bot.setActiveMissionPlan(plan);
+    bot.setMissionStatus({ missionState });
     return bot;
 }
 
@@ -26,6 +27,33 @@ describe("buildGhostMissions", () => {
 
         expect([...ghostMissions.keys()]).toEqual([1]);
         expect(ghostMissions.get(1).getWaypoints()).toHaveLength(2);
+    });
+
+    test("keeps the ghost underway, paused and through recovery", () => {
+        for (const missionState of [
+            MissionState.IN_MISSION__UNDERWAY__TASK__DIVE__HOLD,
+            MissionState.IN_MISSION__PAUSE__MANUAL,
+            MissionState.IN_MISSION__UNDERWAY__RECOVERY__STATION_KEEP,
+        ]) {
+            const ghostMissions = buildGhostMissions(
+                new Map([[1, makeBot(1, twoWaypointPlan, missionState)]]),
+            );
+            expect([...ghostMissions.keys()]).toEqual([1]);
+        }
+    });
+
+    test("hides the ghost while the bot reports it has no mission", () => {
+        for (const missionState of [
+            MissionState.PRE_DEPLOYMENT__IDLE,
+            MissionState.PRE_DEPLOYMENT__WAIT_FOR_MISSION_PLAN,
+            MissionState.IN_MISSION__UNDERWAY__RECOVERY__STOPPED,
+            MissionState.POST_DEPLOYMENT__RECOVERED,
+        ]) {
+            const ghostMissions = buildGhostMissions(
+                new Map([[1, makeBot(1, twoWaypointPlan, missionState)]]),
+            );
+            expect(ghostMissions.size).toBe(0);
+        }
     });
 });
 
