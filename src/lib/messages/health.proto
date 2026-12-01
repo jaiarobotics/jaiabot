@@ -424,6 +424,15 @@ message LinuxHardwareStatus
 
         // from nproc
         optional int32 num_processors = 20;
+
+        // from /proc/pressure/cpu "some": percentage of time at least one task waited for a CPU
+        message CPUPressure
+        {
+            required float avg10 = 1;
+            required float avg60 = 2;
+            required float avg300 = 3;
+        }
+        optional CPUPressure cpu_pressure = 30;
     }
 
     message Information
