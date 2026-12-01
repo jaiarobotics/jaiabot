@@ -5,6 +5,7 @@
 
 #include <dccl/codec.h>
 
+#include "jaiabot/hub/command_comms_result.h"
 #include "jaiabot/messages/jaia_dccl.pb.h"
 
 namespace jaiabot
@@ -17,7 +18,7 @@ const std::uint64_t command_time = std::chrono::duration_cast<std::chrono::secon
                                        .count() *
                                    1000000;
 
-Command make_mission_plan()
+Command make_mission_plan(int goals = 10)
 {
     Command command;
     command.set_bot_id(1);
@@ -26,7 +27,7 @@ Command make_mission_plan()
     auto& plan = *command.mutable_plan();
     plan.set_start(MissionPlan::START_IMMEDIATELY);
     plan.set_movement(MissionPlan::TRANSIT);
-    for (int i = 0; i < 10; ++i)
+    for (int i = 0; i < goals; ++i)
     {
         auto& location = *plan.add_goal()->mutable_location();
         location.set_lat(41.6624 + 0.0002 * i);
@@ -137,6 +138,29 @@ BOOST_AUTO_TEST_CASE(mission_name_longer_than_limit_is_rejected)
 
     std::string bytes;
     BOOST_CHECK_THROW(codec.encode(&bytes, active_mission), dccl::OutOfRangeException);
+}
+
+BOOST_AUTO_TEST_CASE(command_result_for_other_hubs_fits_a_long_mission)
+{
+    CommandCommsResult result;
+    result.set_result(CommandCommsResult::SUCCESS);
+    result.set_link(LINK_WIFI);
+    *result.mutable_orig_command() = make_mission_plan(25);
+
+    Hub2HubData hub2hub_data;
+    hub2hub_data.set_hub_id(1);
+    hub2hub_data.set_time(command_time);
+    *hub2hub_data.mutable_command_comms_result() = result;
+    std::string bytes;
+    BOOST_CHECK_THROW(codec.encode(&bytes, hub2hub_data), dccl::OutOfRangeException);
+
+    *hub2hub_data.mutable_command_comms_result() = jaiabot::hub::result_for_other_hubs(result);
+    const auto received = round_trip(hub2hub_data).command_comms_result();
+    BOOST_CHECK_EQUAL(received.result(), CommandCommsResult::SUCCESS);
+    BOOST_CHECK_EQUAL(received.orig_command().bot_id(), 1);
+    BOOST_CHECK_EQUAL(received.orig_command().time(), command_time);
+    BOOST_CHECK_EQUAL(received.orig_command().type(), Command::MISSION_PLAN);
+    BOOST_CHECK(!received.orig_command().has_plan());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

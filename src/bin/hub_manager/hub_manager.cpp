@@ -50,6 +50,7 @@
 #include "jaiabot/groups.h"
 #include "jaiabot/health/health.h"
 #include "jaiabot/hub/active_mission_plans.h"
+#include "jaiabot/hub/command_comms_result.h"
 #include "jaiabot/hub/mission_name.h"
 #include "jaiabot/intervehicle.h"
 #include "jaiabot/messages/comms.pb.h"
@@ -1786,7 +1787,8 @@ void jaiabot::apps::HubManager::process_ack_or_expire(
 
         // Share comms result with other hubs via Hub2HubData
         jaiabot::protobuf::Hub2HubData hub2hub_data;
-        *hub2hub_data.mutable_command_comms_result() = result_msg;
+        *hub2hub_data.mutable_command_comms_result() =
+            jaiabot::hub::result_for_other_hubs(result_msg);
         publish_hub2hub_data(&hub2hub_data);
 
         pending_it->second.unacked_fragments_by_link.erase(link);
