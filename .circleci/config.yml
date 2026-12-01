@@ -448,6 +448,9 @@ job-groups:
     - docker-sim-e2e:
         name: docker-sim-e2e-iridium
         comms: i
+        # Iridium reports are 1-2 sim minutes apart, so the only one in recovery can
+        # predate the bot's drive back from the ~27 m its last dive drifted on the current
+        position-tolerance: 50
         <<: *filter-template-docker-sim-builds
         requires:
           - amd64-docker-sim
@@ -600,6 +603,9 @@ jobs:
       goals:
         type: integer
         default: 2
+      position-tolerance:
+        type: integer
+        default: 25
       # more jaia-sea-trial.py arguments, such as the other hubs' REST APIs
       trial-args:
         type: string
@@ -640,6 +646,7 @@ jobs:
             scripts/test/e2e/jaia-sea-trial.py \
               --hub-url http://localhost:9092 \
               --bots << parameters.bots >> --goals << parameters.goals >> --warp 10 \
+              --position-tolerance << parameters.position-tolerance >> \
               << parameters.trial-args >> \
               --output-dir /tmp/sea-trial-sim
       - run:

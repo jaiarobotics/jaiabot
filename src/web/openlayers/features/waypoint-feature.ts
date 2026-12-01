@@ -283,6 +283,11 @@ function getWaypointColor(mission: Mission, waypointNum?: number, isBlocked = fa
         return OpenLayersColors.BLOCKED;
     }
 
+    // Detours keep their color in edit and selection modes so they always read as generated
+    if (waypointNum && mission.getWaypoint(waypointNum).getIsDetour()) {
+        return OpenLayersColors.DETOUR;
+    }
+
     if (
         mission.getMissionID() === missionSet.getMissionIDInEditMode() &&
         !mission.getGhostParameters().isGhost
@@ -292,10 +297,6 @@ function getWaypointColor(mission: Mission, waypointNum?: number, isBlocked = fa
 
     if (isAssignedToSelectedBot(mission)) {
         return OpenLayersColors.SELECT;
-    }
-
-    if (waypointNum && mission.getWaypoint(waypointNum).getIsDetour()) {
-        return OpenLayersColors.DETOUR;
     }
 
     return OpenLayersColors.DEFAULT;
