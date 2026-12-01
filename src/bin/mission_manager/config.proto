@@ -284,4 +284,18 @@ message MissionManager
     // again, leaving the bot stuck in SELF_TEST. 0 disables.
     optional double self_test_delegate_retry_interval = 101
         [default = 10, (dccl.field).units = { base_dimensions: "T" }];
+
+    // After a dive, IN_MISSION__UNDERWAY__TASK__DIVE__REACQUIRE_GPS goes back to POWERED_ASCENT
+    // if the bot is still under water: more than half of the last
+    // dive_reacquire_gps_depth_window depth readings are more than
+    // dive_reacquire_gps_submerged_margin below dive_surface_eps, and no GPS sky data with HDOP
+    // and PDOP (which needs the antenna out of the water) arrived for
+    // dive_reacquire_gps_no_gps_time.
+    optional uint32 dive_reacquire_gps_depth_window = 105 [default = 21];
+    optional double dive_reacquire_gps_submerged_margin = 106
+        [default = 1.0, (dccl.field).units = { base_dimensions: "L" }];
+    optional double dive_reacquire_gps_no_gps_time = 107
+        [default = 3, (dccl.field).units = { base_dimensions: "T" }];
+    // at most this many returns per dive; after that REACQUIRE_GPS waits for GPS as before
+    optional uint32 dive_reacquire_gps_max_powered_ascents = 108 [default = 5];
 }

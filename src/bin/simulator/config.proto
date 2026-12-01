@@ -88,6 +88,9 @@ message GPSSimThread
 
     optional double hdop_dropout = 22 [default = 20];
     optional double pdop_dropout = 23 [default = 20];
+
+    // meters; deeper than this the antenna is under water, so sky reports carry no HDOP or PDOP
+    optional double max_sky_depth = 30 [default = 0.5];
 }
 
 message ArduinoSimThread
@@ -148,6 +151,12 @@ message DiveSimThread
     optional double seafloor_amplitude = 4 [
         (dccl.field) = { units { derived_dimensions: "length" } },
         default = 5
+    ];
+    // hold the bot at its dive depth for this long after the dive setpoint ends, as if it were
+    // stuck on the bottom
+    optional double hold_after_dive = 5 [
+        (dccl.field) = { units { derived_dimensions: "time" } },
+        default = 0
     ];
 }
 

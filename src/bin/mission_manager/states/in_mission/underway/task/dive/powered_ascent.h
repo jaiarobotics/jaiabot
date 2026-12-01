@@ -34,6 +34,20 @@ struct PoweredAscent
     // Task::Dive::PoweredAscent
     PoweredAscent(typename StateBase::my_context c) : StateBase(c)
     {
+        // a pinned bot can fail the vertical check before the first motor-on period ends, so
+        // step the ramp once per return rather than relying on the motor-on timeout to
+        if (auto ramp = context<Dive>().take_powered_ascent_ramp())
+        {
+            powered_ascent_throttle_ =
+                std::min(ramp->throttle + cfg().powered_ascent_throttle_increment(),
+                         std::max(ramp->throttle, cfg().powered_ascent_throttle_max()));
+            powered_ascent_motor_on_duration_ = std::min(
+                ramp->motor_on_duration + std::chrono::seconds(cfg().motor_on_time_increment()),
+                std::max(ramp->motor_on_duration,
+                         goby::time::SteadyClock::duration(
+                             std::chrono::seconds(cfg().motor_on_time_max()))));
+        }
+
         goby::time::SteadyClock::time_point start_timeout = goby::time::SteadyClock::now();
 
         powered_ascent_motor_on_timeout_ = start_timeout + powered_ascent_motor_on_duration_;
@@ -61,6 +75,9 @@ struct PoweredAscent
             rise_rate * boost::units::si::velocity());
         if (!context<Dive>().has_bot_performed_powered_ascent_after_bottom())
             context<Dive>().set_bot_performed_powered_ascent_after_bottom(true);
+
+        context<Dive>().save_powered_ascent_ramp(
+            {powered_ascent_throttle_, powered_ascent_motor_on_duration_});
     }
 
     void loop(const EvLoop&)

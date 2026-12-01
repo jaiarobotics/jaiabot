@@ -617,6 +617,10 @@ message DivePacket
 
     optional SubsurfaceCurrentVector subsurface_current = 21
         [(jaia.field).rest_api.presence = GUARANTEED];
+
+    // still under water after the most returns from REACQUIRE_GPS to POWERED_ASCENT, so the
+    // bot went on waiting for GPS
+    optional bool still_submerged_after_retries = 24;
 }
 
 message StormCTDProfile
@@ -661,11 +665,11 @@ message StormCTDProfile
 message TaskPacket
 {
     /*
-        Actual maximum size of message: 224 bytes / 1792 bits
+        Actual maximum size of message: 225 bytes / 1800 bits
             dccl.id head..........................16
             user head..............................0
-            body................................1776
-            padding to full byte...................0
+            body................................1778
+            padding to full byte...................6
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {

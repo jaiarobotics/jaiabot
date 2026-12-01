@@ -263,12 +263,39 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
         return bot_performed_powered_ascent_after_bottom_;
     }
 
+    // ReacquireGPS found the bot still under water and sent it back to PoweredAscent
+    unsigned still_submerged_returns() const { return still_submerged_returns_; }
+    void add_still_submerged_return()
+    {
+        ++still_submerged_returns_;
+        resume_powered_ascent_ramp_ = true;
+    }
+
+    // a PoweredAscent after a still-submerged return steps on from the previous throttle ramp
+    // instead of starting it again, so a stuck bot gets more throttle each time
+    struct PoweredAscentRamp
+    {
+        double throttle;
+        goby::time::SteadyClock::duration motor_on_duration;
+    };
+    void save_powered_ascent_ramp(const PoweredAscentRamp& ramp) { powered_ascent_ramp_ = ramp; }
+    boost::optional<PoweredAscentRamp> take_powered_ascent_ramp()
+    {
+        if (!resume_powered_ascent_ramp_)
+            return boost::none;
+        resume_powered_ascent_ramp_ = false;
+        return powered_ascent_ramp_;
+    }
+
   private:
     std::deque<boost::units::quantity<boost::units::si::length>> dive_depths_;
     goby::time::MicroTime dive_duration_{0 * boost::units::si::seconds};
     boost::units::quantity<boost::units::si::length> current_depth_{0};
     bool bot_performed_hold_{false};
     bool bot_performed_powered_ascent_after_bottom_{false};
+    unsigned still_submerged_returns_{0};
+    bool resume_powered_ascent_ramp_{false};
+    boost::optional<PoweredAscentRamp> powered_ascent_ramp_;
 };
 #endif
 
