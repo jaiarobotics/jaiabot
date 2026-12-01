@@ -129,7 +129,7 @@ message MotorTemperatureCheck
         unit_system: "si"
     };
 
-    optional bool enabled = 1 [default = false];
+    optional bool enabled = 1 [default = true];
 
     // longest the bot station keeps at a dive waypoint waiting for the motor to cool;
     // after this it dives anyway
