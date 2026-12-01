@@ -1,6 +1,9 @@
 #define BOOST_TEST_MODULE jaiabot_test_comms_mission_plan_fragments
 #include <boost/test/included/unit_test.hpp>
 
+#include <set>
+#include <string>
+
 #include <dccl/codec.h>
 #include <google/protobuf/util/field_comparator.h>
 #include <google/protobuf/util/message_differencer.h>
@@ -61,7 +64,85 @@ bool plans_match(const protobuf::MissionPlan& expected, const protobuf::MissionP
     return match;
 }
 
+// Sets fields through reflection so a field added to the proto later is covered without updating the test
+void set_every_field(google::protobuf::Message& message, const std::set<std::string>& except = {})
+{
+    using google::protobuf::FieldDescriptor;
+    const auto* descriptor = message.GetDescriptor();
+    const auto* reflection = message.GetReflection();
+    for (int i = 0; i < descriptor->field_count(); ++i)
+    {
+        const auto* field = descriptor->field(i);
+        if (except.count(field->name()))
+            continue;
+
+        if (field->is_repeated())
+        {
+            BOOST_REQUIRE_MESSAGE(field->cpp_type() == FieldDescriptor::CPPTYPE_MESSAGE,
+                                  "set_every_field can't set repeated field " << field->name());
+            reflection->AddMessage(&message, field);
+            continue;
+        }
+
+        switch (field->cpp_type())
+        {
+            case FieldDescriptor::CPPTYPE_INT32: reflection->SetInt32(&message, field, 1); break;
+            case FieldDescriptor::CPPTYPE_INT64: reflection->SetInt64(&message, field, 1); break;
+            case FieldDescriptor::CPPTYPE_UINT32: reflection->SetUInt32(&message, field, 1); break;
+            case FieldDescriptor::CPPTYPE_UINT64: reflection->SetUInt64(&message, field, 1); break;
+            case FieldDescriptor::CPPTYPE_DOUBLE: reflection->SetDouble(&message, field, 1); break;
+            case FieldDescriptor::CPPTYPE_FLOAT: reflection->SetFloat(&message, field, 1); break;
+            case FieldDescriptor::CPPTYPE_BOOL: reflection->SetBool(&message, field, true); break;
+            case FieldDescriptor::CPPTYPE_STRING:
+                reflection->SetString(&message, field, "set");
+                break;
+            case FieldDescriptor::CPPTYPE_ENUM:
+                reflection->SetEnum(
+                    &message, field,
+                    field->enum_type()->value(field->enum_type()->value_count() - 1));
+                break;
+            case FieldDescriptor::CPPTYPE_MESSAGE:
+                reflection->MutableMessage(&message, field);
+                break;
+        }
+    }
+}
+
+Command make_mission_plan_with_every_field(int number_of_goals)
+{
+    auto command = make_mission_plan(number_of_goals);
+    auto& plan = *command.mutable_plan();
+    set_every_field(plan, {"goal", "fragment_index", "expected_fragments"});
+    for (auto& goal : *plan.mutable_goal()) set_every_field(goal);
+    return command;
+}
+
 BOOST_AUTO_TEST_SUITE(fragment_mission_plan_tests)
+
+BOOST_AUTO_TEST_CASE(fragments_carry_every_field)
+{
+    const auto command = make_mission_plan_with_every_field(25);
+    const auto& plan = command.plan();
+
+    const auto fragments = fragment_mission_plan(command);
+    BOOST_REQUIRE(!fragments.empty());
+
+    google::protobuf::util::MessageDifferencer differencer;
+    for (const char* name : {"goal", "fragment_index", "expected_fragments"})
+        differencer.IgnoreField(protobuf::MissionPlan::descriptor()->FindFieldByName(name));
+    std::string report;
+    differencer.ReportDifferencesToString(&report);
+    BOOST_CHECK_MESSAGE(differencer.Compare(plan, fragments.front().plan()), report);
+
+    int goal_index = 0;
+    for (const auto& fragment : fragments)
+    {
+        for (const auto& goal : fragment.plan().goal())
+            BOOST_CHECK(
+                google::protobuf::util::MessageDifferencer::Equals(goal, plan.goal(goal_index++)));
+    }
+    BOOST_CHECK_EQUAL(goal_index, plan.goal_size());
+}
 
 BOOST_AUTO_TEST_CASE(max_goals_matches_the_jcc_waypoint_limit)
 {
@@ -108,6 +189,20 @@ BOOST_AUTO_TEST_CASE(large_plan_is_split_in_goal_order)
 BOOST_AUTO_TEST_SUITE_END()
 
 BOOST_AUTO_TEST_SUITE(mission_plan_assembler_tests)
+
+BOOST_AUTO_TEST_CASE(reassembled_plan_carries_every_field)
+{
+    const auto command = make_mission_plan_with_every_field(25);
+    MissionPlanAssembler assembler;
+    std::optional<Command> received;
+    for (const auto& fragment : fragment_mission_plan(command)) received = assembler.add(fragment);
+
+    BOOST_REQUIRE(received);
+    google::protobuf::util::MessageDifferencer differencer;
+    std::string report;
+    differencer.ReportDifferencesToString(&report);
+    BOOST_CHECK_MESSAGE(differencer.Compare(command.plan(), received->plan()), report);
+}
 
 BOOST_AUTO_TEST_CASE(fragments_in_any_order_reassemble_once)
 {

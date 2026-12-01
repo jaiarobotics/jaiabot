@@ -58,22 +58,8 @@ inline std::vector<protobuf::Command> fragment_mission_plan(const protobuf::Comm
 
         if (fragment_index == 0)
         {
-            if (plan.has_start())
-                fragment_plan.set_start(plan.start());
-            if (plan.has_movement())
-                fragment_plan.set_movement(plan.movement());
-            if (plan.has_recovery())
-                *fragment_plan.mutable_recovery() = plan.recovery();
-            if (plan.has_speeds())
-                *fragment_plan.mutable_speeds() = plan.speeds();
-            if (plan.has_repeats())
-                fragment_plan.set_repeats(plan.repeats());
-            if (plan.has_bottom_depth_safety_params())
-                *fragment_plan.mutable_bottom_depth_safety_params() =
-                    plan.bottom_depth_safety_params();
-            if (plan.has_mission_name())
-                fragment_plan.set_mission_name(plan.mission_name());
-            *fragment_plan.mutable_segments() = plan.segments();
+            fragment_plan = plan;
+            fragment_plan.clear_goal();
         }
 
         fragment_plan.set_fragment_index(fragment_index);
@@ -83,15 +69,7 @@ inline std::vector<protobuf::Command> fragment_mission_plan(const protobuf::Comm
             std::min(plan.goal_size(), (fragment_index + 1) * goals_per_fragment);
         for (int goal_index = fragment_index * goals_per_fragment; goal_index < end_goal_index;
              ++goal_index)
-        {
-            const auto& goal = plan.goal(goal_index);
-            auto& fragment_goal = *fragment_plan.add_goal();
-            if (goal.has_name())
-                fragment_goal.set_name(goal.name());
-            if (goal.has_task())
-                *fragment_goal.mutable_task() = goal.task();
-            *fragment_goal.mutable_location() = goal.location();
-        }
+            *fragment_plan.add_goal() = plan.goal(goal_index);
 
         fragments.push_back(fragment);
     }
