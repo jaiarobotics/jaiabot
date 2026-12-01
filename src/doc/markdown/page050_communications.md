@@ -149,14 +149,28 @@ Each hub subscribes to all the other hubs defined in the `/etc/jaiabot/inventory
 
 *This section written by Claude*
 
-Three message types use this link, each with its own queue:
-- `jaiabot::protobuf::Hub2HubData` carries live traffic: statuses, task packets, commands and command results.
-- `jaiabot::protobuf::Hub2HubActiveMissionSummary` and `jaiabot::protobuf::Hub2HubActiveMission` bring other hubs up to date with each bot's active mission (see [Active missions](#active-missions) below).
+Five message types use this link. Goby keeps a queue for each message type, and `jaiabot_hub_manager`'s config sets each queue for what it carries:
+
+| Message | Carries | Queue | Settings |
+| --- | --- | --- | --- |
+| `jaiabot::protobuf::Hub2HubData` | commands, mission fragments and command results | `hub2hub_buffer` | acked, in order, expires after 60 s like the bots' own commands; the largest share of the link |
+| `jaiabot::protobuf::Hub2HubStatus` | bot status relays and hub statuses | `hub2hub_status_buffer` | sent once without acks, newest first, expires after 30 s |
+| `jaiabot::protobuf::Hub2HubActiveMissionSummary`, `jaiabot::protobuf::Hub2HubActiveMission` | each bot's active mission, for hubs catching up (see [Active missions](#active-missions) below) | `hub2hub_active_mission_buffer` | acked, in order, expires after 60 s |
+| `jaiabot::protobuf::Hub2HubTaskPacket` | task packets | `hub2hub_task_packet_buffer` | acked, newest first, up to 1000 kept for 6 h; the smallest share of the link |
+
+A queue's share of the link, when several have data, is its `value_base / ttl`. A hub sends these settings to the hub it subscribes to in Goby's DCCL `Subscription`, so `value_base` must be a whole number from 1 to 1000.
+
+CloudHub gets radio task packets, and local hubs Iridium ones, only through hub2hub, so task packets have a queue that keeps them through an internet outage of several hours. Statuses go without acks, since a newer one soon replaces any that's lost, so an unreachable hub costs one send per status. Their queue sends a backlog newest first, so a hub drops a relayed bot or hub status older than the newest it has from that bot or hub. A status older by more than twice the queue's TTL can't be from a backlog: the sender's clock went back, so the hub accepts it and compares later statuses with it.
+
+The `Hub2HubStatus` message carries one of:
+
+- **`bot_status`**: A `BotStatus` received by the originating hub from a given bot in range, with `bot_link` set to the link it came over.
+- **`hub_status`**: A `HubStatus` published by the originating hub on each loop iteration, so all hubs in the fleet can track the status of every other hub.
+
+The `Hub2HubTaskPacket` message carries a `TaskPacket` received by the originating hub from a given bot in range, with `bot_link` set to the link it came over.
 
 The `Hub2HubData` message carries one of the following payloads:
 
-- **`bot_status`**: A `BotStatus` received by the originating hub from a given bot in range.
-- **`task_packet`**: A `TaskPacket` received by the originating hub from a given bot in range.
 - **`command_for_bot`**: A `Command` sent by JCC connected to the originating hub. This allows hubs that are in range of the target bot to relay the command. Only locally-originated commands are forwarded (i.e., commands received from other hubs via `Hub2HubData` are not re-forwarded to avoid message loops).
 
   *This section written by Claude*
@@ -167,11 +181,12 @@ The `Hub2HubData` message carries one of the following payloads:
   *This section written by Claude*
 
   The relayed result names its command by bot ID, time and type only. It leaves out the command's plan or other data, as DCCL would cut a mission to the 10 goals one `Command` holds.
-- **`hub_status`**: A `HubStatus` published by the originating hub on each loop iteration, so all hubs in the fleet can track the status of every other hub.
 
 #### Data flow
 
-All Hub2HubData processing takes place in `jaiabot_hub_manager`. When it receives a `Hub2HubData` message from another hub via the HUB2HUB intervehicle link, it calls `handle_hub2hub_data()` which dispatches on the payload type:
+*This section written by Claude*
+
+All hub2hub processing takes place in `jaiabot_hub_manager`. When it receives a message from another hub via the HUB2HUB intervehicle link, it dispatches on the payload type: `handle_hub2hub_status()` for a `Hub2HubStatus`, `handle_hub2hub_task_packet()` for a `Hub2HubTaskPacket`, and `handle_hub2hub_data()` for a `Hub2HubData`:
 
 - **`bot_status`**: Calls `handle_bot_nav()` (with `from_other_hub=true`), which publishes the status on the interprocess `bot_status` group. `jaiabot_web_portal` receives it via its normal `bot_status` subscription and forwards it to JCC.
 - **`task_packet`**: Calls `handle_task_packet()` (with `from_other_hub=true`), which publishes the packet on the interprocess `task_packet` group. `jaiabot_web_portal` receives it via its normal `task_packet` subscription and forwards it to JCC.
