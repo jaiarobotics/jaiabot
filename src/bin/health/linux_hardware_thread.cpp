@@ -66,11 +66,11 @@ bool jaiabot::apps::LinuxHardwareThread::read_sysinfo()
 
 bool jaiabot::apps::LinuxHardwareThread::read_cpu_pressure()
 {
-    std::ifstream pressure_ifs(cfg().cpu_pressure_file());
-    if (!pressure_ifs.is_open())
+    std::ifstream cpu_pressure_ifs(cfg().cpu_pressure_file());
+    if (!cpu_pressure_ifs.is_open())
         return false;
 
-    auto averages = jaiabot::utils::parse_pressure_some(pressure_ifs);
+    auto averages = jaiabot::utils::parse_cpu_pressure_some(cpu_pressure_ifs);
     if (!averages)
     {
         glog.is_warn() && glog << group(thread_name()) << "Failed to parse "
@@ -78,10 +78,10 @@ bool jaiabot::apps::LinuxHardwareThread::read_cpu_pressure()
         return false;
     }
 
-    auto& pressure = *status_.mutable_processor()->mutable_cpu_pressure();
-    pressure.set_avg10(averages->avg10);
-    pressure.set_avg60(averages->avg60);
-    pressure.set_avg300(averages->avg300);
+    auto& cpu_pressure = *status_.mutable_processor()->mutable_cpu_pressure();
+    cpu_pressure.set_avg10(averages->avg10);
+    cpu_pressure.set_avg60(averages->avg60);
+    cpu_pressure.set_avg300(averages->avg300);
     return true;
 }
 
@@ -276,10 +276,10 @@ void jaiabot::apps::LinuxHardwareThread::health(goby::middleware::protobuf::Thre
         if (proc.has_cpu_pressure())
         {
             // load average counts every runnable thread, so bursts of short-lived wakeups
-            // inflate it on an otherwise idle CPU; pressure measures actual waiting
-            const auto pressure = proc.cpu_pressure().avg60();
-            cpu_critical = pressure > cfg().critical_cpu_pressure_percentage();
-            cpu_high = pressure > cfg().high_cpu_pressure_percentage();
+            // inflate it on an otherwise idle CPU; CPU pressure measures actual waiting
+            const auto cpu_pressure = proc.cpu_pressure().avg60();
+            cpu_critical = cpu_pressure > cfg().critical_cpu_pressure_percentage();
+            cpu_high = cpu_pressure > cfg().high_cpu_pressure_percentage();
         }
         else if (sysinfo_successful_)
         {

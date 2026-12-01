@@ -12,15 +12,15 @@ namespace jaiabot
 namespace utils
 {
 // Percentages of wall time that at least one task was stalled waiting on the resource
-struct PressureAverages
+struct CPUPressureAverages
 {
     float avg10{0};
     float avg60{0};
     float avg300{0};
 };
 
-// Parses the "some" line of a Linux PSI file (e.g. /proc/pressure/cpu)
-inline boost::optional<PressureAverages> parse_pressure_some(std::istream& is)
+// Parses the "some" line of the Linux CPU pressure (PSI) file, /proc/pressure/cpu
+inline boost::optional<CPUPressureAverages> parse_cpu_pressure_some(std::istream& is)
 {
     std::string line;
     while (std::getline(is, line))
@@ -31,7 +31,7 @@ inline boost::optional<PressureAverages> parse_pressure_some(std::istream& is)
         if (kind != "some")
             continue;
 
-        PressureAverages averages;
+        CPUPressureAverages averages;
         bool has_avg10 = false, has_avg60 = false, has_avg300 = false;
         std::string field;
         while (line_ss >> field)
