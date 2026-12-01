@@ -53,8 +53,6 @@ enum MissionState
         [(jaia.ev).rest_api.presence = GUARANTEED];
     IN_MISSION__UNDERWAY__TASK__CONSTANT_HEADING = 131
         [(jaia.ev).rest_api.presence = GUARANTEED];
-    // station keeping at a dive waypoint until the motor is cool enough to dive
-    IN_MISSION__UNDERWAY__TASK__MOTOR_TEMPERATURE_CHECK = 132;
 
     IN_MISSION__UNDERWAY__RECOVERY__TRANSIT = 140
         [(jaia.ev).rest_api.presence = GUARANTEED];

@@ -34,6 +34,9 @@ struct PoweredDescent
 
     PoweredDescent(typename StateBase::my_context c) : StateBase(c)
     {
+        // already started unless a resume from a pause skipped DivePrep
+        context<Dive>().start_sampling();
+
         // Start the timeout for detecting the bottom
         goby::time::SteadyClock::time_point start_timeout = goby::time::SteadyClock::now();
         // duration granularity is seconds

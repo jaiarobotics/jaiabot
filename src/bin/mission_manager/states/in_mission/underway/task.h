@@ -164,7 +164,6 @@ namespace task
 {
 #include "task/constant_heading.h"
 #include "task/dive.h"
-#include "task/motor_temperature_check.h"
 #include "task/station_keep.h"
 #include "task/surface_drift.h"
 #include "task/task_selection.h"

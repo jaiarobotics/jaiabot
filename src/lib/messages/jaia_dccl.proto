@@ -153,11 +153,11 @@ message CommandForHub
 message BotStatus
 {
     /*
-    Actual maximum size of message: 48 bytes / 384 bits
+    Actual maximum size of message: 55 bytes / 440 bits
         dccl.id head...........................8
         user head..............................0
-        body.................................369
-        padding to full byte...................7
+        body.................................426
+        padding to full byte...................6
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {

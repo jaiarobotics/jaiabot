@@ -46,6 +46,24 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
         dive_packet().set_depth_achieved(0);
         dive_packet().set_bottom_dive(false);
 
+        // DivePrep starts it after the motor temperature check
+        if (!motor_temperature_check_due())
+            start_sampling();
+    }
+
+    // planned dives only: a manual (RC) dive starts right away
+    bool motor_temperature_check_due()
+    {
+        return this->machine().motor_temperature_check().enabled() &&
+               !context<Task>().has_manual_task();
+    }
+
+    void start_sampling()
+    {
+        if (sampling_started_)
+            return;
+        sampling_started_ = true;
+
         glog.is_debug1() && glog << group("task") << "Dive::Dive Starting Bottom Type Sampling"
                                  << std::endl;
 
@@ -270,6 +288,7 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
     goby::time::MicroTime dive_duration_{0 * boost::units::si::seconds};
     boost::units::quantity<boost::units::si::length> current_depth_{0};
     bool bot_performed_hold_{false};
+    bool sampling_started_{false};
     bool bot_performed_powered_ascent_after_bottom_{false};
 };
 #endif

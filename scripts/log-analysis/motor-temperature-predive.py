@@ -6,10 +6,13 @@ Usage:
 
 Pass one bot's logs, converted to HDF5 (as offloaded to the hub, or with
 goby_log_tool --format HDF5). For every dive it prints the motor temperature the
-pre-dive check read, how long the bot station kept waiting for the motor to cool,
-how the wait ended, the depth reached and the DivePacket flags. Also lists the
-stretches where the thermistor read a fault value, and the cooling rates seen while
-waiting, for choosing hot_temperature, resume_temperature and max_station_keep_time.
+pre-dive check read, how long the bot spent in DivePrep (where it station keeps while
+the motor cools), how the wait ended, the depth reached and the DivePacket flags. Also
+lists the stretches where the thermistor read a fault value, and the cooling rates seen
+while waiting, for choosing hot_temperature, resume_temperature and max_station_keep_time.
+
+The check has no state of its own, so a run with the check off shows every dive as
+"dove straight away".
 """
 
 import argparse
@@ -20,7 +23,6 @@ import sys
 import h5py
 import numpy as np
 
-MOTOR_TEMPERATURE_CHECK = 132
 DIVE_PREP = 123
 
 PROTOBUF_SCHEME = 1
@@ -116,31 +118,22 @@ def fault_periods(motor):
 
 
 def analyze(motor, states, task_packets):
-    checks = intervals(states, {MOTOR_TEMPERATURE_CHECK})
     results = []
-    for prep_start, prep_end in intervals(states, {DIVE_PREP}):
-        check = next((c for c in checks if abs(c[1] - prep_start) <= 2), None)
-        row = {"dive_start": prep_start, "checked": check is not None}
-
-        if check:
-            t0, t1 = check
-            row["station_keep_s"] = t1 - t0
-            off = motor["off"] & (motor["t"] >= t0) & (motor["t"] <= t1)
-            first_off = motor["t"][off][0] if off.any() else None
-            row["first_reading"] = (mean_between(motor, first_off, first_off + READING_WINDOW)
-                                    if first_off is not None else None)
-            row["dive_reading"] = mean_between(motor, t1 - READING_WINDOW, t1)
-            temps = motor["temperature"][off]
-            row["peak_reading"] = float(np.max(temps)) if len(temps) else None
-            row["motor_on_while_waiting_s"] = float(
-                np.sum(np.diff(motor["t"][(motor["t"] >= t0) & (motor["t"] <= t1)])
-                       [~motor["off"][(motor["t"] >= t0) & (motor["t"] <= t1)][:-1]]))
-        else:
-            row["dive_reading"] = mean_between(motor, prep_start - READING_WINDOW, prep_start,
-                                               off_only=False)
+    for t0, t1 in intervals(states, {DIVE_PREP}):
+        row = {"dive_start": t0, "dive_prep_s": t1 - t0}
+        off = motor["off"] & (motor["t"] >= t0) & (motor["t"] <= t1)
+        first_off = motor["t"][off][0] if off.any() else None
+        row["first_reading"] = (mean_between(motor, first_off, first_off + READING_WINDOW)
+                                if first_off is not None else None)
+        row["dive_reading"] = mean_between(motor, t1 - READING_WINDOW, t1)
+        temps = motor["temperature"][off]
+        row["peak_reading"] = float(np.max(temps)) if len(temps) else None
+        in_prep = (motor["t"] >= t0) & (motor["t"] <= t1)
+        row["motor_on_while_waiting_s"] = float(
+            np.sum(np.diff(motor["t"][in_prep])[~motor["off"][in_prep][:-1]]))
 
         if task_packets is not None:
-            later = np.where(task_packets["t"] > prep_end)[0]
+            later = np.where(task_packets["t"] > t1)[0]
             if len(later):
                 i = later[0]
                 row["depth_achieved"] = float(task_packets["depth_achieved"][i])
@@ -152,11 +145,9 @@ def analyze(motor, states, task_packets):
 
 
 def outcome(row, waited_s):
-    if not row["checked"]:
-        return "not checked"
     if row.get("motor_temperature_high"):
         return "TIMED OUT HOT"
-    if row["station_keep_s"] <= waited_s:
+    if row["dive_prep_s"] <= waited_s:
         return "dove straight away"
     return "waited to cool"
 
@@ -167,7 +158,7 @@ def main():
     parser.add_argument("logs", nargs="+", help="HDF5 logs from one bot")
     parser.add_argument("--csv", help="also write dives.csv to this directory")
     parser.add_argument("--straight-away", type=float, default=15,
-                        help="a check this short or shorter counts as diving straight away "
+                        help="a DivePrep this short or shorter counts as diving straight away "
                              "(default 15 s: stopping plus the pause and a reading)")
     args = parser.parse_args()
 
@@ -213,7 +204,7 @@ def main():
         flags = [name for name in ("motor_temperature_high", "shallow_dive", "bottom_dive")
                  if r.get(name)]
         print(f"  {i:2d} {(r['dive_start'] - start) / 60:6.1f}m  {r['outcome']:<19}"
-              f"  {fmt(r.get('station_keep_s'), 's', 0):>5}"
+              f"  {fmt(r.get('dive_prep_s'), 's', 0):>5}"
               f"  {fmt(r.get('first_reading'), 'C', 0):>6}"
               f"  {fmt(r.get('peak_reading'), 'C', 0):>6}"
               f"  {fmt(r.get('dive_reading'), 'C', 0):>6}"
@@ -222,13 +213,12 @@ def main():
     if not rows:
         print("  No dives in these logs")
 
-    checked = [r for r in rows if r["checked"]]
-    if checked:
-        waited = [r for r in checked if r["outcome"] != "dove straight away"]
-        timed_out = [r for r in checked if r["outcome"] == "TIMED OUT HOT"]
+    if rows:
+        waited = [r for r in rows if r["outcome"] != "dove straight away"]
+        timed_out = [r for r in rows if r["outcome"] == "TIMED OUT HOT"]
         shallow = [r for r in rows if r.get("shallow_dive")]
-        print(f"\nChecked {len(checked)} of {len(rows)} dives: {len(waited)} waited "
-              f"({sum(r['station_keep_s'] for r in waited) / 60:.1f} min in all), "
+        print(f"\n{len(rows)} dives: {len(waited)} waited "
+              f"({sum(r['dive_prep_s'] for r in waited) / 60:.1f} min in all), "
               f"{len(timed_out)} timed out hot, {len(shallow)} shallow")
         print(f"  Shallow after timing out hot: "
               f"{sum(1 for r in timed_out if r.get('shallow_dive'))} of {len(timed_out)}")
@@ -238,10 +228,10 @@ def main():
                   f"{np.median(motor_on):.0f} s per wait")
 
     print("\nCooling while waiting:")
-    cooling = [r for r in checked if r["outcome"] != "dove straight away"
+    cooling = [r for r in rows if r["outcome"] != "dove straight away"
                and None not in (r.get("first_reading"), r.get("dive_reading"))]
     for r in cooling:
-        minutes = r["station_keep_s"] / 60
+        minutes = r["dive_prep_s"] / 60
         print(f"  {(r['dive_start'] - start) / 60:6.1f}m  {r['first_reading']:.0f} to "
               f"{r['dive_reading']:.0f} C in {minutes:.1f} min: "
               f"{(r['first_reading'] - r['dive_reading']) / minutes:.1f} C/min")
@@ -257,7 +247,7 @@ def main():
 
     if args.csv:
         os.makedirs(args.csv, exist_ok=True)
-        fields = ["dive_start", "checked", "outcome", "station_keep_s", "first_reading",
+        fields = ["dive_start", "outcome", "dive_prep_s", "first_reading",
                   "peak_reading", "dive_reading", "motor_on_while_waiting_s", "depth_achieved",
                   "bottom_dive", "motor_temperature_high", "shallow_dive"]
         with open(os.path.join(args.csv, "dives.csv"), "w", newline="") as f:

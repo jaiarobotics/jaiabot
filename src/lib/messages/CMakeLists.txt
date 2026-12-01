@@ -166,11 +166,11 @@ if(NOT CMAKE_CROSSCOMPILING)
   # and update the hash here (dccl -f src/lib/messages/jaia_dccl.proto -I build/amd64/include -I /usr/include -a -m jaiabot.protobuf.BotStatus -H)
 
   # When adding a new DCCL message (for intervehicle comms), make sure to add it to this list
-  check_dccl_md5_hash("jaiabot.protobuf.BotStatus" "0x71c4835e9ed6a82d")
+  check_dccl_md5_hash("jaiabot.protobuf.BotStatus" "0xe25f658825c443ba")
   check_dccl_md5_hash("jaiabot.protobuf.TaskPacket" "0x370a27c4f687c42e")
   check_dccl_md5_hash("jaiabot.protobuf.Command" "0x918f89f64897a538")
   check_dccl_md5_hash("jaiabot.protobuf.Engineering" "0xe2385ee89dc2a83e")
-  check_dccl_md5_hash("jaiabot.protobuf.Hub2HubData" "0x7b3593c894fcf703")
+  check_dccl_md5_hash("jaiabot.protobuf.Hub2HubData" "0xddccc5b46e5098fe")
   check_dccl_md5_hash("jaiabot.protobuf.Hub2HubActiveMission" "0xcff374fb74d8de7d")
   check_dccl_md5_hash("jaiabot.protobuf.Hub2HubActiveMissionSummary" "0x7e1707dd60059afe")
 endif()
