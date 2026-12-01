@@ -388,8 +388,25 @@ void jaiabot::apps::ChronyStatusThread::health(goby::middleware::protobuf::Threa
         }
         else
         {
-            if (boost::units::abs(status_.selected_source().adjusted_offset_with_units()) >
-                cfg().high_offset_threshold_with_units())
+            // an offset chrony didn't report, or reported as nan, can't show the clock is in sync
+            auto offset_high = [](bool has_offset, auto offset, auto threshold)
+            {
+                return !has_offset || !std::isfinite(offset.value()) ||
+                       boost::units::abs(offset) > threshold;
+            };
+
+            const auto offset_threshold = cfg().high_offset_threshold_with_units();
+            const bool clock_offset_high =
+                offset_high(status_.has_system_time_offset(),
+                            status_.system_time_offset_with_units(), offset_threshold) ||
+                offset_high(status_.has_rms_offset(), status_.rms_offset_with_units(),
+                            offset_threshold);
+            const bool source_offset_high =
+                offset_high(status_.selected_source().has_adjusted_offset(),
+                            status_.selected_source().adjusted_offset_with_units(),
+                            cfg().high_source_offset_threshold_with_units());
+
+            if (clock_offset_high || source_offset_high)
             {
                 demote_health(health_state, goby::middleware::protobuf::HEALTH__DEGRADED);
                 health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
