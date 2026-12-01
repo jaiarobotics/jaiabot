@@ -1076,6 +1076,11 @@
       * required float fifteen_min
     * optional int32 num_processes
     * optional int32 num_processors
+    * *This section written by Claude*
+    * optional CPUPressure cpu_pressure
+      * required float avg10
+      * required float avg60
+      * required float avg300
   * optional Memory memory
     * required Information ram 
       * required uint64 total

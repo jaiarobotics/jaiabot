@@ -69,6 +69,7 @@ class LinuxHardwareThread : public HealthMonitorThread<jaiabot::config::LinuxHar
     void health(goby::middleware::protobuf::ThreadHealth& health) override;
 
     bool read_sysinfo();
+    bool read_cpu_pressure();
     bool read_meminfo();
     bool read_disk_usage();
     bool read_wlan_connection();

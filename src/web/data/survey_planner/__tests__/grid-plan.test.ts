@@ -82,6 +82,19 @@ describe("fitLanesToBots lane starts", () => {
         ]);
         expect(laneStartLocations(second)).toEqual([lanePoint(4, 0), lanePoint(5, 0)]);
     });
+
+    test("one lane per bot: each bot's lane start is on its lane's first point", () => {
+        const missions = fitLanes([2, 3], 2);
+
+        expect(missions.map((mission) => mission.getMissionID())).toEqual([1, 2]);
+        expect(missions.map(laneStartLocations)).toEqual([[lanePoint(1, 0)], [lanePoint(2, 0)]]);
+        expect(
+            missions.map((mission) => mission.getWaypoints().map((wp) => wp.getLocation())),
+        ).toEqual([
+            [START, lanePoint(1, 0), lanePoint(1, 1), END],
+            [START, lanePoint(2, 0), lanePoint(2, 1), lanePoint(2, 2), END],
+        ]);
+    });
 });
 
 describe("clampNumOfLanesToBots", () => {

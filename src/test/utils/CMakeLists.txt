@@ -3,3 +3,6 @@ add_test(NAME jaiabot_test_utils COMMAND jaiabot_test_utils)
 
 add_executable(jaiabot_test_utils_stats stats.cpp)
 add_test(NAME jaiabot_test_utils_stats COMMAND jaiabot_test_utils_stats)
+
+add_executable(jaiabot_test_utils_cpu_pressure cpu_pressure.cpp)
+add_test(NAME jaiabot_test_utils_cpu_pressure COMMAND jaiabot_test_utils_cpu_pressure)
