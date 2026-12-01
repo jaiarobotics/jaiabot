@@ -73,7 +73,8 @@ def motor_off_mask(motor_t, arduino, throttle):
     # messages without a motor field are logged with a placeholder outside the servo range
     ok = None if arduino is None else (arduino["motor"] >= 1000) & (arduino["motor"] <= 2000)
     if ok is not None and ok.any():
-        command = np.interp(motor_t, arduino["t"][ok], arduino["motor"][ok])
+        index = np.clip(np.searchsorted(arduino["t"][ok], motor_t, side="right") - 1, 0, None)
+        command = arduino["motor"][ok][index]
         return np.abs(command - MOTOR_OFF_MICROS) < 0.5
     if throttle is not None and len(throttle["t"]):
         index = np.clip(np.searchsorted(throttle["t"], motor_t, side="right") - 1, 0, None)
