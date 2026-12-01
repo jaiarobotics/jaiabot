@@ -55,6 +55,18 @@ message PressureDriver
     }
     optional SensorType sensor_type = 11 [default = BAR30];
 
+    // Readings outside these limits are dropped. Pressure is absolute; a bad temperature also
+    // rejects the pressure, which the MS5837 computes from it.
+    optional double min_temperature_celsius = 20 [default = -20];
+    optional double max_temperature_celsius = 21 [default = 85];
+    optional double min_pressure_mbar = 22 [default = 300];
+    // Unset means the sensor's full range plus margin: 30500 for the Bar30, 2500 for the Bar02.
+    optional double max_pressure_mbar = 23;
+
+    // degraded while more than this fraction of the last reject_window_seconds of readings is rejected
+    optional double max_reject_fraction = 24 [default = 0.05];
+    optional double reject_window_seconds = 25 [default = 60];
+
     // How long the driver may go without publishing a reading before it reports itself
     // degraded; jaiabot_health has no separate watchdog for these sensors.
     optional int32 data_timeout_seconds = 90 [default = 60];

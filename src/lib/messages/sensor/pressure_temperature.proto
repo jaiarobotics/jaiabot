@@ -23,6 +23,27 @@ message PressureTemperatureData
     required PressureSensorType sensor_type = 3;
 }
 
+// A reading a pressure driver dropped as impossible; published only so the log keeps it.
+message PressureTemperatureRejected
+{
+    enum Reason
+    {
+        // an ADC word was 0 or 0xFFFFFF
+        RAW_WORD_INVALID = 1;
+        TEMPERATURE_OUT_OF_RANGE = 2;
+        PRESSURE_OUT_OF_RANGE = 3;
+    }
+    required Reason reason = 1;
+    required PressureSensorType sensor_type = 2;
+
+    optional double pressure_mbar = 3;  // absolute
+    optional double temperature = 4;  // degrees Celsius
+
+    // raw ADC words; unset on BIO bots, where the payload board reads the sensor
+    optional uint32 d1 = 5;
+    optional uint32 d2 = 6;
+}
+
 message PressureAdjustedData
 {
     option (dccl.msg) = {

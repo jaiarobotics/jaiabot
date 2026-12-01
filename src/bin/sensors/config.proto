@@ -41,6 +41,13 @@ message BlueRoboticsBar30ThreadConfig
     optional int32 sample_rate = 1 [default = 10];
     optional int32 report_timeout_seconds = 2 [default = 20];
     optional int32 resend_cfg_timeout_seconds = 3 [default = 20];
+
+    // Readings outside these limits are dropped. Pressure is absolute; a bad temperature also
+    // rejects the pressure, which the MS5837 computes from it.
+    optional double min_temperature_celsius = 4 [default = -20];
+    optional double max_temperature_celsius = 5 [default = 85];
+    optional double min_pressure_mbar = 6 [default = 300];
+    optional double max_pressure_mbar = 7 [default = 30500];
 }
 
 message AtlasOEMPHThreadConfig

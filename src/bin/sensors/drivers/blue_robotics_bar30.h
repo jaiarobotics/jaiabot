@@ -23,9 +23,12 @@
 #ifndef JAIABOT_SENSORS_DRIVERS_BLUE_ROBOTICS_BAR30_H
 #define JAIABOT_SENSORS_DRIVERS_BLUE_ROBOTICS_BAR30_H
 
+#include <optional>
+
 #include "config.pb.h"
 #include "jaiabot/messages/health.pb.h"
 #include "jaiabot/messages/sensor/blue_robotics__bar30.pb.h"
+#include "jaiabot/messages/sensor/pressure_temperature.pb.h"
 #include "jaiabot/messages/sensor/sensor_core.pb.h"
 #include <goby/zeromq/application/multi_thread.h>
 
@@ -43,6 +46,8 @@ class BlueRoboticsBar30Driver
     void receive_data(const sensor::protobuf::BlueRoboticsBar30& ec_data);
     void health(goby::middleware::protobuf::ThreadHealth& health) override;
     void send_cfg();
+    std::optional<protobuf::PressureTemperatureRejected::Reason>
+    check(const sensor::protobuf::BlueRoboticsBar30& bar30_data);
 
   private:
     goby::time::SteadyClock::time_point last_report_time_{goby::time::SteadyClock::now()};
@@ -50,6 +55,7 @@ class BlueRoboticsBar30Driver
     int32_t sample_rate_{10};
     int32_t report_timeout_{20};
     int32_t resend_cfg_timeout_{20};
+    uint64_t rejected_total_{0};
 };
 
 } // namespace apps

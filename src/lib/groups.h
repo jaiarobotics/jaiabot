@@ -39,6 +39,9 @@ constexpr goby::middleware::Group sim_environment{"jaiabot::sim_environment"};
 // sensors
 constexpr goby::middleware::Group imu{"jaiabot::imu"};
 constexpr goby::middleware::Group pressure_temperature{"jaiabot::pressure_temperature"};
+// readings a pressure driver dropped as impossible, for the log only
+constexpr goby::middleware::Group pressure_temperature_rejected{
+    "jaiabot::pressure_temperature_rejected"};
 constexpr goby::middleware::Group pressure_adjusted{"jaiabot::pressure_adjusted"};
 
 constexpr goby::middleware::Group raw_salinity{"jaiabot::raw_salinity"};

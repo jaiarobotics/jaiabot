@@ -10,6 +10,9 @@ interprocess:
     - group: jaiabot::groups::pressure_temperature
       scheme: PROTOBUF
       type: jaiabot.protobuf.PressureTemperatureData
+    - group: jaiabot::groups::pressure_temperature_rejected
+      scheme: PROTOBUF
+      type: jaiabot.protobuf.PressureTemperatureRejected
   subscribes:
     - group: jaiabot::groups::sim_environment
       scheme: PROTOBUF
