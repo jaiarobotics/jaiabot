@@ -42,7 +42,7 @@ struct StrictCodec
     {
         // strict mode throws instead of silently truncating out-of-range values
         codec.set_strict(true);
-        codec.load<Hub2HubData>();
+        codec.load<Hub2HubCommand>();
         codec.load<Hub2HubActiveMission>();
         codec.load<Hub2HubActiveMissionSummary>();
         codec.load<Hub2HubStatus>();
@@ -67,13 +67,13 @@ BOOST_FIXTURE_TEST_SUITE(hub2hub_message_tests, StrictCodec)
 
 BOOST_AUTO_TEST_CASE(relayed_command_carries_mission_name)
 {
-    Hub2HubData hub2hub_data;
-    hub2hub_data.set_hub_id(1);
-    hub2hub_data.set_time(command_time);
-    *hub2hub_data.mutable_command_for_bot() = make_mission_plan();
-    hub2hub_data.set_mission_name(longest_name);
+    Hub2HubCommand hub2hub_command;
+    hub2hub_command.set_hub_id(1);
+    hub2hub_command.set_time(command_time);
+    *hub2hub_command.mutable_command_for_bot() = make_mission_plan();
+    hub2hub_command.set_mission_name(longest_name);
 
-    const auto received = round_trip(hub2hub_data);
+    const auto received = round_trip(hub2hub_command);
     BOOST_CHECK_EQUAL(received.mission_name(), longest_name);
     BOOST_CHECK_EQUAL(received.command_for_bot().plan().goal_size(), 10);
 }
@@ -149,15 +149,15 @@ BOOST_AUTO_TEST_CASE(command_result_for_other_hubs_fits_a_long_mission)
     result.set_link(LINK_WIFI);
     *result.mutable_orig_command() = make_mission_plan(25);
 
-    Hub2HubData hub2hub_data;
-    hub2hub_data.set_hub_id(1);
-    hub2hub_data.set_time(command_time);
-    *hub2hub_data.mutable_command_comms_result() = result;
+    Hub2HubCommand hub2hub_command;
+    hub2hub_command.set_hub_id(1);
+    hub2hub_command.set_time(command_time);
+    *hub2hub_command.mutable_command_comms_result() = result;
     std::string bytes;
-    BOOST_CHECK_THROW(codec.encode(&bytes, hub2hub_data), dccl::OutOfRangeException);
+    BOOST_CHECK_THROW(codec.encode(&bytes, hub2hub_command), dccl::OutOfRangeException);
 
-    *hub2hub_data.mutable_command_comms_result() = jaiabot::hub::result_for_other_hubs(result);
-    const auto received = round_trip(hub2hub_data).command_comms_result();
+    *hub2hub_command.mutable_command_comms_result() = jaiabot::hub::result_for_other_hubs(result);
+    const auto received = round_trip(hub2hub_command).command_comms_result();
     BOOST_CHECK_EQUAL(received.result(), CommandCommsResult::SUCCESS);
     BOOST_CHECK_EQUAL(received.orig_command().bot_id(), 1);
     BOOST_CHECK_EQUAL(received.orig_command().time(), command_time);
@@ -212,8 +212,8 @@ BOOST_AUTO_TEST_CASE(relayed_task_packet_keeps_its_link)
 
 BOOST_AUTO_TEST_CASE(largest_relays_fit_their_max_bytes)
 {
-    for (const auto* descriptor :
-         {Hub2HubData::descriptor(), Hub2HubStatus::descriptor(), Hub2HubTaskPacket::descriptor()})
+    for (const auto* descriptor : {Hub2HubCommand::descriptor(), Hub2HubStatus::descriptor(),
+                                   Hub2HubTaskPacket::descriptor()})
     {
         BOOST_TEST_CONTEXT(descriptor->full_name())
         {

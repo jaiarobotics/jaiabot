@@ -114,8 +114,8 @@ constexpr goby::middleware::Group engineering_status{"jaiabot::engineering_statu
 constexpr goby::middleware::Group contact_update{"jaiabot::contact_update",
                                                  goby::middleware::Group::broadcast_group};
 
-constexpr goby::middleware::Group hub2hub_data{"jaiabot::hub2hub_data",
-                                               jaiabot::INTERVEHICLE_API_VERSION};
+constexpr goby::middleware::Group hub2hub_command{"jaiabot::hub2hub_command",
+                                                  jaiabot::INTERVEHICLE_API_VERSION};
 
 constexpr goby::middleware::Group hub2hub_active_mission{"jaiabot::hub2hub_active_mission",
                                                          jaiabot::INTERVEHICLE_API_VERSION};

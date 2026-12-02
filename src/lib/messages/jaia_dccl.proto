@@ -752,7 +752,7 @@ message ContactUpdate
     }];
 }
 
-message Hub2HubData
+message Hub2HubCommand
 {
     option (dccl.msg) = {
         id: 0x5003
