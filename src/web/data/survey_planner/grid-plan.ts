@@ -235,10 +235,6 @@ export class GridPlan {
         let lanesCovered = 0;
         let missionID = 1;
 
-        if (lanesPerBot === 1 && extraLanes === 0) {
-            return;
-        }
-
         while (lanesCovered < this.numOfLanes) {
             let updatedLanesPerBot = lanesPerBot;
 
