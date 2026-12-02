@@ -40,6 +40,7 @@
 #include "jaiabot/messages/pam.pb.h"
 #include "jaiabot/utils/downsample.h"
 #include "jaiabot/utils/mission_manager_utils.h"
+#include "jaiabot/utils/seafloor_depth.h"
 using namespace jaiabot::protobuf;
 
 // Mission Manager app
