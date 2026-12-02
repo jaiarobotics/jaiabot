@@ -35,7 +35,7 @@ The goal is to keep the state machine as simple as possible while still supporti
 			* SurfaceDrift: Bot is drifting (propulsor off).
 			* Dive: Bot performs a dive maneuver.
 				- DivePrep: Bot is stopping at dive location.
-					+ MeasureMotorTemperature: Bot stops and reads the motor temperature (see [Pre-dive motor temperature check](#pre-dive-motor-temperature-check)).
+					+ MeasureMotorTemperature: Bot stops and reads the motor temperature.
 					+ WaitForMotorToCool: Bot station keeps at the dive location until the motor cools.
 					+ StopForDescent: Bot stops and starts bottom type sampling and PAM recording.
 				- PoweredDescent: Bot is diving by powered reverse thrust.
