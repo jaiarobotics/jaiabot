@@ -142,10 +142,16 @@ struct Task : boost::statechart::state<Task, Underway, task::TaskSelection>, App
 
     jaiabot::protobuf::TaskPacket& task_packet() { return task_packet_; }
 
+    void battery_level_reaction(const EvBatteryLevel& ev)
+    {
+        context<InMission>().start_battery_protocol(ev.battery_level);
+    }
+
     using reactions = boost::mpl::list<
         boost::statechart::transition<EvTaskComplete,
                                       boost::statechart::deep_history<movement::Transit // default
-                                                                      >>>;
+                                                                      >>,
+        boost::statechart::in_state_reaction<EvBatteryLevel, Task, &Task::battery_level_reaction>>;
 
   private:
     protobuf::MissionTask manual_task_;

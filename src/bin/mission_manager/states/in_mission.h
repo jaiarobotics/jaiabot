@@ -197,6 +197,9 @@ struct InMission
 
     bool is_pam_recording() const { return is_pam_recording_; }
 
+    BatteryLevel battery_protocol_level() const { return battery_protocol_level_; }
+    void set_battery_protocol_level(BatteryLevel level) { battery_protocol_level_ = level; }
+
     void start_battery_protocol(BatteryLevel battery_level)
     {
         glog.is_debug1() && glog << "start_battery_protocol called with battery level: "
@@ -254,36 +257,12 @@ struct InMission
         post_event(EvStartBatteryProtocol(battery_protocol, battery_level));
     }
 
-    boost::statechart::result react(const EvStartBatteryProtocol& ev)
-    {
-        glog.is_debug1() &&
-            glog << "InMission::react Received EvStartBatteryProtocol event with protocol: "
-                 << ev.protocol.ShortDebugString()
-                 << " and battery level: " << static_cast<int>(ev.battery_level) << std::endl;
-
-        switch (ev.protocol.action())
-        {
-            case protobuf::MissionPlan::BatteryProtocol::NONE:
-                glog.is_debug1() && glog << "Battery protocol action is NONE, discarding event."
-                                         << std::endl;
-                return discard_event();
-            case protobuf::MissionPlan::BatteryProtocol::STATION_KEEP:
-                return transit<jaiabot::statechart::in_mission::battery::StationKeep>();
-            case protobuf::MissionPlan::BatteryProtocol::STOP_AND_BROADCAST:
-                return transit<jaiabot::statechart::in_mission::battery::StopAndBroadcast>();
-            default:
-                glog.is_debug1() && glog << "Received unknown battery protocol action" << std::endl;
-                return discard_event();
-        }
-    }
-
     using reactions = boost::mpl::list<
         boost::statechart::transition<EvNewMission, in_mission::underway::Replan>,
         boost::statechart::transition<EvRecovered, PostDeployment>,
         boost::statechart::transition<EvAbort, in_mission::underway::Abort>,
         boost::statechart::transition<EvSleep, in_mission::underway::Sleep>,
-        boost::statechart::transition<EvStop, in_mission::underway::recovery::Stopped>,
-        boost::statechart::custom_reaction<EvStartBatteryProtocol>>;
+        boost::statechart::transition<EvStop, in_mission::underway::recovery::Stopped>>;
 
   private:
     void apply_segment_params()
@@ -310,6 +289,7 @@ struct InMission
     int active_seg_index_{0};
     int repeat_index_{0};
     bool mission_complete_{false};
+    BatteryLevel battery_protocol_level_{BatteryLevel::NORMAL};
     bool use_heading_constant_pid_{false};
     bool is_pam_recording_{false};
 };
@@ -318,7 +298,6 @@ struct InMission
 namespace in_mission
 {
 
-#include "in_mission/battery.h"
 #include "in_mission/pause.h"
 #include "in_mission/underway.h"
 

@@ -25,12 +25,10 @@
 struct Battery;
 #else
 
-struct Battery : boost::statechart::state<Battery, InMission, battery::StationKeep>,
+struct Battery : boost::statechart::state<Battery, Underway, battery::StationKeep>,
                  AppMethodsAccess<Battery>
 {
-    using StateBase = boost::statechart::state<Battery, InMission, battery::StationKeep>;
-
-    BatteryLevel triggering_battery_level = BatteryLevel::NORMAL;
+    using StateBase = boost::statechart::state<Battery, Underway, battery::StationKeep>;
 
     Battery(typename StateBase::my_context c) : StateBase(c)
     {
@@ -41,9 +39,10 @@ struct Battery : boost::statechart::state<Battery, InMission, battery::StationKe
     void battery_level_reaction(const EvBatteryLevel& ev)
     {
         auto battery_level = ev.battery_level;
+        auto protocol_level = context<InMission>().battery_protocol_level();
 
         // Only start a new battery protocol if the battery level has dropped further since the last protocol was triggered
-        if (battery_level < triggering_battery_level)
+        if (battery_level < protocol_level)
         {
             context<InMission>().start_battery_protocol(battery_level);
         }
@@ -52,17 +51,14 @@ struct Battery : boost::statechart::state<Battery, InMission, battery::StationKe
             glog.is_debug1() && glog << "Received new EvBatteryLevel event with battery level: "
                                      << static_cast<int>(battery_level)
                                      << " which is not lower than the triggering battery level: "
-                                     << static_cast<int>(triggering_battery_level)
+                                     << static_cast<int>(protocol_level)
                                      << ". Not starting a new battery protocol." << std::endl;
         }
     }
 
-    using reactions = boost::mpl::list<
-        boost::statechart::in_state_reaction<EvBatteryLevel, Battery,
-                                             &Battery::battery_level_reaction>,
-        boost::statechart::transition<
-            EvStop, in_mission::underway::recovery::Stopped> // Allow user to stop the vehicle
-        >;
+    using reactions =
+        boost::mpl::list<boost::statechart::in_state_reaction<EvBatteryLevel, Battery,
+                                                              &Battery::battery_level_reaction>>;
 };
 
 #endif // JAIABOT_MISSION_MANAGER_FWD_DECL
