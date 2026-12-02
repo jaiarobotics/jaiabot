@@ -8,6 +8,7 @@ import "jaiabot/messages/health.proto";
 import "jaiabot/messages/mission.proto";
 import "jaiabot/messages/node.proto";
 import "jaiabot/messages/camera_driver.proto";
+import "jaiabot/messages/engineering.proto";
 
 package jaiabot.config;
 
@@ -284,4 +285,26 @@ message MissionManager
     // again, leaving the bot stuck in SELF_TEST. 0 disables.
     optional double self_test_delegate_retry_interval = 101
         [default = 10, (dccl.field).units = { base_dimensions: "T" }];
+
+    // starting values; the engineering settings panel can change them until the next restart
+    optional jaiabot.protobuf.MotorTemperatureCheck motor_temperature_check = 103;
+
+    optional double shallow_dive_depth = 104
+        [default = 1, (dccl.field).units = { base_dimensions: "L" }];
+
+    // After a dive, IN_MISSION__UNDERWAY__TASK__DIVE__REACQUIRE_GPS goes back to POWERED_ASCENT
+    // if the bot is still under water: more than half of the last
+    // dive_reacquire_gps_depth_window depth readings are more than
+    // dive_reacquire_gps_submerged_margin below dive_surface_eps, and no GPS sky data with HDOP
+    // and PDOP (which needs the antenna out of the water) arrived for
+    // dive_reacquire_gps_no_gps_time.
+    optional uint32 dive_reacquire_gps_depth_window = 105 [default = 21];
+    optional double dive_reacquire_gps_submerged_margin = 106
+        [default = 1.0, (dccl.field).units = { base_dimensions: "L" }];
+    optional double dive_reacquire_gps_no_gps_time = 107
+        [default = 3, (dccl.field).units = { base_dimensions: "T" }];
+    // no more returns once the dive has spent this long in POWERED_ASCENT; REACQUIRE_GPS then
+    // waits for GPS as before
+    optional double dive_reacquire_gps_max_powered_ascent_time = 108
+        [default = 600, (dccl.field).units = { base_dimensions: "T" }];
 }

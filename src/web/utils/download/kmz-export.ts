@@ -84,7 +84,7 @@ function taskPacketToKMLPlacemarks(taskPacket: TaskPacket) {
                     Duration-to-GPS: ${dive.duration_to_acquire_gps.toFixed(2)} s<br />
                     Unpowered-Rise-Rate: ${dive?.unpowered_rise_rate?.toFixed(2)} m/s<br />
                     Powered-Rise-Rate: ${dive?.powered_rise_rate?.toFixed(2)} m/s<br />
-                    Bottom-Type: ${dive.bottom_type} <br />
+                    ${dive.bottom_dive ? `Bottom-Type: ${dive.bottom_type} <br />` : ""}
                     ${depthMeasurements}
                 </description>
                 <Point>

@@ -153,11 +153,11 @@ message CommandForHub
 message BotStatus
 {
     /*
-    Actual maximum size of message: 48 bytes / 384 bits
+    Actual maximum size of message: 55 bytes / 440 bits
         dccl.id head...........................8
         user head..............................0
-        body.................................369
-        padding to full byte...................7
+        body.................................426
+        padding to full byte...................6
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {
@@ -617,6 +617,18 @@ message DivePacket
 
     optional SubsurfaceCurrentVector subsurface_current = 21
         [(jaia.field).rest_api.presence = GUARANTEED];
+
+    // the pre-dive motor temperature check timed out with the motor still hot
+    optional bool motor_temperature_high = 22;
+    // a bottom dive whose depth_achieved was less than the mission manager's shallow_dive_depth
+    optional bool shallow_dive = 23;
+    // the last settled motor thermistor reading before the dive (celsius); absent if the
+    // check had none. The range covers the thermistor table's fault ends.
+    optional double motor_temperature = 24 [(dccl.field) = { min: -40 max: 180 precision: 0 }];
+
+    // still under water after the most time in POWERED_ASCENT that REACQUIRE_GPS allows, so
+    // the bot went on waiting for GPS
+    optional bool still_submerged_after_retries = 25;
 }
 
 message StormCTDProfile
@@ -661,11 +673,11 @@ message StormCTDProfile
 message TaskPacket
 {
     /*
-        Actual maximum size of message: 224 bytes / 1792 bits
+        Actual maximum size of message: 226 bytes / 1808 bits
             dccl.id head..........................16
             user head..............................0
-            body................................1776
-            padding to full byte...................0
+            body................................1790
+            padding to full byte...................2
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {
@@ -752,7 +764,7 @@ message ContactUpdate
     }];
 }
 
-message Hub2HubData
+message Hub2HubCommand
 {
     option (dccl.msg) = {
         id: 0x5003
@@ -768,17 +780,116 @@ message Hub2HubData
         precision: -5  // deci-second precision
     }];
 
-    optional Link bot_link = 3;  // which link did this originally come over
-                                 // from the bot (for BotStatus/TaskPacket)?
+    // moved to Hub2HubStatus and Hub2HubTaskPacket
+    reserved 3, 10, 11, 14;
+
+    // MissionPlan.mission_name of command_for_bot, which DCCL omits from the
+    // plan itself
+    optional string mission_name = 4 [(dccl.field).max_length = 64];
+
+    oneof contents
+    {
+        Command command_for_bot = 12;
+        CommandCommsResult command_comms_result = 13;
+    }
+}
+
+// A task packet a hub received from a bot, relayed to the other hubs. Its own
+// message type gives it its own queue, which keeps it through long outages
+message Hub2HubTaskPacket
+{
+    option (dccl.msg) = {
+        id: 0x5006
+        max_bytes: 1000
+        codec_version: 5
+        unit_system: "si"
+    };
+
+    required uint32 hub_id = 1 [(dccl.field) = { min: 0 max: 30 }];
+    required uint64 time = 2 [(dccl.field) = {
+        codec: "dccl.time"
+        units { prefix: "micro" derived_dimensions: "time" }
+        precision: -5  // deci-second precision
+    }];
+    optional Link bot_link = 3;  // the link it came from the bot over
+    required TaskPacket task_packet = 4;
+}
+
+// A bot status a hub received, or the hub's own status, relayed to the other
+// hubs. Its own message type gives it its own queue: newest first, without acks
+message Hub2HubStatus
+{
+    option (dccl.msg) = {
+        id: 0x5007
+        max_bytes: 1000
+        codec_version: 5
+        unit_system: "si"
+    };
+
+    required uint32 hub_id = 1 [(dccl.field) = { min: 0 max: 30 }];
+    required uint64 time = 2 [(dccl.field) = {
+        codec: "dccl.time"
+        units { prefix: "micro" derived_dimensions: "time" }
+        precision: -5  // deci-second precision
+    }];
+    optional Link bot_link = 3;  // the link bot_status came from the bot over
 
     oneof contents
     {
         BotStatus bot_status = 10;
-        TaskPacket task_packet = 11;
-        Command command_for_bot = 12;
-        CommandCommsResult command_comms_result = 13;
-        HubStatus hub_status = 14;
+        HubStatus hub_status = 11;
     }
+}
+
+// A bot's active mission plan, sent to hubs that subscribe so they catch up on
+// missions sent before they were listening
+message Hub2HubActiveMission
+{
+    option (dccl.msg) = {
+        id: 0x5004
+        max_bytes: 400
+        codec_version: 5
+        unit_system: "si"
+    };
+
+    required uint32 hub_id = 1 [(dccl.field) = { min: 0 max: 30 }];
+    required Command command = 2;
+    // MissionPlan.mission_name, which DCCL omits from the plan itself
+    optional string mission_name = 3 [(dccl.field).max_length = 64];
+    // command.time decodes only within 12 hours of the receiver's time
+    required uint64 command_time = 4 [(dccl.field) = {
+        codec: "dccl.time"
+        units { prefix: "micro" derived_dimensions: "time" }
+        precision: -6
+        num_days: 3650
+    }];
+}
+
+// The command time of each bot's active mission on one hub, so other hubs
+// send it only the missions it lacks or holds an older version of
+message Hub2HubActiveMissionSummary
+{
+    option (dccl.msg) = {
+        id: 0x5005
+        max_bytes: 1000
+        codec_version: 5
+        unit_system: "si"
+    };
+
+    message ActiveMission
+    {
+        required uint32 bot_id = 1 [(dccl.field) = { min: 0 max: 255 }];
+        required uint64 command_time = 2 [(dccl.field) = {
+            codec: "dccl.time"
+            units { prefix: "micro" derived_dimensions: "time" }
+            precision: -6
+            num_days: 3650
+        }];
+    }
+
+    required uint32 hub_id = 1 [(dccl.field) = { min: 0 max: 30 }];
+    // number_of_bots_max in config/gen/common/comms.py
+    repeated ActiveMission active_mission = 2 [(dccl.field).max_repeat = 151];
 }
 
 message CommandCommsResult

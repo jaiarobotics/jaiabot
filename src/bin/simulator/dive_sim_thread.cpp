@@ -57,14 +57,18 @@ void jaiabot::apps::DiveSimThread::handle_moos_nav(std::shared_ptr<const SimNav>
     auto dv_nav = std::make_shared<SimNav>(*moos_nav);
 
     // very simple vertical depth simulation assuming perfect controller
-    if (last_setpoints_.type() == protobuf::SETPOINT_DIVE)
+    const bool diving = last_setpoints_.type() == protobuf::SETPOINT_DIVE;
+    if (diving || now < hold_until_)
     {
         dv_nav->x = dive_x_;
         dv_nav->y = dive_y_;
 
-        dive_depth_ += cfg().vertical_dive_rate_with_units() * quantity<si::time>(dt);
-        if (dive_depth_ > last_setpoints_.dive_depth_with_units())
-            dive_depth_ = last_setpoints_.dive_depth_with_units();
+        if (diving)
+        {
+            dive_depth_ += cfg().vertical_dive_rate_with_units() * quantity<si::time>(dt);
+            if (dive_depth_ > last_setpoints_.dive_depth_with_units())
+                dive_depth_ = last_setpoints_.dive_depth_with_units();
+        }
 
         const auto seafloor_depth = egg_box_function(
             cfg().seafloor_depth_with_units(), cfg().seafloor_amplitude_with_units(),
@@ -98,6 +102,15 @@ void jaiabot::apps::DiveSimThread::handle_moos_nav(std::shared_ptr<const SimNav>
 void jaiabot::apps::DiveSimThread::process_desired_setpoints(
     const protobuf::DesiredSetpoints& desired_setpoints)
 {
+    if (last_setpoints_.type() == protobuf::SETPOINT_DIVE &&
+        desired_setpoints.type() != protobuf::SETPOINT_DIVE && cfg().hold_after_dive() > 0)
+    {
+        hold_until_ = goby::time::SteadyClock::now() +
+                      goby::time::convert_duration<goby::time::SteadyClock::duration>(
+                          cfg().hold_after_dive_with_units());
+        glog.is_debug1() && glog << group("dive") << "holding at " << dive_depth_ << " for "
+                                 << cfg().hold_after_dive() << " s" << std::endl;
+    }
     last_setpoints_ = desired_setpoints;
 }
 

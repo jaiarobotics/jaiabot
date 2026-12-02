@@ -41,11 +41,18 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <optional>
 
 #include "config.pb.h"
 #include "jaiabot/comms/comms.h"
+#include "jaiabot/comms/dccl_time.h"
+#include "jaiabot/comms/mission_plan_fragments.h"
 #include "jaiabot/groups.h"
 #include "jaiabot/health/health.h"
+#include "jaiabot/hub/active_mission_plans.h"
+#include "jaiabot/hub/command_comms_result.h"
+#include "jaiabot/hub/latest_status_times.h"
+#include "jaiabot/hub/mission_name.h"
 #include "jaiabot/intervehicle.h"
 #include "jaiabot/messages/comms.pb.h"
 #include "jaiabot/messages/engineering.pb.h"
@@ -70,17 +77,7 @@ constexpr goby::middleware::Group bot_gps_out{"bot_gps_out"};
 using BotID = uint32_t;
 using MissionCommandTime = uint64_t;
 
-/*
- * This function rounds a timestamp to the nearest DCCL time resolution (default 1 second).
- * This is so we can map the incoming mission_command_time, which will have made a round-trip
- * through the dccl.time codec to the mission_command_time stored on the Hub for matching
- * with the mission name.
- */
-std::uint64_t dccl_time2_round(std::uint64_t ts_micros,
-                               std::uint64_t resolution_micros = 1000000ULL)
-{
-    return ((ts_micros + resolution_micros / 2) / resolution_micros) * resolution_micros;
-}
+using jaiabot::comms::dccl_time2_round;
 
 class HubManager : public ApplicationBase
 {
@@ -127,8 +124,36 @@ class HubManager : public ApplicationBase
 
     void start_dataoffload(int bot_id);
 
-    void publish_hub2hub_data(jaiabot::protobuf::Hub2HubData* hub2hub_data);
-    void handle_hub2hub_data(const jaiabot::protobuf::Hub2HubData& hub2hub_data);
+    template <const goby::middleware::Group& hub2hub_group, typename Message>
+    void publish_to_other_hubs(Message* message)
+    {
+        if (hub2hub_api_mismatch())
+        {
+            glog.is_warn() &&
+                glog << group("hub2hub")
+                     << "Not publishing hub2hub messages as we have an intervehicle API mismatch"
+                     << std::endl;
+            return;
+        }
+        message->set_hub_id(cfg().hub_id());
+        message->set_time_with_units(goby::time::SystemClock::now<goby::time::MicroTime>());
+        intervehicle().publish<hub2hub_group>(*message, intervehicle::default_publisher<Message>);
+    }
+    void update_active_mission_plans(const jaiabot::protobuf::Command& command);
+    void raise_last_command_timestamp(const jaiabot::protobuf::Command& command);
+    std::uint64_t latest_accepted_command_time() const;
+    bool is_too_far_ahead(const jaiabot::protobuf::Command& command) const;
+    void publish_active_mission_plans();
+    void publish_active_mission_summary();
+    void publish_active_mission_to_other_hubs(const jaiabot::protobuf::Command& command);
+    void handle_hub2hub_active_mission_summary(
+        const jaiabot::protobuf::Hub2HubActiveMissionSummary& summary);
+    void
+    handle_hub2hub_active_mission(const jaiabot::protobuf::Hub2HubActiveMission& active_mission);
+    void handle_hub2hub_command(const jaiabot::protobuf::Hub2HubCommand& hub2hub_command);
+    void handle_hub2hub_status(const jaiabot::protobuf::Hub2HubStatus& hub2hub_status);
+    void
+    handle_hub2hub_task_packet(const jaiabot::protobuf::Hub2HubTaskPacket& hub2hub_task_packet);
 
     void set_mission_name_for_bot_command_time(const BotID bot_id,
                                                const MissionCommandTime mission_command_time,
@@ -168,6 +193,12 @@ class HubManager : public ApplicationBase
     // only store up to the last N previous command times to avoid
     // large memory usage
     constexpr static std::size_t history_max_count_{100};
+
+    // a relayed status waits at most its TTL in the other hub's queue; doubled for slack
+    const std::chrono::microseconds max_status_relay_delay_{
+        static_cast<std::int64_t>(2 * cfg().hub2hub_status_buffer().ttl() * 1e6)};
+    jaiabot::hub::LatestStatusTimes latest_bot_status_times_{max_status_relay_delay_};
+    jaiabot::hub::LatestStatusTimes latest_hub_status_times_{max_status_relay_delay_};
 
     // Map from bot_id => (link => last received time)
     std::map<uint32_t, std::map<jaiabot::protobuf::Link, goby::time::MicroTime>>
@@ -224,7 +255,22 @@ class HubManager : public ApplicationBase
     };
     std::set<jaiabot::protobuf::Link>
         active_links_; // which links have we subscribe on at some point?
-    std::map<MissionCommandTime, CommandPending> commands_pending_result_;
+    // keyed by bot too: a relayed command keeps its originating hub's time, so times can repeat
+    std::map<std::pair<BotID, MissionCommandTime>, CommandPending> commands_pending_result_;
+
+    jaiabot::hub::ActiveMissionPlans active_mission_plans_;
+    // another hub's mission dated further ahead of this hub's clock is ignored, so a badly wrong
+    // clock can't push this hub's command times beyond what a bot decodes (12 h)
+    static constexpr std::chrono::hours max_command_time_ahead_{1};
+    // one summary for all hubs, however many resubscribe within this interval
+    static constexpr goby::time::SteadyClock::duration active_mission_summary_min_interval_{
+        std::chrono::seconds(30)};
+    std::optional<goby::time::SteadyClock::time_point> last_active_mission_summary_time_;
+    // a web_portal that outlived a restart of this app still holds what it had before
+    bool active_mission_plans_published_{false};
+
+    jaiabot::comms::MissionPlanAssembler remote_mission_plan_assembler_;
+    jaiabot::comms::MissionPlanAssembler hub2hub_active_mission_assembler_;
 
     std::set<jaiabot::protobuf::Warning> hub_warnings_;
     std::set<jaiabot::protobuf::Error> hub_errors_;
@@ -411,6 +457,10 @@ jaiabot::apps::HubManager::HubManager()
             }
         });
 
+    interprocess().subscribe<jaiabot::groups::active_mission_plans_query>(
+        [this](const jaiabot::protobuf::QueryActiveMissionPlans&)
+        { publish_active_mission_plans(); });
+
     if (is_virtualhub_)
         update_vfleet_shutdown_time();
 }
@@ -421,7 +471,7 @@ void jaiabot::apps::HubManager::handle_subscription_report(
     const goby::middleware::intervehicle::protobuf::SubscriptionReport& sub_report)
 {
     auto command_dccl_id = jaiabot::protobuf::Command::DCCL_ID;
-    auto hub2hub_dccl_id = jaiabot::protobuf::Hub2HubData::DCCL_ID;
+    auto hub2hub_dccl_id = jaiabot::protobuf::Hub2HubCommand::DCCL_ID;
     if (sub_report.has_changed())
     {
         if (sub_report.changed().dccl_id() == command_dccl_id)
@@ -476,6 +526,14 @@ void jaiabot::apps::HubManager::handle_subscription_report(
 
                 interprocess().publish<jaiabot::groups::bot_status>(status);
             }
+        }
+        else if (sub_report.changed().dccl_id() ==
+                 jaiabot::protobuf::Hub2HubActiveMissionSummary::DCCL_ID)
+        {
+            if (sub_report.changed().group() == jaiabot::INTERVEHICLE_API_VERSION &&
+                sub_report.changed().action() ==
+                    goby::middleware::intervehicle::protobuf::Subscription::SUBSCRIBE)
+                publish_active_mission_summary();
         }
         else if (sub_report.changed().dccl_id() == hub2hub_dccl_id)
         {
@@ -697,26 +755,26 @@ void jaiabot::apps::HubManager::intervehicle_subscribe(int bot_id,
 void jaiabot::apps::HubManager::hub2hub_subscribe(int other_hub_id)
 {
     goby::middleware::protobuf::TransporterConfig subscriber_cfg;
-    *subscriber_cfg.mutable_intervehicle()->mutable_buffer() = cfg().hub2hub_buffer();
+    *subscriber_cfg.mutable_intervehicle()->mutable_buffer() = cfg().hub2hub_command_buffer();
     auto publisher_modem_id = jaiabot::comms::hub_modem_id(
         cfg().subnet_mask(), jaiabot::protobuf::LINK_HUB2HUB, other_hub_id);
     subscriber_cfg.mutable_intervehicle()->add_publisher_id(publisher_modem_id);
 
-    goby::middleware::Subscriber<jaiabot::protobuf::Hub2HubData> subscriber(
+    goby::middleware::Subscriber<jaiabot::protobuf::Hub2HubCommand> subscriber(
         subscriber_cfg,
-        intervehicle::default_subscriber_group_func<jaiabot::protobuf::Hub2HubData>);
+        intervehicle::default_subscriber_group_func<jaiabot::protobuf::Hub2HubCommand>);
 
     glog.is_debug1() && glog << group("comms")
-                             << "Subscribing to hub2hub_data from hub: " << other_hub_id
+                             << "Subscribing to hub2hub_command from hub: " << other_hub_id
                              << std::endl;
 
-    intervehicle().subscribe<jaiabot::groups::hub2hub_data, jaiabot::protobuf::Hub2HubData>(
-        [this](const jaiabot::protobuf::Hub2HubData& data)
+    intervehicle().subscribe<jaiabot::groups::hub2hub_command, jaiabot::protobuf::Hub2HubCommand>(
+        [this](const jaiabot::protobuf::Hub2HubCommand& data)
         {
             if (!hub2hub_api_mismatch())
             {
-                handle_hub2hub_data(data);
-                interprocess().publish<jaiabot::groups::hub2hub_data>(data);
+                handle_hub2hub_command(data);
+                interprocess().publish<jaiabot::groups::hub2hub_command>(data);
             }
             else
             {
@@ -727,68 +785,238 @@ void jaiabot::apps::HubManager::hub2hub_subscribe(int other_hub_id)
             }
         },
         subscriber);
+
+    goby::middleware::protobuf::TransporterConfig status_subscriber_cfg;
+    *status_subscriber_cfg.mutable_intervehicle()->mutable_buffer() = cfg().hub2hub_status_buffer();
+    status_subscriber_cfg.mutable_intervehicle()->add_publisher_id(publisher_modem_id);
+
+    goby::middleware::Subscriber<jaiabot::protobuf::Hub2HubStatus> status_subscriber(
+        status_subscriber_cfg,
+        intervehicle::default_subscriber_group_func<jaiabot::protobuf::Hub2HubStatus>);
+
+    intervehicle().subscribe<jaiabot::groups::hub2hub_status, jaiabot::protobuf::Hub2HubStatus>(
+        [this](const jaiabot::protobuf::Hub2HubStatus& status)
+        {
+            if (!hub2hub_api_mismatch())
+            {
+                handle_hub2hub_status(status);
+                interprocess().publish<jaiabot::groups::hub2hub_status>(status);
+            }
+        },
+        status_subscriber);
+
+    goby::middleware::protobuf::TransporterConfig task_packet_subscriber_cfg;
+    *task_packet_subscriber_cfg.mutable_intervehicle()->mutable_buffer() =
+        cfg().hub2hub_task_packet_buffer();
+    task_packet_subscriber_cfg.mutable_intervehicle()->add_publisher_id(publisher_modem_id);
+
+    goby::middleware::Subscriber<jaiabot::protobuf::Hub2HubTaskPacket> task_packet_subscriber(
+        task_packet_subscriber_cfg,
+        intervehicle::default_subscriber_group_func<jaiabot::protobuf::Hub2HubTaskPacket>);
+
+    intervehicle()
+        .subscribe<jaiabot::groups::hub2hub_task_packet, jaiabot::protobuf::Hub2HubTaskPacket>(
+            [this](const jaiabot::protobuf::Hub2HubTaskPacket& task_packet)
+            {
+                if (!hub2hub_api_mismatch())
+                {
+                    handle_hub2hub_task_packet(task_packet);
+                    interprocess().publish<jaiabot::groups::hub2hub_task_packet>(task_packet);
+                }
+            },
+            task_packet_subscriber);
+
+    goby::middleware::protobuf::TransporterConfig active_mission_subscriber_cfg;
+    *active_mission_subscriber_cfg.mutable_intervehicle()->mutable_buffer() =
+        cfg().hub2hub_active_mission_buffer();
+    active_mission_subscriber_cfg.mutable_intervehicle()->add_publisher_id(publisher_modem_id);
+
+    goby::middleware::Subscriber<jaiabot::protobuf::Hub2HubActiveMission> active_mission_subscriber(
+        active_mission_subscriber_cfg,
+        intervehicle::default_subscriber_group_func<jaiabot::protobuf::Hub2HubActiveMission>);
+
+    intervehicle()
+        .subscribe<jaiabot::groups::hub2hub_active_mission,
+                   jaiabot::protobuf::Hub2HubActiveMission>(
+            [this](const jaiabot::protobuf::Hub2HubActiveMission& active_mission)
+            {
+                if (!hub2hub_api_mismatch())
+                    handle_hub2hub_active_mission(active_mission);
+            },
+            active_mission_subscriber);
+
+    goby::middleware::Subscriber<jaiabot::protobuf::Hub2HubActiveMissionSummary>
+        active_mission_summary_subscriber(active_mission_subscriber_cfg,
+                                          intervehicle::default_subscriber_group_func<
+                                              jaiabot::protobuf::Hub2HubActiveMissionSummary>);
+
+    intervehicle()
+        .subscribe<jaiabot::groups::hub2hub_active_mission_summary,
+                   jaiabot::protobuf::Hub2HubActiveMissionSummary>(
+            [this](const jaiabot::protobuf::Hub2HubActiveMissionSummary& summary)
+            {
+                if (!hub2hub_api_mismatch())
+                    handle_hub2hub_active_mission_summary(summary);
+            },
+            active_mission_summary_subscriber);
 }
 
-void jaiabot::apps::HubManager::handle_hub2hub_data(
-    const jaiabot::protobuf::Hub2HubData& hub2hub_data)
+void jaiabot::apps::HubManager::handle_hub2hub_active_mission_summary(
+    const jaiabot::protobuf::Hub2HubActiveMissionSummary& summary)
 {
-    const uint32_t remote_hub_id = hub2hub_data.hub_id();
+    if (summary.hub_id() == cfg().hub_id())
+        return;
+
+    glog.is_debug2() && glog << group("hub2hub") << "Received Hub2HubActiveMissionSummary: "
+                             << summary.ShortDebugString() << std::endl;
+
+    for (const auto& command : active_mission_plans_.newer_than(summary))
+        publish_active_mission_to_other_hubs(command);
+}
+
+void jaiabot::apps::HubManager::handle_hub2hub_active_mission(
+    const jaiabot::protobuf::Hub2HubActiveMission& active_mission)
+{
+    if (active_mission.hub_id() == cfg().hub_id())
+        return;
+
+    glog.is_debug2() && glog << group("hub2hub") << "Received Hub2HubActiveMission: "
+                             << active_mission.ShortDebugString() << std::endl;
+
+    auto command = active_mission.command();
+    command.set_time(active_mission.command_time());
+    if (active_mission.has_mission_name())
+        command.mutable_plan()->set_mission_name(active_mission.mission_name());
+
+    if (command.type() == jaiabot::protobuf::Command::MISSION_PLAN_FRAGMENT)
+    {
+        auto mission_plan = hub2hub_active_mission_assembler_.add(command);
+        if (!mission_plan)
+            return;
+        command = *mission_plan;
+    }
+
+    if (is_too_far_ahead(command))
+    {
+        glog.is_warn() && glog << group("hub2hub") << "Ignoring hub " << active_mission.hub_id()
+                               << "'s active mission for bot " << command.bot_id()
+                               << ": its command time is more than "
+                               << max_command_time_ahead_.count() << " h ahead of this hub's clock"
+                               << std::endl;
+        return;
+    }
+
+    if (command.plan().has_mission_name())
+        set_mission_name_for_bot_command_time(command.bot_id(), command.time(),
+                                              command.plan().mission_name());
+
+    update_active_mission_plans(command);
+}
+
+void jaiabot::apps::HubManager::handle_hub2hub_command(
+    const jaiabot::protobuf::Hub2HubCommand& hub2hub_command)
+{
+    const uint32_t remote_hub_id = hub2hub_command.hub_id();
 
     // ignore our own hub2hub data
     if (remote_hub_id == cfg().hub_id())
         return;
 
     glog.is_debug2() && glog << group("hub2hub")
-                             << "Received Hub2HubData: " << hub2hub_data.ShortDebugString()
+                             << "Received Hub2HubCommand: " << hub2hub_command.ShortDebugString()
                              << std::endl;
 
-    switch (hub2hub_data.contents_case())
+    switch (hub2hub_command.contents_case())
     {
-        case jaiabot::protobuf::Hub2HubData::kBotStatus:
+        case jaiabot::protobuf::Hub2HubCommand::kCommandForBot:
         {
-            auto message = hub2hub_data.bot_status();
-            if (hub2hub_data.has_bot_link())
-                message.set_link(hub2hub_data.bot_link());
-            handle_bot_nav(message, true);
-            break;
-        }
-        case jaiabot::protobuf::Hub2HubData::kTaskPacket:
-        {
-            auto message = hub2hub_data.task_packet();
-            if (hub2hub_data.has_bot_link())
-                message.set_link(hub2hub_data.bot_link());
-            handle_task_packet(message, true);
-            break;
-        }
-        case jaiabot::protobuf::Hub2HubData::kCommandForBot:
-        {
-            handle_command(hub2hub_data.command_for_bot(), true);
+            auto remote_command = hub2hub_command.command_for_bot();
+            if (hub2hub_command.has_mission_name() && remote_command.has_plan())
+                remote_command.mutable_plan()->set_mission_name(hub2hub_command.mission_name());
+            if (remote_command.type() == jaiabot::protobuf::Command::MISSION_PLAN_FRAGMENT)
+            {
+                auto mission_plan = remote_mission_plan_assembler_.add(remote_command);
+                if (!mission_plan)
+                    break;
+                remote_command = *mission_plan;
+            }
 
-            auto remote_command = hub2hub_data.command_for_bot();
-            remote_command.set_from_hub_id(hub2hub_data.hub_id());
+            handle_command(remote_command, true);
+
+            remote_command.set_from_hub_id(hub2hub_command.hub_id());
             interprocess().publish<jaiabot::groups::remote_hub_command>(remote_command);
 
             break;
         }
 
-        case jaiabot::protobuf::Hub2HubData::kCommandCommsResult:
+        case jaiabot::protobuf::Hub2HubCommand::kCommandCommsResult:
         {
-            interprocess().publish<groups::hub_command_result>(hub2hub_data.command_comms_result());
+            interprocess().publish<groups::hub_command_result>(
+                hub2hub_command.command_comms_result());
             break;
         }
 
-        case jaiabot::protobuf::Hub2HubData::kHubStatus:
-        {
-            interprocess().publish<jaiabot::groups::hub_status>(hub2hub_data.hub_status());
-            break;
-        }
-
-        case jaiabot::protobuf::Hub2HubData::CONTENTS_NOT_SET: break;
+        case jaiabot::protobuf::Hub2HubCommand::CONTENTS_NOT_SET: break;
     }
+}
+
+void jaiabot::apps::HubManager::handle_hub2hub_status(
+    const jaiabot::protobuf::Hub2HubStatus& hub2hub_status)
+{
+    if (hub2hub_status.hub_id() == cfg().hub_id())
+        return;
+
+    glog.is_debug2() && glog << group("hub2hub")
+                             << "Received Hub2HubStatus: " << hub2hub_status.ShortDebugString()
+                             << std::endl;
+
+    switch (hub2hub_status.contents_case())
+    {
+        case jaiabot::protobuf::Hub2HubStatus::kBotStatus:
+        {
+            auto bot_status = hub2hub_status.bot_status();
+            if (hub2hub_status.has_bot_link())
+                bot_status.set_link(hub2hub_status.bot_link());
+            handle_bot_nav(bot_status, true);
+            break;
+        }
+
+        case jaiabot::protobuf::Hub2HubStatus::kHubStatus:
+        {
+            const auto& hub_status = hub2hub_status.hub_status();
+            if (latest_hub_status_times_.accept(hub_status.hub_id(), hub_status.time(), true))
+                interprocess().publish<jaiabot::groups::hub_status>(hub_status);
+            else
+                glog.is_debug1() && glog << group("hub2hub") << "Ignoring hub "
+                                         << hub_status.hub_id()
+                                         << "'s status relayed after a newer one" << std::endl;
+            break;
+        }
+
+        case jaiabot::protobuf::Hub2HubStatus::CONTENTS_NOT_SET: break;
+    }
+}
+
+void jaiabot::apps::HubManager::handle_hub2hub_task_packet(
+    const jaiabot::protobuf::Hub2HubTaskPacket& hub2hub_task_packet)
+{
+    if (hub2hub_task_packet.hub_id() == cfg().hub_id())
+        return;
+
+    glog.is_debug2() && glog << group("hub2hub") << "Received Hub2HubTaskPacket: "
+                             << hub2hub_task_packet.ShortDebugString() << std::endl;
+
+    auto task_packet = hub2hub_task_packet.task_packet();
+    if (hub2hub_task_packet.has_bot_link())
+        task_packet.set_link(hub2hub_task_packet.bot_link());
+    handle_task_packet(task_packet, true);
 }
 
 void jaiabot::apps::HubManager::loop()
 {
+    if (!active_mission_plans_published_)
+        publish_active_mission_plans();
+
     latest_hub_status_.set_time_with_units(goby::time::SystemClock::now<goby::time::MicroTime>());
 
     // Start the next offload before reporting, so the queue isn't missing from a status between bots
@@ -858,9 +1086,9 @@ void jaiabot::apps::HubManager::loop()
         interprocess().publish<jaiabot::groups::hub_status>(latest_hub_status_);
 
         // republish for other hubs
-        jaiabot::protobuf::Hub2HubData hub2hub_data;
-        *hub2hub_data.mutable_hub_status() = latest_hub_status_;
-        publish_hub2hub_data(&hub2hub_data);
+        jaiabot::protobuf::Hub2HubStatus hub2hub_status;
+        *hub2hub_status.mutable_hub_status() = latest_hub_status_;
+        publish_to_other_hubs<jaiabot::groups::hub2hub_status>(&hub2hub_status);
     }
 
     if (is_virtualhub_)
@@ -914,11 +1142,11 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
     if (!from_other_hub)
     {
         // republish for other hubs
-        jaiabot::protobuf::Hub2HubData hub2hub_data;
-        *hub2hub_data.mutable_bot_status() = dccl_nav;
+        jaiabot::protobuf::Hub2HubStatus hub2hub_status;
+        *hub2hub_status.mutable_bot_status() = dccl_nav;
         if (dccl_nav.has_link())
-            hub2hub_data.set_bot_link(dccl_nav.link());
-        publish_hub2hub_data(&hub2hub_data);
+            hub2hub_status.set_bot_link(dccl_nav.link());
+        publish_to_other_hubs<jaiabot::groups::hub2hub_status>(&hub2hub_status);
     }
 
     // Make sure the bot_status is not a repeat
@@ -938,6 +1166,13 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
                                  << jaiabot::protobuf::Link_Name(dccl_nav.link()) << "! Ignoring..."
                                  << std::endl;
 
+        return;
+    }
+
+    if (!latest_bot_status_times_.accept(dccl_nav.bot_id(), dccl_nav.time(), from_other_hub))
+    {
+        glog.is_debug1() && glog << group("bot_status") << "Ignoring bot " << dccl_nav.bot_id()
+                                 << "'s status relayed after a newer one" << std::endl;
         return;
     }
 
@@ -1077,12 +1312,12 @@ void jaiabot::apps::HubManager::handle_task_packet(const jaiabot::protobuf::Task
 
     if (!from_other_hub)
     {
-        // Share task packet with other hubs via Hub2HubData
-        jaiabot::protobuf::Hub2HubData hub2hub_data;
-        *hub2hub_data.mutable_task_packet() = task_packet;
+        // Share task packet with other hubs
+        jaiabot::protobuf::Hub2HubTaskPacket hub2hub_task_packet;
+        *hub2hub_task_packet.mutable_task_packet() = task_packet;
         if (task_packet.has_link())
-            hub2hub_data.set_bot_link(task_packet.link());
-        publish_hub2hub_data(&hub2hub_data);
+            hub2hub_task_packet.set_bot_link(task_packet.link());
+        publish_to_other_hubs<jaiabot::groups::hub2hub_task_packet>(&hub2hub_task_packet);
     }
 
     // Make sure the taskpacket is not a repeat
@@ -1257,19 +1492,25 @@ void jaiabot::apps::HubManager::handle_command(const jaiabot::protobuf::Command&
                              << "Received Full Command: " << input_command.ShortDebugString()
                              << std::endl;
 
-    if (!from_other_hub)
-    {
-        jaiabot::protobuf::Hub2HubData hub2hub_data;
-        *hub2hub_data.mutable_command_for_bot() = input_command;
-        publish_hub2hub_data(&hub2hub_data);
-    }
-
     if (is_virtualhub_)
         update_vfleet_shutdown_time();
 
     using protobuf::Command;
+    if (input_command.type() == Command::MISSION_PLAN &&
+        input_command.plan().goal_size() > jaiabot::comms::max_mission_plan_goals())
+    {
+        glog.is_warn() &&
+            glog << group("main") << "Not sending the mission for bot " << input_command.bot_id()
+                 << ": it has " << input_command.plan().goal_size() << " waypoints, more than the "
+                 << jaiabot::comms::max_mission_plan_goals() << " a mission can carry" << std::endl;
+        return;
+    }
+
     auto command = input_command;
     command.set_from_hub_id(cfg().hub_id());
+    if (command.plan().has_mission_name())
+        command.mutable_plan()->set_mission_name(
+            jaiabot::hub::fit_mission_name(command.plan().mission_name()));
 
     // check that timestamp is unique within DCCL rounding and bump forward by a second
     // if necessary so that mission manager doesn't reject valid commands
@@ -1282,8 +1523,9 @@ void jaiabot::apps::HubManager::handle_command(const jaiabot::protobuf::Command&
     const double div = std::pow(10, -command_time_precision);
     const double t1 = last_command_timestamp_.value(),
                  t2 = command.time_with_units<goby::time::MicroTime>().value();
-    if (static_cast<std::uint64_t>(std::round(t1 / div)) >=
-        static_cast<std::uint64_t>(std::round(t2 / div)))
+    // a relayed command keeps the originating hub's time so the bot drops whichever copy arrives second
+    if (!from_other_hub && static_cast<std::uint64_t>(std::round(t1 / div)) >=
+                               static_cast<std::uint64_t>(std::round(t2 / div)))
     {
         std::uint64_t t3 = t1 + div;
         glog.is_debug1() && glog << group("main") << "Command has the same or newer timestamp ("
@@ -1293,7 +1535,18 @@ void jaiabot::apps::HubManager::handle_command(const jaiabot::protobuf::Command&
                                  << std::endl;
         command.set_time_with_units(t3 * boost::units::si::micro * boost::units::si::seconds);
     }
-    last_command_timestamp_ = command.time_with_units<goby::time::MicroTime>();
+    if (from_other_hub && is_too_far_ahead(command))
+    {
+        glog.is_warn() &&
+            glog << group("main") << "Not storing the relayed command for bot " << command.bot_id()
+                 << " as its active mission: its time is more than "
+                 << max_command_time_ahead_.count() << " h ahead of this hub's clock" << std::endl;
+    }
+    else
+    {
+        raise_last_command_timestamp(command);
+        update_active_mission_plans(command);
+    }
 
     if (command.has_plan())
     {
@@ -1301,103 +1554,33 @@ void jaiabot::apps::HubManager::handle_command(const jaiabot::protobuf::Command&
                                               command.plan().mission_name());
     }
 
-    std::vector<Command> command_fragments;
+    const std::vector<Command> command_fragments = jaiabot::comms::fragment_mission_plan(command);
 
-    //Get the max repeat size from dccl field
-    int goal_max_size = protobuf::MissionPlan::descriptor()
-                            ->FindFieldByName("goal")
-                            ->options()
-                            .GetExtension(dccl::field)
-                            .max_repeat();
-    int fragment_index = 0;
-    int goal_max_index = 0;
-    int goal_index = 0;
-
-    // Check message type if it is Mission Plan then check the goal size
-    // if the goal size is less than the max -> handle as usual
-    // Otherwise create command fragments
     std::set<std::uint32_t> unacked_fragments;
-    if (command.type() == Command::MISSION_PLAN && command.plan().goal_size() > goal_max_size)
+    for (const auto& command_fragment : command_fragments)
     {
-        double command_fragments_expected =
-            std::ceil((double)command.plan().goal_size() / (double)goal_max_size);
+        glog.is_debug2() && glog << group("main") << "fragment: " << command_fragment.DebugString()
+                                 << std::endl;
+        unacked_fragments.insert(command_fragment.plan().fragment_index());
+    }
 
-        glog.is_debug1() && glog << group("main") << "Expected: " << command_fragments_expected
-                                 << ", Size: " << command.plan().goal_size()
-                                 << ", Max Size: " << goal_max_size << std::endl;
-
-        for (fragment_index = 0; fragment_index < command_fragments_expected; fragment_index++)
+    if (!from_other_hub)
+    {
+        auto relay_to_other_hubs = [this](const Command& relayed_command)
         {
-            glog.is_debug1() && glog << group("main") << "Fragment Index: " << fragment_index
-                                     << ", Fragment Expected: " << command_fragments_expected
-                                     << std::endl;
-            Command command_fragment;
-            command_fragment.set_bot_id(command.bot_id());
-            command_fragment.set_time(command.time());
-            command_fragment.set_type(Command::MISSION_PLAN_FRAGMENT);
-            auto mutable_plan = command_fragment.mutable_plan();
+            jaiabot::protobuf::Hub2HubCommand hub2hub_command;
+            *hub2hub_command.mutable_command_for_bot() = relayed_command;
+            if (relayed_command.plan().has_mission_name())
+                hub2hub_command.set_mission_name(relayed_command.plan().mission_name());
+            publish_to_other_hubs<jaiabot::groups::hub2hub_command>(&hub2hub_command);
+        };
 
-            // The initial fragment is going to have more data
-            if (fragment_index == 0)
-            {
-                // Get all the non-goal fields from the original command plan and set in the fragment plan
-                mutable_plan->CopyFrom(command.plan());
-
-                // Clear the goals from the initial fragment plan since we will be adding them in below and we want to make sure we don't exceed the max repeat size
-                mutable_plan->clear_goal();
-            }
-
-            mutable_plan->set_fragment_index(fragment_index);
-            unacked_fragments.insert(fragment_index);
-
-            mutable_plan->set_expected_fragments(command_fragments_expected);
-
-            goal_max_index = goal_max_index + goal_max_size;
-
-            glog.is_debug1() && glog << group("main") << "Goal Index: " << goal_max_index
-                                     << ", max size: " << goal_max_size
-                                     << ", Total goal size: " << command.plan().goal_size()
-                                     << ", Goal index: " << goal_index << std::endl;
-
-            // Loop through goals and add to fragment
-            for (; goal_index < command.plan().goal_size(); goal_index++)
-            {
-                if (goal_index < goal_max_index)
-                {
-                    glog.is_debug1() && glog << group("main") << "Goal max size: " << goal_max_size
-                                             << ", goal index: " << goal_index
-                                             << ", Total goal size: " << command.plan().goal_size()
-                                             << std::endl;
-
-                    protobuf::MissionPlan::Goal* goal = mutable_plan->add_goal();
-                    if (command.plan().goal(goal_index).has_name())
-                    {
-                        goal->set_name(command.plan().goal(goal_index).name());
-                    }
-                    if (command.plan().goal(goal_index).has_task())
-                    {
-                        *goal->mutable_task() = command.plan().goal(goal_index).task();
-                    }
-                    *goal->mutable_location() = command.plan().goal(goal_index).location();
-                }
-                else
-                {
-                    // Break loop if we reach our max goal index
-                    break;
-                }
-            }
-            // Set the next starting index for the next fragment
-            goal_index = goal_max_index;
-
-            // Save fragment in vector
-            command_fragments.push_back(command_fragment);
-        }
-
-        for (auto frag : command_fragments)
-        {
-            glog.is_debug2() && glog << group("main") << "fragment: " << frag.DebugString()
-                                     << std::endl;
-        }
+        // DCCL would silently drop the goals beyond one Command's limit, so relay the fragments
+        if (command_fragments.empty())
+            relay_to_other_hubs(command);
+        else
+            for (const auto& command_fragment : command_fragments)
+                relay_to_other_hubs(command_fragment);
     }
 
     // store this command and (if relevant, set of fragments)
@@ -1408,7 +1591,7 @@ void jaiabot::apps::HubManager::handle_command(const jaiabot::protobuf::Command&
     std::map<jaiabot::protobuf::Link, std::set<std::uint32_t>> unacked_fragments_by_link;
     for (auto link : active_links_) unacked_fragments_by_link[link] = unacked_fragments;
 
-    commands_pending_result_[command_time_dccl] =
+    commands_pending_result_[{command.bot_id(), command_time_dccl}] =
         CommandPending({command, unacked_fragments_by_link});
     glog.is_debug1() &&
         glog << group("comms")
@@ -1591,22 +1774,78 @@ void jaiabot::apps::HubManager::start_dataoffload(int bot_id)
     offload_thread_.reset(new std::thread(offload_func));
 }
 
-void jaiabot::apps::HubManager::publish_hub2hub_data(jaiabot::protobuf::Hub2HubData* hub2hub_data)
+void jaiabot::apps::HubManager::raise_last_command_timestamp(
+    const jaiabot::protobuf::Command& command)
 {
-    if (!hub2hub_api_mismatch())
+    last_command_timestamp_ =
+        std::max(last_command_timestamp_, command.time_with_units<goby::time::MicroTime>());
+}
+
+std::uint64_t jaiabot::apps::HubManager::latest_accepted_command_time() const
+{
+    return goby::time::SystemClock::now<goby::time::MicroTime>().value() +
+           std::chrono::microseconds(max_command_time_ahead_).count();
+}
+
+bool jaiabot::apps::HubManager::is_too_far_ahead(const jaiabot::protobuf::Command& command) const
+{
+    return command.time() > latest_accepted_command_time();
+}
+
+void jaiabot::apps::HubManager::update_active_mission_plans(
+    const jaiabot::protobuf::Command& command)
+{
+    if (!active_mission_plans_.update(command))
+        return;
+
+    // a later local command must outrank every stored one, even when another hub's clock runs ahead
+    raise_last_command_timestamp(command);
+    publish_active_mission_plans();
+}
+
+void jaiabot::apps::HubManager::publish_active_mission_summary()
+{
+    const auto now = goby::time::SteadyClock::now();
+    if (hub2hub_api_mismatch() ||
+        (last_active_mission_summary_time_ &&
+         now - *last_active_mission_summary_time_ < active_mission_summary_min_interval_))
+        return;
+    last_active_mission_summary_time_ = now;
+
+    intervehicle().publish<jaiabot::groups::hub2hub_active_mission_summary>(
+        active_mission_plans_.summary(cfg().hub_id()),
+        intervehicle::default_publisher<jaiabot::protobuf::Hub2HubActiveMissionSummary>);
+}
+
+void jaiabot::apps::HubManager::publish_active_mission_to_other_hubs(
+    const jaiabot::protobuf::Command& command)
+{
+    auto publish = [this](const jaiabot::protobuf::Command& command)
     {
-        hub2hub_data->set_hub_id(cfg().hub_id());
-        hub2hub_data->set_time_with_units(goby::time::SystemClock::now<goby::time::MicroTime>());
-        intervehicle().publish<jaiabot::groups::hub2hub_data>(
-            *hub2hub_data, intervehicle::default_publisher<jaiabot::protobuf::Hub2HubData>);
-    }
+        jaiabot::protobuf::Hub2HubActiveMission active_mission;
+        active_mission.set_hub_id(cfg().hub_id());
+        *active_mission.mutable_command() = command;
+        active_mission.set_command_time(command.time());
+        if (command.plan().has_mission_name())
+            active_mission.set_mission_name(command.plan().mission_name());
+
+        intervehicle().publish<jaiabot::groups::hub2hub_active_mission>(
+            active_mission,
+            intervehicle::default_publisher<jaiabot::protobuf::Hub2HubActiveMission>);
+    };
+
+    const auto command_fragments = jaiabot::comms::fragment_mission_plan(command);
+    if (command_fragments.empty())
+        publish(command);
     else
-    {
-        glog.is_warn() &&
-            glog << group("hub2hub")
-                 << "Not publishing hub2hub messages as we have an intervehicle API mismatch"
-                 << std::endl;
-    }
+        for (const auto& command_fragment : command_fragments) publish(command_fragment);
+}
+
+void jaiabot::apps::HubManager::publish_active_mission_plans()
+{
+    interprocess().publish<jaiabot::groups::active_mission_plans>(
+        active_mission_plans_.to_message());
+    active_mission_plans_published_ = true;
 }
 
 void jaiabot::apps::HubManager::process_ack_or_expire(
@@ -1620,7 +1859,7 @@ void jaiabot::apps::HubManager::process_ack_or_expire(
                              << " for command time " << command_time_dccl << " on link "
                              << jaiabot::protobuf::Link_Name(link) << std::endl;
 
-    auto pending_it = commands_pending_result_.find(command_time_dccl);
+    auto pending_it = commands_pending_result_.find({orig_msg.bot_id(), command_time_dccl});
 
     auto publish_result = [this, &pending_it, &link, &result, &command_time_dccl]()
     {
@@ -1630,10 +1869,11 @@ void jaiabot::apps::HubManager::process_ack_or_expire(
         result_msg.set_link(link);
         interprocess().publish<groups::hub_command_result>(result_msg);
 
-        // Share comms result with other hubs via Hub2HubData
-        jaiabot::protobuf::Hub2HubData hub2hub_data;
-        *hub2hub_data.mutable_command_comms_result() = result_msg;
-        publish_hub2hub_data(&hub2hub_data);
+        // Share comms result with other hubs via Hub2HubCommand
+        jaiabot::protobuf::Hub2HubCommand hub2hub_command;
+        *hub2hub_command.mutable_command_comms_result() =
+            jaiabot::hub::result_for_other_hubs(result_msg);
+        publish_to_other_hubs<jaiabot::groups::hub2hub_command>(&hub2hub_command);
 
         pending_it->second.unacked_fragments_by_link.erase(link);
         if (pending_it->second.unacked_fragments_by_link.empty())

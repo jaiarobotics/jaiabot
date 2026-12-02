@@ -53,14 +53,61 @@ task_packet_buffer {
     }
 }
 
-hub2hub_buffer
+# Hub2Hub queues: a queue's share of the link, when several have data, is
+# value_base / ttl. value_base takes whole numbers 1-1000 only, as the other hub
+# gets these settings in Goby's DCCL subscription.
+
+# Commands, mission fragments and command results, the highest share. Sized for
+# a Run All of 80-waypoint missions to 10 bots (8 fragments each); a full queue
+# drops each new message. A command that can't go out within a minute expires,
+# as the bots' own command subscriptions do.
+hub2hub_command_buffer
 {
     ack_required: true
     blackout_time: 0
-    max_queue: 10
+    max_queue: 160
     newest_first: false
-    ttl: 600
+    ttl: 60
+    value_base: 4
+}
+
+# Bot status relays and hub statuses. Each is sent once, newest first, as a
+# newer one soon replaces any that's lost; 30 is about one frame of relays.
+hub2hub_status_buffer
+{
+    ack_required: false
+    blackout_time: 0
+    max_queue: 30
+    newest_first: true
+    ttl: 30
     value_base: 1
+}
+
+# Active mission summaries, and the missions another hub's summary shows it
+# lacks. Half the share of hub2hub_command_buffer, and a copy that can't go out
+# within a minute expires before the next summary asks again. Sized for
+# catching up 80-waypoint missions for 10 bots.
+hub2hub_active_mission_buffer
+{
+    ack_required: true
+    blackout_time: 0
+    max_queue: 96
+    newest_first: false
+    ttl: 60
+    value_base: 2
+}
+
+# Task packets, the lowest share, kept through outages of several hours: 1000
+# (Goby's most) holds about 5 h of task packets from 10 bots finishing a task
+# every 3 min. Newest first, so the oldest go when an outage outlasts it.
+hub2hub_task_packet_buffer
+{
+    ack_required: true
+    blackout_time: 0
+    max_queue: 1000
+    newest_first: true
+    ttl: 21600
+    value_base: 360
 }
 
 expected_hubs {

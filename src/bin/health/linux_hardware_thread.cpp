@@ -17,6 +17,7 @@ extern "C"
 #include <boost/units/systems/information/byte.hpp>
 
 #include "jaiabot/groups.h"
+#include "jaiabot/utils/cpu_pressure.h"
 
 #include "system_thread.h"
 using goby::glog;
@@ -31,6 +32,7 @@ void jaiabot::apps::LinuxHardwareThread::issue_status_summary()
 {
     status_.Clear();
     sysinfo_successful_ = read_sysinfo();
+    read_cpu_pressure();
     meminfo_successful_ = read_meminfo();
     disk_check_successful_ = read_disk_usage();
     wifi_connection_successful_ = read_wlan_connection();
@@ -59,6 +61,27 @@ bool jaiabot::apps::LinuxHardwareThread::read_sysinfo()
     proc.set_num_processes(sys.procs);
     proc.set_num_processors(get_nprocs());
 
+    return true;
+}
+
+bool jaiabot::apps::LinuxHardwareThread::read_cpu_pressure()
+{
+    std::ifstream cpu_pressure_ifs(cfg().cpu_pressure_file());
+    if (!cpu_pressure_ifs.is_open())
+        return false;
+
+    auto averages = jaiabot::utils::parse_cpu_pressure_some(cpu_pressure_ifs);
+    if (!averages)
+    {
+        glog.is_warn() && glog << group(thread_name()) << "Failed to parse "
+                               << cfg().cpu_pressure_file() << std::endl;
+        return false;
+    }
+
+    auto& cpu_pressure = *status_.mutable_processor()->mutable_cpu_pressure();
+    cpu_pressure.set_avg10(averages->avg10);
+    cpu_pressure.set_avg60(averages->avg60);
+    cpu_pressure.set_avg300(averages->avg300);
     return true;
 }
 
@@ -248,32 +271,41 @@ void jaiabot::apps::LinuxHardwareThread::health(goby::middleware::protobuf::Thre
     auto health_state = goby::middleware::protobuf::HEALTH__OK;
     {
         auto proc_health_state = goby::middleware::protobuf::HEALTH__OK;
-        auto nproc = status_.processor().num_processors();
-        const auto& loads = status_.processor().loads();
+        const auto& proc = status_.processor();
+        bool cpu_critical = false, cpu_high = false;
+        if (proc.has_cpu_pressure())
+        {
+            // load average counts every runnable thread, so bursts of short-lived wakeups
+            // inflate it on an otherwise idle CPU; CPU pressure measures actual waiting
+            const auto cpu_pressure = proc.cpu_pressure().avg60();
+            cpu_critical = cpu_pressure > cfg().critical_cpu_pressure_percentage();
+            cpu_high = cpu_pressure > cfg().high_cpu_pressure_percentage();
+        }
+        else if (sysinfo_successful_)
+        {
+            const auto load_factor = proc.loads().one_min() / proc.num_processors();
+            cpu_critical = load_factor > cfg().critical_load_factor();
+            cpu_high = load_factor > cfg().high_load_factor();
+        }
+
         if (!sysinfo_successful_)
         {
             proc_health_state = goby::middleware::protobuf::HEALTH__FAILED;
             health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
                 ->add_error(protobuf::ERROR__SYSTEM__CANNOT_READ_SYSINFO);
         }
-        else
+
+        if (cpu_critical)
         {
-            if (loads.one_min() / nproc > cfg().critical_load_factor() ||
-                loads.five_min() / nproc > cfg().critical_load_factor() ||
-                loads.fifteen_min() / nproc > cfg().critical_load_factor())
-            {
-                proc_health_state = goby::middleware::protobuf::HEALTH__FAILED;
-                health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
-                    ->add_error(protobuf::ERROR__SYSTEM__CPU_LOAD_FACTOR_CRITICAL);
-            }
-            else if (loads.one_min() / nproc > cfg().high_load_factor() ||
-                     loads.five_min() / nproc > cfg().high_load_factor() ||
-                     loads.fifteen_min() / nproc > cfg().high_load_factor())
-            {
-                proc_health_state = goby::middleware::protobuf::HEALTH__DEGRADED;
-                health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
-                    ->add_warning(protobuf::WARNING__SYSTEM__CPU_LOAD_FACTOR_HIGH);
-            }
+            proc_health_state = goby::middleware::protobuf::HEALTH__FAILED;
+            health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
+                ->add_error(protobuf::ERROR__SYSTEM__CPU_LOAD_FACTOR_CRITICAL);
+        }
+        else if (cpu_high)
+        {
+            demote_health(proc_health_state, goby::middleware::protobuf::HEALTH__DEGRADED);
+            health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
+                ->add_warning(protobuf::WARNING__SYSTEM__CPU_LOAD_FACTOR_HIGH);
         }
 
         demote_health(health_state, proc_health_state);

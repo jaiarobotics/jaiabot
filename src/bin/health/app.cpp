@@ -80,7 +80,6 @@ class Health : public ApplicationBase
     void reboot_bno085_imu() { system("systemctl start jaia_firm_bno085_reset_gpio_pin_py"); }
     void reboot_pam() { system("systemctl start jaia_firm_pam_reset_gpio_pin_py"); }
     void process_coroner_report(const goby::middleware::protobuf::VehicleHealth& vehicle_health);
-    void collect_reported_errors(const goby::middleware::protobuf::ThreadHealth& thread_health);
     void flash_arduino();
 
   private:
@@ -177,24 +176,26 @@ jaiabot::apps::Health::Health()
         {
             if (power_rf.has_rf_disable_options())
             {
+                // Don't take down the Wi-Fi of the computer running the simulation
+                if (cfg().is_in_sim())
+                    return;
+
                 if (power_rf.rf_disable_options().has_rf_disable())
                 {
                     if (power_rf.rf_disable_options().rf_disable())
                     {
                         glog.is_verbose() && glog << "Commanded to disable your Wi-Fi. "
                                                   << std::endl;
-                        /*
-                        *  ifdown wlan0 prevents the OS from initiating any TX/RX operation on the interface. 
-                        *  The RPi shouldn't be transmitting anything at this point, and you won't be able to 
-                        *  scan for wireless networks until you bring the interface up again.
-                        */
-                        system("ifdown wlan0");
+                        // A down interface neither transmits nor scans until it is brought up again
+                        if (system("ip link set wlan0 down") != 0)
+                            glog.is_warn() && glog << "Failed to bring wlan0 down" << std::endl;
                     }
                     else
                     {
                         glog.is_verbose() && glog << "Commanded to enable your Wi-Fi. "
                                                   << std::endl;
-                        system("ifup wlan0");
+                        if (system("ip link set wlan0 up") != 0)
+                            glog.is_warn() && glog << "Failed to bring wlan0 up" << std::endl;
                     }
                 }
             }
@@ -350,12 +351,13 @@ jaiabot::apps::Health::Health()
     {
         launch_thread<LinuxHardwareThread>(cfg().linux_hw());
         launch_thread<ChronyStatusThread>(cfg().chrony());
+    }
 
-        if (cfg().motor().motor_harness_type() != jaiabot::protobuf::MotorHarnessType::NONE)
-        {
-            launch_thread<MotorRPMUDPThread>(cfg().udp_config());
-            launch_thread<MotorStatusThread>(cfg().motor());
-        }
+    // In simulation the thermistor comes from jaiabot_simulator and the RPM from rpm.py --simulator
+    if (cfg().motor().motor_harness_type() != jaiabot::protobuf::MotorHarnessType::NONE)
+    {
+        launch_thread<MotorRPMUDPThread>(cfg().udp_config());
+        launch_thread<MotorStatusThread>(cfg().motor());
     }
 
     // Watches the sensor groups rather than the hardware, so it runs in simulation too.
@@ -363,28 +365,14 @@ jaiabot::apps::Health::Health()
     if (cfg().has_sensor_watchdog())
         launch_thread<SensorWatchdogThread>(cfg().sensor_watchdog());
 
+    if (cfg().has_iridium())
+        launch_thread<IridiumStatusThread>(cfg().iridium());
+
     // Only run these on the bot
     if (cfg().check_helm_ivp_status())
     {
         launch_thread<HelmIVPStatusThread>(cfg().helm());
     }
-}
-
-// An app's errors and warnings arrive nested: the process reports its own, and a
-// MultiThreadApplication reports each of its threads as a child.
-void jaiabot::apps::Health::collect_reported_errors(
-    const goby::middleware::protobuf::ThreadHealth& thread_health)
-{
-    if (thread_health.HasExtension(jaiabot::protobuf::jaiabot_thread))
-    {
-        const auto& reported = thread_health.GetExtension(jaiabot::protobuf::jaiabot_thread);
-        auto* ours = last_health_.MutableExtension(jaiabot::protobuf::jaiabot_thread);
-        for (auto error : reported.error()) ours->add_error(static_cast<protobuf::Error>(error));
-        for (auto warning : reported.warning())
-            ours->add_warning(static_cast<protobuf::Warning>(warning));
-    }
-
-    for (const auto& child : thread_health.child()) collect_reported_errors(child);
 }
 
 void jaiabot::apps::Health::process_coroner_report(
@@ -438,12 +426,6 @@ void jaiabot::apps::Health::process_coroner_report(
                 last_health_.MutableExtension(jaiabot::protobuf::jaiabot_thread)
                     ->add_error(protobuf::ERROR__NOT_RESPONDING__UNKNOWN_APP);
             }
-        }
-        else
-        {
-            // An app that is running but unwell reports what is wrong with it in its own
-            // health(), which is the only place a driver's device failure is visible.
-            collect_reported_errors(proc.main());
         }
     }
 }
