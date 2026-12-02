@@ -138,6 +138,8 @@ struct Task : boost::statechart::state<Task, Underway, task::TaskSelection>, App
             return context<InMission>().current_planned_task();
     }
 
+    bool has_manual_task() const { return has_manual_task_; }
+
     jaiabot::protobuf::TaskPacket& task_packet() { return task_packet_; }
 
     using reactions = boost::mpl::list<

@@ -20,7 +20,7 @@
 // You should have received a copy of the GNU General Public License
 // along with the Jaia Binaries.  If not, see <http://www.gnu.org/licenses/>.
 
-#include "goby/util/sci.h" // for linear_interpolate
+#include "jaiabot/utils/motor_thermistor.h"
 #include <boost/units/io.hpp>
 #include <goby/middleware/io/udp_point_to_point.h>
 
@@ -35,8 +35,6 @@ using goby::glog;
 
 #define now_microseconds() (goby::time::SystemClock::now<goby::time::MicroTime>().value())
 
-constexpr int thermistor_ohms_neutral = 10000;
-constexpr int thermistor_voltage = 5;
 
 constexpr int32_t MOTOR_MICROS_BIN = 50;   // Bin size for motor microseconds
 constexpr int32_t MOTOR_OFF_MICROS = 1500; // Value at which the motor is off (neutral)
@@ -71,17 +69,18 @@ jaiabot::apps::MotorStatusThread::MotorStatusThread(const jaiabot::config::Motor
             if (arduino_response.has_thermistor_voltage())
             {
                 float voltage = arduino_response.thermistor_voltage();
-                float resistance =
-                    thermistor_ohms_neutral * voltage / (thermistor_voltage - voltage);
-                float temperature =
-                    goby::util::linear_interpolate(resistance, resistance_to_temperature_);
-                float temperature_celsius = (temperature - 32) / 1.8;
+                auto reading = jaiabot::utils::motor_thermistor::from_voltage(voltage);
 
-                status_.mutable_thermistor()->set_temperature(temperature_celsius);
-                status_.mutable_thermistor()->set_resistance(resistance);
+                status_.mutable_thermistor()->set_temperature(reading.celsius);
+                status_.mutable_thermistor()->set_resistance(reading.resistance);
                 status_.mutable_thermistor()->set_voltage(voltage);
 
                 last_motor_thermistor_report_time_ = goby::time::SteadyClock::now();
+
+                if (!reading.clamped)
+                    thermistor_clamped_since_.reset();
+                else if (!thermistor_clamped_since_)
+                    thermistor_clamped_since_ = last_motor_thermistor_report_time_;
             }
 
             if (arduino_response.has_motor())
@@ -147,6 +146,15 @@ void jaiabot::apps::MotorStatusThread::health(goby::middleware::protobuf::Thread
         health_state = goby::middleware::protobuf::HEALTH__DEGRADED;
         health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
             ->add_warning(protobuf::WARNING__NOT_RESPONDING__JAIABOT_ARDUINO_MOTOR_TEMP);
+    }
+    else if (thermistor_clamped_since_ &&
+             goby::time::SteadyClock::now() - *thermistor_clamped_since_ >= thermistor_fault_time_)
+    {
+        glog.is_warn() && glog << "Motor thermistor reading stuck at the end of its range"
+                               << std::endl;
+        health_state = goby::middleware::protobuf::HEALTH__DEGRADED;
+        health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
+            ->add_warning(protobuf::WARNING__MOTOR_THERMISTOR_FAULT);
     }
 
     health.set_state(health_state);

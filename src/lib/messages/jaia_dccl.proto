@@ -153,11 +153,11 @@ message CommandForHub
 message BotStatus
 {
     /*
-    Actual maximum size of message: 48 bytes / 384 bits
+    Actual maximum size of message: 55 bytes / 440 bits
         dccl.id head...........................8
         user head..............................0
-        body.................................369
-        padding to full byte...................7
+        body.................................426
+        padding to full byte...................6
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {
@@ -617,6 +617,14 @@ message DivePacket
 
     optional SubsurfaceCurrentVector subsurface_current = 21
         [(jaia.field).rest_api.presence = GUARANTEED];
+
+    // the pre-dive motor temperature check timed out with the motor still hot
+    optional bool motor_temperature_high = 22;
+    // a bottom dive whose depth_achieved was less than the mission manager's shallow_dive_depth
+    optional bool shallow_dive = 23;
+    // the last settled motor thermistor reading before the dive (celsius); absent if the
+    // check had none. The range covers the thermistor table's fault ends.
+    optional double motor_temperature = 24 [(dccl.field) = { min: -40 max: 180 precision: 0 }];
 }
 
 message StormCTDProfile
@@ -661,11 +669,11 @@ message StormCTDProfile
 message TaskPacket
 {
     /*
-        Actual maximum size of message: 224 bytes / 1792 bits
+        Actual maximum size of message: 226 bytes / 1808 bits
             dccl.id head..........................16
             user head..............................0
-            body................................1776
-            padding to full byte...................0
+            body................................1788
+            padding to full byte...................4
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {

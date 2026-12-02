@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <optional>
+
 // Boost
 #include <boost/statechart/state_machine.hpp>
 
@@ -365,7 +367,62 @@ struct MissionManagerStateMachine
     }
     const std::string& data_offload_exclude() { return data_offload_exclude_; }
 
+    // false (and unchanged) if the update would put resume_temperature above hot_temperature
+    bool set_motor_temperature_check(const protobuf::MotorTemperatureCheck& check)
+    {
+        auto updated = motor_temperature_check_;
+        updated.MergeFrom(check);
+        if (updated.resume_temperature() > updated.hot_temperature())
+            return false;
+        motor_temperature_check_ = updated;
+        return true;
+    }
+    const protobuf::MotorTemperatureCheck& motor_temperature_check() const
+    {
+        return motor_temperature_check_;
+    }
+
+    // The thermistor can't be read while the motor runs, so readings only count once the
+    // motor has been stopped for pause_duration.
+    void set_motor_stopped(bool stopped)
+    {
+        if (stopped && !motor_stopped_since_)
+        {
+            motor_stopped_since_ = goby::time::SteadyClock::now();
+        }
+        else if (!stopped)
+        {
+            motor_stopped_since_.reset();
+            settled_motor_temperature_.reset();
+        }
+    }
+    bool motor_stopped() const { return motor_stopped_since_.has_value(); }
+    bool motor_temperature_settled() const
+    {
+        return motor_stopped_for(std::chrono::duration_cast<goby::time::SteadyClock::duration>(
+            std::chrono::duration<double>(motor_temperature_check_.pause_duration())));
+    }
+    // false if the reading came too soon after the motor stopped to be used
+    bool set_motor_temperature(const EvMotorTemperature& reading)
+    {
+        if (!motor_temperature_settled())
+            return false;
+        settled_motor_temperature_ = reading;
+        return true;
+    }
+    // the latest reading taken with the motor stopped for pause_duration
+    const std::optional<EvMotorTemperature>& settled_motor_temperature() const
+    {
+        return settled_motor_temperature_;
+    }
+
   private:
+    bool motor_stopped_for(goby::time::SteadyClock::duration duration) const
+    {
+        return motor_stopped_since_ &&
+               goby::time::SteadyClock::now() - *motor_stopped_since_ >= duration;
+    }
+
     apps::MissionManager& app_;
     jaiabot::protobuf::MissionState state_{jaiabot::protobuf::PRE_DEPLOYMENT__IDLE};
     jaiabot::protobuf::MissionPlan plan_;
@@ -407,6 +464,9 @@ struct MissionManagerStateMachine
     int32_t hub_id_{0};
     std::string data_offload_exclude_{""};
     uint64_t mission_command_time_{0};
+    protobuf::MotorTemperatureCheck motor_temperature_check_{cfg().motor_temperature_check()};
+    std::optional<goby::time::SteadyClock::time_point> motor_stopped_since_;
+    std::optional<EvMotorTemperature> settled_motor_temperature_;
 };
 
 } // namespace statechart

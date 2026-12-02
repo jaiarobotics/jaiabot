@@ -123,14 +123,44 @@ message Pam
     optional PamState pam_state = 3 [default = BOOTING];
 }
 
+message MotorTemperatureCheck
+{
+    option (dccl.msg) = {
+        unit_system: "si"
+    };
+
+    optional bool enabled = 1 [default = true];
+
+    // longest the bot station keeps at a dive waypoint waiting for the motor to cool;
+    // after this it dives anyway
+    optional uint32 max_station_keep_time = 2 [
+        default = 300,
+        (dccl.field) = { min: 10 max: 3600 units { base_dimensions: "T" } }
+    ];
+
+    // time the motor must be stopped before the thermistor reading is used; field logs show
+    // the first reading with the motor stopped is already within about 1 C of the settled value
+    optional double pause_duration = 3 [
+        default = 0,
+        (dccl.field) = { min: 0 max: 30 precision: 1 units { base_dimensions: "T" } }
+    ];
+
+    // celsius: at or above hot_temperature the bot station keeps at the dive waypoint
+    // until the reading falls to resume_temperature
+    optional double hot_temperature = 4
+        [default = 115, (dccl.field) = { min: 0 max: 150 precision: 0 }];
+    optional double resume_temperature = 5
+        [default = 100, (dccl.field) = { min: 0 max: 150 precision: 0 }];
+}
+
 message Engineering
 {
     /*
-    Actual maximum size of message: 113 bytes / 904 bits
+    Actual maximum size of message: 137 bytes / 1096 bits
         dccl.id head...........................8
         user head..............................0
-        body.................................889
-        padding to full byte...................7
+        body................................1084
+        padding to full byte...................4
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {
@@ -165,6 +195,8 @@ message Engineering
     optional IMUCalibration imu_cal = 18;
 
     optional Pam pam = 19;
+
+    optional MotorTemperatureCheck motor_temperature_check = 20;
 
     // For User flagging of events
     optional uint32 flag = 100 [(dccl.field) = { min: 0 max: 1024 }];

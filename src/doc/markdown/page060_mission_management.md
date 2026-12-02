@@ -34,7 +34,10 @@ The goal is to keep the state machine as simple as possible while still supporti
 			* StationKeep: Bot is actively maintaining a position on the surface.
 			* SurfaceDrift: Bot is drifting (propulsor off).
 			* Dive: Bot performs a dive maneuver.
-				- PrePoweredDescent: Bot is stopping at dive location.
+				- DivePrep: Bot is stopping at dive location.
+					+ MeasureMotorTemperature: Bot stops and reads the motor temperature.
+					+ WaitForMotorToCool: Bot station keeps at the dive location until the motor cools.
+					+ StopForDescent: Bot stops and starts bottom type sampling and PAM recording.
 				- PoweredDescent: Bot is diving by powered reverse thrust.
 				- Hold: Bot is maintaining a specific depth.
 				- UnpoweredAscent: Bot thruster is off, waiting for bot to ascend.
@@ -62,6 +65,19 @@ The goal is to keep the state machine as simple as possible while still supporti
 	+ Idle: Bot is awaiting a command to reset for a new mission or shut down. If a new mission is sent, goby_logger is started.
 	+ Failed: Hub could not download data.
 	+ ShuttingDown: Bot is cleanly powering down.
+
+### Pre-dive motor temperature check
+
+*This section written by Claude*
+
+The ESC cuts motor power when it overheats, and a dive that starts with a hot motor can fail. The ESC temperature can't be read, so the bot reads the motor thermistor instead, which on ER bots only works with the motor stopped. Before each planned dive, DivePrep checks it:
+
+- MeasureMotorTemperature takes the first thermistor reading the Arduino reports with the motor stopped for `pause_duration` (default 0 s).
+- Below `hot_temperature` (default 115 °C), the bot dives.
+- Otherwise WaitForMotorToCool raises `WARNING__VEHICLE__MOTOR_TEMPERATURE_HIGH` and station keeps until the reading falls to `resume_temperature` (default 100 °C). After `max_station_keep_time` (default 300 s) it dives anyway and sets the DivePacket's `motor_temperature_high`.
+- With no reading within `pause_duration` plus 3 s, or a thermistor fault reading, the bot dives without waiting.
+
+The check is on by default, and manual (RC) dives aren't checked. All three inner states report the mission state `IN_MISSION__UNDERWAY__TASK__DIVE__DIVE_PREP`. The settings come from the mission manager's `motor_temperature_check` config and can be changed in the engineering settings panel until the next restart.
 
 ### Events
 
