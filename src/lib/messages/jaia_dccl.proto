@@ -794,8 +794,13 @@ message Hub2HubTaskPacket
     };
 
     required uint32 hub_id = 1 [(dccl.field) = { min: 0 max: 30 }];
-    optional Link bot_link = 2;  // the link it came from the bot over
-    required TaskPacket task_packet = 3;
+    required uint64 time = 2 [(dccl.field) = {
+        codec: "dccl.time"
+        units { prefix: "micro" derived_dimensions: "time" }
+        precision: -5  // deci-second precision
+    }];
+    optional Link bot_link = 3;  // the link it came from the bot over
+    required TaskPacket task_packet = 4;
 }
 
 // A bot status a hub received, or the hub's own status, relayed to the other
@@ -810,7 +815,12 @@ message Hub2HubStatus
     };
 
     required uint32 hub_id = 1 [(dccl.field) = { min: 0 max: 30 }];
-    optional Link bot_link = 2;  // the link bot_status came from the bot over
+    required uint64 time = 2 [(dccl.field) = {
+        codec: "dccl.time"
+        units { prefix: "micro" derived_dimensions: "time" }
+        precision: -5  // deci-second precision
+    }];
+    optional Link bot_link = 3;  // the link bot_status came from the bot over
 
     oneof contents
     {

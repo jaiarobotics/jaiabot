@@ -124,7 +124,6 @@ class HubManager : public ApplicationBase
 
     void start_dataoffload(int bot_id);
 
-    void publish_hub2hub_command(jaiabot::protobuf::Hub2HubCommand* hub2hub_command);
     template <const goby::middleware::Group& hub2hub_group, typename Message>
     void publish_to_other_hubs(Message* message)
     {
@@ -137,6 +136,7 @@ class HubManager : public ApplicationBase
             return;
         }
         message->set_hub_id(cfg().hub_id());
+        message->set_time_with_units(goby::time::SystemClock::now<goby::time::MicroTime>());
         intervehicle().publish<hub2hub_group>(*message, intervehicle::default_publisher<Message>);
     }
     void update_active_mission_plans(const jaiabot::protobuf::Command& command);
@@ -1572,7 +1572,7 @@ void jaiabot::apps::HubManager::handle_command(const jaiabot::protobuf::Command&
             *hub2hub_command.mutable_command_for_bot() = relayed_command;
             if (relayed_command.plan().has_mission_name())
                 hub2hub_command.set_mission_name(relayed_command.plan().mission_name());
-            publish_hub2hub_command(&hub2hub_command);
+            publish_to_other_hubs<jaiabot::groups::hub2hub_command>(&hub2hub_command);
         };
 
         // DCCL would silently drop the goals beyond one Command's limit, so relay the fragments
@@ -1848,13 +1848,6 @@ void jaiabot::apps::HubManager::publish_active_mission_plans()
     active_mission_plans_published_ = true;
 }
 
-void jaiabot::apps::HubManager::publish_hub2hub_command(
-    jaiabot::protobuf::Hub2HubCommand* hub2hub_command)
-{
-    hub2hub_command->set_time_with_units(goby::time::SystemClock::now<goby::time::MicroTime>());
-    publish_to_other_hubs<jaiabot::groups::hub2hub_command>(hub2hub_command);
-}
-
 void jaiabot::apps::HubManager::process_ack_or_expire(
     const protobuf::Command& orig_msg, protobuf::Link link,
     protobuf::CommandCommsResult::CommsResult result)
@@ -1880,7 +1873,7 @@ void jaiabot::apps::HubManager::process_ack_or_expire(
         jaiabot::protobuf::Hub2HubCommand hub2hub_command;
         *hub2hub_command.mutable_command_comms_result() =
             jaiabot::hub::result_for_other_hubs(result_msg);
-        publish_hub2hub_command(&hub2hub_command);
+        publish_to_other_hubs<jaiabot::groups::hub2hub_command>(&hub2hub_command);
 
         pending_it->second.unacked_fragments_by_link.erase(link);
         if (pending_it->second.unacked_fragments_by_link.empty())

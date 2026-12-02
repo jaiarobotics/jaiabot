@@ -353,6 +353,7 @@
 
 * Hub2HubStatus
   * required uint32 hub_id
+  * required uint64 time
   * optional Link bot_link
   * oneof contents
     * BotStatus bot_status
@@ -362,6 +363,7 @@
 
 * Hub2HubTaskPacket
   * required uint32 hub_id
+  * required uint64 time
   * optional Link bot_link
   * required TaskPacket task_packet
 

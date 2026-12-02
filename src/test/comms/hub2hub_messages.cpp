@@ -169,11 +169,13 @@ BOOST_AUTO_TEST_CASE(relayed_bot_status_keeps_its_link)
 {
     Hub2HubStatus hub2hub_status;
     hub2hub_status.set_hub_id(1);
+    hub2hub_status.set_time(command_time);
     hub2hub_status.set_bot_link(LINK_XBEE);
     hub2hub_status.mutable_bot_status()->set_bot_id(3);
     hub2hub_status.mutable_bot_status()->set_time(command_time);
 
     const auto received = round_trip(hub2hub_status);
+    BOOST_CHECK_EQUAL(received.time(), command_time);
     BOOST_CHECK_EQUAL(received.bot_link(), LINK_XBEE);
     BOOST_CHECK_EQUAL(received.bot_status().bot_id(), 3);
     BOOST_CHECK_EQUAL(received.bot_status().time(), command_time);
@@ -183,6 +185,7 @@ BOOST_AUTO_TEST_CASE(relayed_hub_status_keeps_its_hub)
 {
     Hub2HubStatus hub2hub_status;
     hub2hub_status.set_hub_id(2);
+    hub2hub_status.set_time(command_time);
     auto& hub_status = *hub2hub_status.mutable_hub_status();
     hub_status.set_hub_id(2);
     hub_status.set_fleet_id(7);
@@ -197,6 +200,7 @@ BOOST_AUTO_TEST_CASE(relayed_task_packet_keeps_its_link)
 {
     Hub2HubTaskPacket hub2hub_task_packet;
     hub2hub_task_packet.set_hub_id(1);
+    hub2hub_task_packet.set_time(command_time);
     hub2hub_task_packet.set_bot_link(LINK_IRIDIUM);
     auto& task_packet = *hub2hub_task_packet.mutable_task_packet();
     task_packet.set_bot_id(3);
@@ -205,6 +209,7 @@ BOOST_AUTO_TEST_CASE(relayed_task_packet_keeps_its_link)
     task_packet.set_type(MissionTask::DIVE);
 
     const auto received = round_trip(hub2hub_task_packet);
+    BOOST_CHECK_EQUAL(received.time(), command_time);
     BOOST_CHECK_EQUAL(received.bot_link(), LINK_IRIDIUM);
     BOOST_CHECK_EQUAL(received.task_packet().bot_id(), 3);
     BOOST_CHECK_EQUAL(received.task_packet().start_time(), command_time);

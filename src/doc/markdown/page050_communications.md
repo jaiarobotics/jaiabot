@@ -158,6 +158,8 @@ Five message types use this link. Goby keeps a queue for each message type, and 
 | `jaiabot::protobuf::Hub2HubActiveMissionSummary`, `jaiabot::protobuf::Hub2HubActiveMission` | each bot's active mission, for hubs catching up (see [Active missions](#active-missions) below) | `hub2hub_active_mission_buffer` | acked, in order, expires after 60 s |
 | `jaiabot::protobuf::Hub2HubTaskPacket` | task packets | `hub2hub_task_packet_buffer` | acked, newest first, up to 1000 kept for 6 h; the smallest share of the link |
 
+`Hub2HubCommand`, `Hub2HubStatus` and `Hub2HubTaskPacket` each carry `time`, when the originating hub relayed them, so the receiving hub's log shows how long each took to arrive.
+
 A queue's share of the link, when several have data, is its `value_base / ttl`. A hub sends these settings to the hub it subscribes to in Goby's DCCL `Subscription`, so `value_base` must be a whole number from 1 to 1000.
 
 CloudHub gets radio task packets, and local hubs Iridium ones, only through hub2hub, so task packets have a queue that keeps them through an internet outage of several hours. Statuses go without acks, since a newer one soon replaces any that's lost, so an unreachable hub costs one send per status. Their queue sends a backlog newest first, so a hub drops a relayed bot or hub status older than the newest it has from that bot or hub. A status older by more than twice the queue's TTL can't be from a backlog: the sender's clock went back, so the hub accepts it and compares later statuses with it.
