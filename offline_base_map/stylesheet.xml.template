@@ -165,17 +165,41 @@
             </Datasource>
         </Layer>
 
+    <!-- Countries -->
+
+        <Style name="country-style">
+            <Rule>
+                <Filter>[scalerank] &lt;= ${z}</Filter>
+
+                <LineSymbolizer
+                    stroke="black"
+                    stroke-width="0.5"/>
+
+            </Rule>
+        </Style>
+
+        <Layer name="countries"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
+
+            <StyleName>country-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">ne_10m_admin_0_countries.shp</Parameter>
+            </Datasource>
+        </Layer>
+
     <!-- ====================> LABELS -->
 
-    <!-- Region Labels -->
+    <!-- Country Labels -->
 
-        <Style name="region-labels-style">
+        <Style name="country-labels-style">
 
             <Rule>
-                <Filter>[SCALERANK] &lt;= ${z} + ${label_adjustment}</Filter>
+                <Filter>[LABELRANK] &lt;= ${z} + ${label_adjustment}</Filter>
 
                 <TextSymbolizer
-                    face-name="DejaVu Sans Book"
+                    face-name="DejaVu Serif Bold"
                     size="${label_size}"
                     fill="black"
                     placement="interior"
@@ -185,14 +209,14 @@
             </Rule>
         </Style>
 
-        <Layer name="region-labels"
+        <Layer name="country-labels"
                 srs="+proj=longlat +datum=WGS84 +no_defs">
 
-            <StyleName>region-labels-style</StyleName>
+            <StyleName>country-labels-style</StyleName>
 
             <Datasource>
                 <Parameter name="type">shape</Parameter>
-                <Parameter name="file">ne_10m_geography_regions_polys.shp</Parameter>
+                <Parameter name="file">ne_10m_admin_0_countries.shp</Parameter>
             </Datasource>
         </Layer>
 

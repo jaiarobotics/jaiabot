@@ -18,12 +18,12 @@ land=10m_physical/ne_10m_land
 layers=(
     "$land"
     10m_physical/ne_10m_geography_marine_polys
-    10m_physical/ne_10m_geography_regions_polys
     10m_physical/ne_10m_lakes
     10m_physical/ne_10m_minor_islands
     10m_physical/ne_10m_rivers_lake_centerlines
     10m_cultural/ne_10m_ports
     10m_cultural/ne_10m_urban_areas
+    10m_cultural/ne_10m_admin_0_countries
 )
 extensions=(shp shx dbf prj cpg)
 
@@ -40,8 +40,10 @@ download() {
     local dir=$1 file
     for file in $(files); do
         mkdir -p "$dir/$(dirname "$file")"
+        URL="https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v${jaia_version_natural_earth}/$file"
         curl -fsSL --retry 5 --retry-delay 10 --max-time 600 -o "$dir/$file" \
-            "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v${jaia_version_natural_earth}/$file"
+            "$URL" ||
+            { echo "Failed to download $URL" >&2; exit 1; }
     done
 }
 
