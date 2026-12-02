@@ -73,8 +73,21 @@ stage() {
     done
     python3 "$here/split_land_layers.py" "$tmp/$(dirname "$land")" "$stage"
     python3 "$here/border_layers.py" "$tmp/$(dirname "${borders[0]}")" "$stage"
+    index "$stage"
     cp "$here/stylesheet.xml.template" "$stage/"
     (cd "$here" && sha256sum $(source_files)) > "$stage/source.sha256"
+}
+
+# Without a spatial index, Mapnik reads every shape in a layer for every tile
+index() {
+    local stage=$1
+    rm -f "$stage"/*.index
+    if command -v shapeindex > /dev/null; then
+        local output
+        output=$(cd "$stage" && shapeindex *.shp 2>&1) || { echo "$output" >&2; return 1; }
+    else
+        echo "No shapeindex (apt install mapnik-utils): the map renders without spatial indexes" >&2
+    fi
 }
 
 # What a map directory was built from: src/web/run.sh refetches when these change
