@@ -34,11 +34,10 @@ The goal is to keep the state machine as simple as possible while still supporti
 			* StationKeep: Bot is actively maintaining a position on the surface.
 			* SurfaceDrift: Bot is drifting (propulsor off).
 			* Dive: Bot performs a dive maneuver.
-				- PrePoweredDescent: Bot is stopping at dive location.
-
-*This section written by Claude*
-
-					* Motor temperature check: When the pre-dive motor temperature check is on (the default), a planned dive's DivePrep runs through three inner states; the mission state stays DIVE_PREP throughout. *MeasureMotorTemperature* stops the motor and decides on the first thermistor reading the Arduino reports with the motor stopped for `pause_duration` (default 0 s). The mission manager converts that reading itself from the Arduino report that shows the motor stopped, so it can't be a reading taken while the motor ran, and it decides as the report arrives rather than on its 1 Hz loop. In field logs, that first reading was within 1.2 °C of the readings that followed, even when the readings just before the stop were off by more than 10 °C, and it came within 0.1 s of DivePrep starting in 20 of 21 dives. A bot that arrives with the motor already stopped uses its latest stopped reading straight away. Below `hot_temperature` the bot goes on to *StopForDescent* straight away, and so it does with no reading within `pause_duration` plus 3 s (the motor not reported stopped, or no thermistor data) or a reading stuck at an end of the thermistor table (-39.4 °C or 177 °C, also reported by jaiabot_health as `WARNING__MOTOR_THERMISTOR_FAULT`). Otherwise *WaitForMotorToCool* raises the `WARNING__VEHICLE__MOTOR_TEMPERATURE_HIGH` warning and station keeps at the dive waypoint, re-reading on every Arduino report while the motor is stopped (about once a second), until the reading falls to `resume_temperature` or `max_station_keep_time` (default 300 s) runs out. Leaving it for any reason clears the warning and ends the station keeping. *StopForDescent* stops the bot, starts bottom type sampling and PAM recording, and goes on to PoweredDescent; if the motor is already stopped it goes on straight away rather than waiting for the next Arduino report. The DivePacket's `motor_temperature` holds the last reading (absent if there was none), `motor_temperature_high` is set when the wait timed out with the motor still hot, and `shallow_dive` is set on a bottom dive shallower than the mission manager's `shallow_dive_depth` (default 1 m). After a pause, the bot resumes in the same inner state: mid-check it measures again from the start, and in StopForDescent it doesn't. Manual (RC) dives are not checked. The settings come from the mission manager config's `motor_temperature_check` and can be changed in the engineering settings panel until the next restart. A `resume_temperature` above `hot_temperature` is refused: by the panel, by the bot for an engineering command (which it ignores), and at startup for the config.
+				- DivePrep: Bot is stopping at dive location.
+					+ MeasureMotorTemperature: Bot stops and reads the motor temperature (see [Pre-dive motor temperature check](#pre-dive-motor-temperature-check)).
+					+ WaitForMotorToCool: Bot station keeps at the dive location until the motor cools.
+					+ StopForDescent: Bot stops and starts bottom type sampling and PAM recording.
 				- PoweredDescent: Bot is diving by powered reverse thrust.
 				- Hold: Bot is maintaining a specific depth.
 				- UnpoweredAscent: Bot thruster is off, waiting for bot to ascend.
@@ -66,6 +65,19 @@ The goal is to keep the state machine as simple as possible while still supporti
 	+ Idle: Bot is awaiting a command to reset for a new mission or shut down. If a new mission is sent, goby_logger is started.
 	+ Failed: Hub could not download data.
 	+ ShuttingDown: Bot is cleanly powering down.
+
+### Pre-dive motor temperature check
+
+*This section written by Claude*
+
+The ESC cuts motor power when it overheats, and a dive that starts with a hot motor can fail. The ESC temperature can't be read, so the bot reads the motor thermistor instead, which on ER bots only works with the motor stopped. Before each planned dive, DivePrep checks it:
+
+- MeasureMotorTemperature takes the first thermistor reading the Arduino reports with the motor stopped for `pause_duration` (default 0 s).
+- Below `hot_temperature` (default 115 °C), the bot dives.
+- Otherwise WaitForMotorToCool raises `WARNING__VEHICLE__MOTOR_TEMPERATURE_HIGH` and station keeps until the reading falls to `resume_temperature` (default 100 °C). After `max_station_keep_time` (default 300 s) it dives anyway and sets the DivePacket's `motor_temperature_high`.
+- With no reading within `pause_duration` plus 3 s, or a thermistor fault reading, the bot dives without waiting.
+
+The check is on by default, and manual (RC) dives aren't checked. All three inner states report the mission state `IN_MISSION__UNDERWAY__TASK__DIVE__DIVE_PREP`. The settings come from the mission manager's `motor_temperature_check` config and can be changed in the engineering settings panel until the next restart.
 
 ### Events
 
