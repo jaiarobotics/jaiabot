@@ -131,37 +131,31 @@
             </Datasource>
         </Layer>
 
-    <!-- Cities / Ports -->
+    <!-- Populated Places -->
 
-        <Style name="city-style">
+        <Style name="populated-places-style">
 
             <Rule>
-                <Filter>[scalerank] * 1.25 &lt;= ${z}</Filter>
+                <Filter>[SCALERANK] &lt;= ${z} + ${populated_place_label_adjustment}</Filter>
 
                 <MarkersSymbolizer
-                    fill="black"
+                    fill="red"
                     width="3"
                     height="3"
                     placement="point"
                     allow-overlap="true" />
 
-                <LineSymbolizer
-                    stroke="black"
-                    stroke-width="1.0"/>
-
-                <PolygonSymbolizer fill="purple"/>
-
             </Rule>
         </Style>
 
-        <Layer name="ports"
+        <Layer name="populated-places"
                 srs="+proj=longlat +datum=WGS84 +no_defs">
 
-            <StyleName>city-style</StyleName>
+            <StyleName>populated-places-style</StyleName>
 
             <Datasource>
                 <Parameter name="type">shape</Parameter>
-                <Parameter name="file">ne_10m_ports.shp</Parameter>
+                <Parameter name="file">ne_10m_populated_places.shp</Parameter>
             </Datasource>
         </Layer>
 
@@ -169,7 +163,7 @@
 
         <Style name="state-style">
             <Rule>
-                <Filter>[scalerank] &lt;= ${z}</Filter>
+                <Filter>[scalerank] &lt;= ${z} - 2</Filter>
 
                 <LineSymbolizer
                     stroke="gray"
@@ -227,7 +221,8 @@
                     size="12"
                     fill="black"
                     placement="interior"
-                    dy="0">
+                    dy="0"
+                    allow-overlap="true">
                     [NAME]
                 </TextSymbolizer>
             </Rule>
@@ -255,7 +250,8 @@
                     size="${label_size}"
                     fill="black"
                     placement="interior"
-                    dy="0">
+                    dy="0"
+                    allow-overlap="false">
                     [name]
                 </TextSymbolizer>
             </Rule>
@@ -269,6 +265,42 @@
             <Datasource>
                 <Parameter name="type">shape</Parameter>
                 <Parameter name="file">ne_10m_admin_1_states_provinces.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+    <!-- Populated Places Labels -->
+
+        <Style name="populated-places-labels-style">
+
+            <Rule>
+                <Filter>[SCALERANK] &lt;= ${z} + ${populated_place_label_adjustment}</Filter>
+
+                <TextSymbolizer
+                    face-name="DejaVu Sans Oblique"
+                    size="${label_size}"
+                    fill="black"
+                    placement="point"
+                    placement-type="simple"
+                    placements="E,W,N,S,NE,NW,SE,SW"
+                    horizontal-alignment="auto"
+                    vertical-alignment="auto"
+                    margin="3"
+                    allow-overlap="false"
+                    dx="5"
+                    dy="5">
+                    [NAME]
+                </TextSymbolizer>
+            </Rule>
+        </Style>
+
+        <Layer name="populated-places-labels"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
+
+            <StyleName>populated-places-labels-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">ne_10m_populated_places.shp</Parameter>
             </Datasource>
         </Layer>
 
@@ -298,41 +330,6 @@
             <Datasource>
                 <Parameter name="type">shape</Parameter>
                 <Parameter name="file">ne_10m_geography_marine_polys.shp</Parameter>
-            </Datasource>
-        </Layer>
-
-    <!-- City / Port Labels -->
-
-        <Style name="city-label-style">
-            <Rule>
-                <Filter>[scalerank] &lt;= ${z} + ${label_adjustment}</Filter>
-
-                <TextSymbolizer
-                    face-name="DejaVu Sans Oblique"
-                    size="${label_size}"
-                    fill="black"
-                    placement="point"
-                    placement-type="simple"
-                    placements="E,W,N,S,NE,NW,SE,SW"
-                    horizontal-alignment="auto"
-                    vertical-alignment="auto"
-                    margin="3"
-                    allow-overlap="false"
-                    dx="5"
-                    dy="5">
-                    [name]
-                </TextSymbolizer>
-            </Rule>
-        </Style>
-
-        <Layer name="city-labels"
-                srs="+proj=longlat +datum=WGS84 +no_defs">
-
-            <StyleName>city-label-style</StyleName>
-
-            <Datasource>
-                <Parameter name="type">shape</Parameter>
-                <Parameter name="file">ne_10m_ports.shp</Parameter>
             </Datasource>
         </Layer>
 

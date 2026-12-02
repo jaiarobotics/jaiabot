@@ -21,10 +21,10 @@ layers=(
     10m_physical/ne_10m_lakes
     10m_physical/ne_10m_minor_islands
     10m_physical/ne_10m_rivers_lake_centerlines
-    10m_cultural/ne_10m_ports
     10m_cultural/ne_10m_urban_areas
     10m_cultural/ne_10m_admin_0_countries
     10m_cultural/ne_10m_admin_1_states_provinces
+    10m_cultural/ne_10m_populated_places
 )
 extensions=(shp shx dbf prj cpg)
 

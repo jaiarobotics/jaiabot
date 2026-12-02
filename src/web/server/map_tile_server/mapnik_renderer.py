@@ -81,8 +81,9 @@ class MapnikTileRenderer(TileRenderer):
             'urban_color': '#D4CD91',
             'label_size': '8',
             'label_adjustment': '-2', # higher means labels appear sooner on zooming in
-            'country_label_adjustment': '0',
+            'country_label_adjustment': '-2',
             'state_label_adjustment': '-6',
+            'populated_place_label_adjustment': '-3',
         }
 
 
