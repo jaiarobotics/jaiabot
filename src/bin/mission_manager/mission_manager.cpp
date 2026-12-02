@@ -1193,14 +1193,16 @@ bool jaiabot::apps::MissionManager::health_considered_ok(
 }
 
 void jaiabot::apps::MissionManager::handle_battery_protocol(
-    const std::set<jaiabot::protobuf::Error>& errors)
+    const std::vector<jaiabot::protobuf::Error>& errors)
 {
-    // Battery events
-    if (errors.contains(protobuf::ERROR__VEHICLE__CRITICALLY_LOW_BATTERY))
+    auto has_error = [&errors](protobuf::Error error)
+    { return std::ranges::find(errors, error) != errors.end(); };
+
+    if (has_error(protobuf::ERROR__VEHICLE__CRITICALLY_LOW_BATTERY))
     {
         machine_->process_event(statechart::EvBatteryLevel(statechart::BatteryLevel::CRITICAL));
     }
-    else if (errors.contains(protobuf::ERROR__VEHICLE__VERY_LOW_BATTERY))
+    else if (has_error(protobuf::ERROR__VEHICLE__VERY_LOW_BATTERY))
     {
         machine_->process_event(statechart::EvBatteryLevel(statechart::BatteryLevel::VERY_LOW));
     }

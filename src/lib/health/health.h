@@ -26,8 +26,8 @@
 // C++ Standard Library
 #include <algorithm>
 #include <map>
-#include <set>
 #include <string>
+#include <vector>
 
 // Jaiabot
 #include "jaiabot/messages/health.pb.h"
@@ -78,111 +78,55 @@ vehicle_health_state(const goby::middleware::protobuf::VehicleHealth& vehicle_he
     return state;
 }
 
-// VehicleHealth
-//     - state
-//     - process (repeated)
-//         - main (ThreadHealth)
-//             - error (repeated)
-//             - warning (repeated)
-//             - child (repeated ThreadHealth)
-
-/**
- * @brief Get all errors from a ThreadHealth object, including child threads.
- *
- * @param thread_health The ThreadHealth object to extract errors from.
- * @return std::set<protobuf::Error> A set of all errors.
- */
-inline std::set<protobuf::Error>
-ThreadHealth_get_all_errors(const goby::middleware::protobuf::ThreadHealth& thread_health)
+namespace detail
 {
-    std::set<protobuf::Error> errors;
-    const auto& jaiabot_health = thread_health.GetExtension(jaiabot::protobuf::jaiabot_thread);
-
-    for (const auto& error : jaiabot_health.error())
-        errors.insert(static_cast<jaiabot::protobuf::Error>(error));
-
-    for (const auto& child : thread_health.child())
-    {
-        auto child_errors = ThreadHealth_get_all_errors(child);
-        errors.insert(child_errors.begin(), child_errors.end());
-    }
-
-    return errors;
+template <typename T> void append_unique(std::vector<T>& values, T value)
+{
+    if (std::ranges::find(values, value) == values.end())
+        values.push_back(value);
 }
 
-/**
- * @brief Get all warnings from a ThreadHealth object, including child threads.
- *
- * @param thread_health The ThreadHealth object to extract warnings from.
- * @return std::set<protobuf::Warning> A set of all warnings.
- */
-inline std::set<protobuf::Warning>
-ThreadHealth_get_all_warnings(const goby::middleware::protobuf::ThreadHealth& thread_health)
+inline void append_errors(std::vector<protobuf::Error>& errors,
+                          const goby::middleware::protobuf::ThreadHealth& thread_health)
 {
-    std::set<protobuf::Warning> warnings;
-    const auto& jaiabot_health = thread_health.GetExtension(jaiabot::protobuf::jaiabot_thread);
-
-    for (const auto& warning : jaiabot_health.warning())
-        warnings.insert(static_cast<jaiabot::protobuf::Warning>(warning));
-
-    for (const auto& child : thread_health.child())
-    {
-        auto child_warnings = ThreadHealth_get_all_warnings(child);
-        warnings.insert(child_warnings.begin(), child_warnings.end());
-    }
-
-    return warnings;
+    for (auto error : thread_health.GetExtension(protobuf::jaiabot_thread).error())
+        append_unique(errors, static_cast<protobuf::Error>(error));
+    for (const auto& child : thread_health.child()) append_errors(errors, child);
 }
 
-/**
- * @brief Get all errors from a VehicleHealth object, including all processes and threads.
- *
- * @param vehicle_health The VehicleHealth object to extract errors from.
- * @return std::set<protobuf::Error> A set of all errors.
- */
-inline std::set<protobuf::Error>
+inline void append_warnings(std::vector<protobuf::Warning>& warnings,
+                            const goby::middleware::protobuf::ThreadHealth& thread_health)
+{
+    for (auto warning : thread_health.GetExtension(protobuf::jaiabot_thread).warning())
+        append_unique(warnings, static_cast<protobuf::Warning>(warning));
+    for (const auto& child : thread_health.child()) append_warnings(warnings, child);
+}
+} // namespace detail
+
+// Every process's errors, child threads included, in report order without duplicates
+inline std::vector<protobuf::Error>
 VehicleHealth_get_all_errors(const goby::middleware::protobuf::VehicleHealth& vehicle_health)
 {
-    std::set<protobuf::Error> errors;
-
-    for (const auto& proc : vehicle_health.process())
-    {
-        // Skip optional apps that are not required for error aggregation
-        if (optional_apps().find(proc.name()) != optional_apps().end())
-            continue;
-
-        auto proc_errors = ThreadHealth_get_all_errors(proc.main());
-        errors.insert(proc_errors.begin(), proc_errors.end());
-    }
-
+    std::vector<protobuf::Error> errors;
+    for (const auto& proc : vehicle_health.process()) detail::append_errors(errors, proc.main());
     return errors;
 }
 
-/**
- * @brief Get all warnings from a VehicleHealth object, including all processes and threads.
- *
- * @param vehicle_health The VehicleHealth object to extract warnings from.
- * @return std::set<protobuf::Warning> A set of all warnings.
- */
-inline std::set<protobuf::Warning>
+// Every process's warnings, child threads included, plus the warning for each optional app that
+// died, in report order without duplicates
+inline std::vector<protobuf::Warning>
 VehicleHealth_get_all_warnings(const goby::middleware::protobuf::VehicleHealth& vehicle_health)
 {
-    std::set<protobuf::Warning> warnings;
-
+    std::vector<protobuf::Warning> warnings;
     for (const auto& proc : vehicle_health.process())
     {
-        // If an optional app has died, add its corresponding warning
+        detail::append_warnings(warnings, proc.main());
+
         auto optional = optional_apps().find(proc.name());
-        if (optional != optional_apps().end() &&
+        if (optional != optional_apps().end() && proc.main().has_error() &&
             proc.main().error() == goby::middleware::protobuf::ERROR__PROCESS_DIED)
-        {
-            warnings.insert(optional->second);
-        }
-
-        auto proc_warnings = ThreadHealth_get_all_warnings(proc.main());
-        warnings.insert(proc_warnings.begin(), proc_warnings.end());
+            detail::append_unique(warnings, optional->second);
     }
-
     return warnings;
 }
 
