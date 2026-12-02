@@ -43,6 +43,7 @@ The goal is to keep the state machine as simple as possible while still supporti
 				- UnpoweredAscent: Bot thruster is off, waiting for bot to ascend.
 				- PoweredAscent: Bot is performing a powered ascent to the surface.
 				- ReacquireGPS: Bot is waiting (on the surface) for the GPS to reacquire a fix.
+					* If the bot is still under water (more than half of the last `dive_reacquire_gps_depth_window` depth readings more than `dive_reacquire_gps_submerged_margin` below `dive_surface_eps`, and no GPS sky data for `dive_reacquire_gps_no_gps_time`), it goes back to PoweredAscent. Within a dive, each PoweredAscent continues the previous one's throttle and motor-on ramp, up to `powered_ascent_throttle_max` (60 %, speed 3 m/s in the PID throttle table). Once the dive has spent `dive_reacquire_gps_max_powered_ascent_time` (default 600 s) in PoweredAscent it waits for GPS instead, logs a warning and sets `still_submerged_after_retries` in the DivePacket.
 				- SurfaceDrift: Bot is drifting to estimate currents.
 				- ConstantHeading: Bot is driving on a constant heading for a certain time.
 			* ConstantHeading: Bot is driving on a constant heading for a certain time.

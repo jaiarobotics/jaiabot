@@ -283,6 +283,30 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
         return bot_performed_powered_ascent_after_bottom_;
     }
 
+    // ReacquireGPS found the bot still under water and sent it back to PoweredAscent
+    unsigned still_submerged_returns() const { return still_submerged_returns_; }
+    void add_still_submerged_return() { ++still_submerged_returns_; }
+
+    // total time in PoweredAscent this dive, which caps the still-submerged returns
+    goby::time::SteadyClock::duration powered_ascent_time() const { return powered_ascent_time_; }
+    void add_powered_ascent_time(goby::time::SteadyClock::duration d) { powered_ascent_time_ += d; }
+
+    // where PoweredAscent's motor on/off throttle ramp got to, so the next PoweredAscent of
+    // this dive continues it instead of starting again
+    struct PoweredAscentRamp
+    {
+        double throttle;
+        goby::time::SteadyClock::duration motor_on_duration;
+        bool in_motor_off_mode;
+        // left in the current motor-on or motor-off period
+        goby::time::SteadyClock::duration remaining;
+    };
+    void save_powered_ascent_ramp(const PoweredAscentRamp& ramp) { powered_ascent_ramp_ = ramp; }
+    const boost::optional<PoweredAscentRamp>& powered_ascent_ramp() const
+    {
+        return powered_ascent_ramp_;
+    }
+
   private:
     std::deque<boost::units::quantity<boost::units::si::length>> dive_depths_;
     goby::time::MicroTime dive_duration_{0 * boost::units::si::seconds};
@@ -290,6 +314,9 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
     bool bot_performed_hold_{false};
     bool sampling_started_{false};
     bool bot_performed_powered_ascent_after_bottom_{false};
+    unsigned still_submerged_returns_{0};
+    goby::time::SteadyClock::duration powered_ascent_time_{0};
+    boost::optional<PoweredAscentRamp> powered_ascent_ramp_;
 };
 #endif
 

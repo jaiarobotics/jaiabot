@@ -326,6 +326,8 @@
       * Description: A bottom dive whose depth achieved was less than the mission manager's shallow_dive_depth
     * optional double motor_temperature
       * Description: The last settled motor thermistor reading before the dive (celsius); absent if the pre-dive check had none
+    * optional bool still_submerged_after_retries
+      * Description: The bot was still under water after the most time in POWERED_ASCENT that REACQUIRE_GPS allows, so it went on waiting for GPS
   * optional DriftPacket drift
     * optional int32 drift_duration
     * optional EstimatedDrift estimated_drift

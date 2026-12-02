@@ -74,6 +74,8 @@ struct ReacquireGPS
 
     void gps(const EvVehicleGPS& ev)
     {
+        last_gps_time_ = goby::time::SteadyClock::now();
+
         if ((ev.hdop <= this->machine().after_dive_hdop_req()) &&
             (ev.pdop <= this->machine().after_dive_pdop_req()))
         {
@@ -121,8 +123,63 @@ struct ReacquireGPS
         }
     }
 
+    // A wrong "surfaced" decision (a bad depth reading, or PoweredAscent's not-vertical exit
+    // with the bot pinned on its side) would otherwise leave the bot waiting here under water.
+    void depth(const EvVehicleDepth& ev)
+    {
+        if (!watching_depth_)
+            return;
+
+        const auto& cfg = this->cfg();
+        const double below_waterline = ev.sensor_depth.value() - cfg.pressure_sensor_to_waterline();
+        recent_submerged_.push_back(
+            below_waterline > cfg.dive_surface_eps() + cfg.dive_reacquire_gps_submerged_margin());
+        while (recent_submerged_.size() > cfg.dive_reacquire_gps_depth_window())
+            recent_submerged_.pop_front();
+        if (recent_submerged_.size() < cfg.dive_reacquire_gps_depth_window())
+            return;
+
+        const auto submerged = std::count(recent_submerged_.begin(), recent_submerged_.end(), true);
+        if (2 * submerged <= static_cast<long>(recent_submerged_.size()))
+            return;
+
+        // sky data with HDOP and PDOP needs the antenna out of the water, so a depth sensor stuck
+        // reading deep while the bot floats can't trigger this
+        if (last_gps_time_ &&
+            goby::time::SteadyClock::now() - *last_gps_time_ <
+                std::chrono::duration_cast<goby::time::SteadyClock::duration>(
+                    std::chrono::duration<double>(cfg.dive_reacquire_gps_no_gps_time())))
+            return;
+
+        watching_depth_ = false;
+        auto& dive = context<Dive>();
+        using seconds = std::chrono::duration<double>;
+        const double powered_ascent_s =
+            std::chrono::duration_cast<seconds>(dive.powered_ascent_time()).count();
+        if (powered_ascent_s >= cfg.dive_reacquire_gps_max_powered_ascent_time())
+        {
+            goby::glog.is_warn() && goby::glog
+                                        << "ReacquireGPS: still under water (" << below_waterline
+                                        << " m below the waterline) after " << powered_ascent_s
+                                        << " s of powered ascent; waiting for GPS" << std::endl;
+            dive.dive_packet().set_still_submerged_after_retries(true);
+            return;
+        }
+
+        dive.add_still_submerged_return();
+        goby::glog.is_warn() && goby::glog << "ReacquireGPS: still under water (" << below_waterline
+                                           << " m below the waterline, no GPS), powered ascent "
+                                           << "return " << dive.still_submerged_returns() << " ("
+                                           << powered_ascent_s << " of "
+                                           << cfg.dive_reacquire_gps_max_powered_ascent_time()
+                                           << " s of powered ascent used)" << std::endl;
+        post_event(EvStillSubmerged());
+    }
+
     using reactions = boost::mpl::list<
         boost::statechart::in_state_reaction<EvVehicleGPS, ReacquireGPS, &ReacquireGPS::gps>,
+        boost::statechart::in_state_reaction<EvVehicleDepth, ReacquireGPS, &ReacquireGPS::depth>,
+        boost::statechart::transition<EvStillSubmerged, PoweredAscent>,
         boost::statechart::transition<EvGPSTimeout, SurfaceDrift>,
         boost::statechart::in_state_reaction<EvLoop, ReacquireGPS, &ReacquireGPS::loop>,
         boost::statechart::transition<EvBottomDepthAbort, ConstantHeading>,
@@ -134,5 +191,9 @@ struct ReacquireGPS
     int gps_fix_check_incr_{0};
     bool has_timeout_{false};
     goby::time::SteadyClock::time_point timeout_;
+
+    bool watching_depth_{true};
+    std::deque<bool> recent_submerged_;
+    boost::optional<goby::time::SteadyClock::time_point> last_gps_time_;
 };
 #endif

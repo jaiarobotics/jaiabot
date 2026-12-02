@@ -117,6 +117,9 @@ export default function TaskPacketPanel(props: Props) {
                         <div className="label">Shallow Dive:</div>
                         <div>{taskPacket.dive.shallow_dive ? "Yes" : "No"}</div>
                         <div className="line-break"></div>
+                        <div className="label">Stuck Under Water:</div>
+                        <div>{taskPacket.dive.still_submerged_after_retries ? "Yes" : "No"}</div>
+                        <div className="line-break"></div>
                         <div className="label">Start Time:</div>
                         <div>{startTime}</div>
                         <div className="line-break"></div>
