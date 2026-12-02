@@ -41,9 +41,9 @@ namespace middleware = goby::middleware;
 #include "jaiabot/messages/arduino.pb.h"
 #include "jaiabot/messages/engineering.pb.h"
 #include "jaiabot/messages/mission.pb.h"
-#include "jaiabot/messages/motor.pb.h"
 #include "jaiabot/messages/sensor/pressure_temperature.pb.h"
 #include "jaiabot/messages/sensor/salinity.pb.h"
+#include "jaiabot/utils/motor_thermistor.h"
 
 // Mission Manager app
 #include "states.h"
@@ -296,14 +296,20 @@ jaiabot::apps::MissionManager::MissionManager()
                 ev.is_motor_stopped = arduino_response.motor() == 1500;
                 machine_->set_motor_stopped(ev.is_motor_stopped);
                 machine_->process_event(ev);
-            }
-        });
 
-    interprocess().subscribe<jaiabot::groups::motor_status>(
-        [this](const jaiabot::protobuf::Motor& motor)
-        {
-            if (motor.thermistor().has_temperature())
-                machine_->add_motor_temperature_sample(motor.thermistor().temperature());
+                // read from the same report as the motor command so the reading is known to
+                // have been taken with the motor stopped
+                if (ev.is_motor_stopped && arduino_response.has_thermistor_voltage())
+                {
+                    auto reading = jaiabot::utils::motor_thermistor::from_voltage(
+                        arduino_response.thermistor_voltage());
+                    statechart::EvMotorTemperature temperature;
+                    temperature.celsius = reading.celsius;
+                    temperature.fault = reading.clamped;
+                    if (machine_->set_motor_temperature(temperature))
+                        machine_->process_event(temperature);
+                }
+            }
         });
 
     interprocess().subscribe<jaiabot::groups::imu>(

@@ -6,8 +6,9 @@ Usage:
 
 Pass one bot's logs, converted to HDF5 (as offloaded to the hub, or with
 goby_log_tool --format HDF5). For every dive it prints the motor temperature the
-pre-dive check read, how long the bot spent in DivePrep (where it station keeps while
-the motor cools), how the wait ended, the depth reached and the DivePacket flags. Also
+pre-dive check reported in the DivePacket and the readings around it, how long the bot
+spent in DivePrep (where it stops to measure and, if the motor is hot, station keeps while
+it cools), how the wait ended, the depth reached and the DivePacket flags. Also
 lists the stretches where the thermistor read a fault value, and the cooling rates seen
 while waiting, for choosing hot_temperature, resume_temperature and max_station_keep_time.
 
@@ -27,7 +28,8 @@ DIVE_PREP = 123
 
 PROTOBUF_SCHEME = 1
 MOTOR_OFF_MICROS = 1500
-READING_WINDOW = 5  # seconds, as the bot averages
+READING_WINDOW = 1  # seconds: the bot uses one reading, and a stopped Arduino reports about once a second
+PAUSE = 0  # seconds, the default pause_duration: readings before it are skipped
 # the ends of jaiabot_health's thermistor table; jaiabot_health warns after this long
 FAULT_LOW, FAULT_HIGH = -39, 177
 FAULT_SECONDS = 10
@@ -123,7 +125,8 @@ def analyze(motor, states, task_packets):
         row = {"dive_start": t0, "dive_prep_s": t1 - t0}
         off = motor["off"] & (motor["t"] >= t0) & (motor["t"] <= t1)
         first_off = motor["t"][off][0] if off.any() else None
-        row["first_reading"] = (mean_between(motor, first_off, first_off + READING_WINDOW)
+        row["first_reading"] = (mean_between(motor, first_off + PAUSE,
+                                             first_off + PAUSE + READING_WINDOW)
                                 if first_off is not None else None)
         row["dive_reading"] = mean_between(motor, t1 - READING_WINDOW, t1)
         temps = motor["temperature"][off]
@@ -140,6 +143,8 @@ def analyze(motor, states, task_packets):
                 row["bottom_dive"] = flag(task_packets["bottom_dive"][i])
                 row["motor_temperature_high"] = flag(task_packets["motor_temperature_high"][i])
                 row["shallow_dive"] = flag(task_packets["shallow_dive"][i])
+                reported = task_packets["motor_temperature"][i]
+                row["reported_reading"] = None if np.isnan(reported) else float(reported)
         results.append(row)
     return results
 
@@ -180,7 +185,7 @@ def main():
 
     task_packets = load(files, "jaiabot::task_packet", "jaiabot.protobuf.TaskPacket",
                         ["dive/depth_achieved", "dive/bottom_dive", "dive/motor_temperature_high",
-                         "dive/shallow_dive"])
+                         "dive/shallow_dive", "dive/motor_temperature"])
     if task_packets is not None:
         for name in list(task_packets):
             if name.startswith("dive/"):
@@ -199,7 +204,7 @@ def main():
     print(f"Motor off taken from: {source}")
 
     print(f"\nDives ({len(rows)}):")
-    print("   #   time  outcome              wait   first   peak    at dive  depth   flags")
+    print("   #   time  outcome              wait   first   peak    at dive  reported  depth   flags")
     for i, r in enumerate(rows, 1):
         flags = [name for name in ("motor_temperature_high", "shallow_dive", "bottom_dive")
                  if r.get(name)]
@@ -208,6 +213,7 @@ def main():
               f"  {fmt(r.get('first_reading'), 'C', 0):>6}"
               f"  {fmt(r.get('peak_reading'), 'C', 0):>6}"
               f"  {fmt(r.get('dive_reading'), 'C', 0):>6}"
+              f"  {fmt(r.get('reported_reading'), 'C', 0):>8}"
               f"  {fmt(r.get('depth_achieved'), 'm'):>6}"
               f"   {', '.join(flags)}")
     if not rows:
@@ -248,7 +254,7 @@ def main():
     if args.csv:
         os.makedirs(args.csv, exist_ok=True)
         fields = ["dive_start", "outcome", "dive_prep_s", "first_reading",
-                  "peak_reading", "dive_reading", "motor_on_while_waiting_s", "depth_achieved",
+                  "peak_reading", "dive_reading", "reported_reading", "motor_on_while_waiting_s", "depth_achieved",
                   "bottom_dive", "motor_temperature_high", "shallow_dive"]
         with open(os.path.join(args.csv, "dives.csv"), "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fields)

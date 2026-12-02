@@ -24,7 +24,6 @@
 
 #pragma once
 
-#include <deque>
 #include <optional>
 
 // Boost
@@ -383,8 +382,8 @@ struct MissionManagerStateMachine
         return motor_temperature_check_;
     }
 
-    // The thermistor can't be read while the motor runs, so samples are only kept while
-    // the motor is stopped, and are cleared when it starts.
+    // The thermistor can't be read while the motor runs, so readings only count once the
+    // motor has been stopped for pause_duration.
     void set_motor_stopped(bool stopped)
     {
         if (stopped && !motor_stopped_since_)
@@ -394,52 +393,36 @@ struct MissionManagerStateMachine
         else if (!stopped)
         {
             motor_stopped_since_.reset();
-            motor_temperature_samples_.clear();
+            settled_motor_temperature_.reset();
         }
     }
-    // true once the motor has been stopped for pause_duration
+    bool motor_stopped() const { return motor_stopped_since_.has_value(); }
     bool motor_temperature_settled() const
     {
-        return motor_stopped_since_ &&
-               goby::time::SteadyClock::now() - *motor_stopped_since_ >=
-                   std::chrono::seconds(motor_temperature_check_.pause_duration());
+        return motor_stopped_for(std::chrono::duration_cast<goby::time::SteadyClock::duration>(
+            std::chrono::duration<double>(motor_temperature_check_.pause_duration())));
     }
-
-    void add_motor_temperature_sample(double celsius)
+    // false if the reading came too soon after the motor stopped to be used
+    bool set_motor_temperature(const EvMotorTemperature& reading)
     {
-        auto now = goby::time::SteadyClock::now();
-        last_motor_temperature_sample_time_ = now;
-        if (!motor_stopped_since_)
-            return;
-        motor_temperature_samples_.push_back({now, celsius});
-        while (motor_temperature_samples_.front().first < now - motor_temperature_sample_window_)
-            motor_temperature_samples_.pop_front();
+        if (!motor_temperature_settled())
+            return false;
+        settled_motor_temperature_ = reading;
+        return true;
     }
-    // mean of the samples from the last few seconds with the motor stopped
-    std::optional<double> mean_motor_temperature() const
+    // the latest reading taken with the motor stopped for pause_duration
+    const std::optional<EvMotorTemperature>& settled_motor_temperature() const
     {
-        auto oldest = goby::time::SteadyClock::now() - motor_temperature_sample_window_;
-        double sum = 0;
-        int count = 0;
-        for (const auto& [time, celsius] : motor_temperature_samples_)
-        {
-            if (time >= oldest)
-            {
-                sum += celsius;
-                ++count;
-            }
-        }
-        if (count == 0)
-            return std::nullopt;
-        return sum / count;
-    }
-    // when the last thermistor reading arrived, motor running or not
-    std::optional<goby::time::SteadyClock::time_point> last_motor_temperature_sample_time() const
-    {
-        return last_motor_temperature_sample_time_;
+        return settled_motor_temperature_;
     }
 
   private:
+    bool motor_stopped_for(goby::time::SteadyClock::duration duration) const
+    {
+        return motor_stopped_since_ &&
+               goby::time::SteadyClock::now() - *motor_stopped_since_ >= duration;
+    }
+
     apps::MissionManager& app_;
     jaiabot::protobuf::MissionState state_{jaiabot::protobuf::PRE_DEPLOYMENT__IDLE};
     jaiabot::protobuf::MissionPlan plan_;
@@ -482,11 +465,8 @@ struct MissionManagerStateMachine
     std::string data_offload_exclude_{""};
     uint64_t mission_command_time_{0};
     protobuf::MotorTemperatureCheck motor_temperature_check_{cfg().motor_temperature_check()};
-    // averaging smooths the ADC steps, which near 140 C are about 2 C each
-    const std::chrono::seconds motor_temperature_sample_window_{5};
-    std::deque<std::pair<goby::time::SteadyClock::time_point, double>> motor_temperature_samples_;
     std::optional<goby::time::SteadyClock::time_point> motor_stopped_since_;
-    std::optional<goby::time::SteadyClock::time_point> last_motor_temperature_sample_time_;
+    std::optional<EvMotorTemperature> settled_motor_temperature_;
 };
 
 } // namespace statechart

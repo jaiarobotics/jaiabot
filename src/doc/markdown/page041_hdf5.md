@@ -327,6 +327,8 @@
       * Description: The pre-dive motor temperature check timed out with the motor still hot
     * optional bool shallow_dive
       * Description: A bottom dive whose depth achieved was less than the mission manager's shallow_dive_depth
+    * optional double motor_temperature
+      * Description: The last settled motor thermistor reading before the dive (celsius); absent if the pre-dive check had none
   * optional DriftPacket drift
     * optional int32 drift_duration
     * optional EstimatedDrift estimated_drift

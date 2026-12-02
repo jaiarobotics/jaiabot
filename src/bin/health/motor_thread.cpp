@@ -20,7 +20,7 @@
 // You should have received a copy of the GNU General Public License
 // along with the Jaia Binaries.  If not, see <http://www.gnu.org/licenses/>.
 
-#include "goby/util/sci.h" // for linear_interpolate
+#include "jaiabot/utils/motor_thermistor.h"
 #include <boost/units/io.hpp>
 #include <goby/middleware/io/udp_point_to_point.h>
 
@@ -35,8 +35,6 @@ using goby::glog;
 
 #define now_microseconds() (goby::time::SystemClock::now<goby::time::MicroTime>().value())
 
-constexpr int thermistor_ohms_neutral = 10000;
-constexpr int thermistor_voltage = 5;
 
 constexpr int32_t MOTOR_MICROS_BIN = 50;   // Bin size for motor microseconds
 constexpr int32_t MOTOR_OFF_MICROS = 1500; // Value at which the motor is off (neutral)
@@ -71,21 +69,15 @@ jaiabot::apps::MotorStatusThread::MotorStatusThread(const jaiabot::config::Motor
             if (arduino_response.has_thermistor_voltage())
             {
                 float voltage = arduino_response.thermistor_voltage();
-                float resistance =
-                    thermistor_ohms_neutral * voltage / (thermistor_voltage - voltage);
-                float temperature =
-                    goby::util::linear_interpolate(resistance, resistance_to_temperature_);
-                float temperature_celsius = (temperature - 32) / 1.8;
+                auto reading = jaiabot::utils::motor_thermistor::from_voltage(voltage);
 
-                status_.mutable_thermistor()->set_temperature(temperature_celsius);
-                status_.mutable_thermistor()->set_resistance(resistance);
+                status_.mutable_thermistor()->set_temperature(reading.celsius);
+                status_.mutable_thermistor()->set_resistance(reading.resistance);
                 status_.mutable_thermistor()->set_voltage(voltage);
 
                 last_motor_thermistor_report_time_ = goby::time::SteadyClock::now();
 
-                bool clamped = !(resistance > resistance_to_temperature_.begin()->first &&
-                                 resistance < resistance_to_temperature_.rbegin()->first);
-                if (!clamped)
+                if (!reading.clamped)
                     thermistor_clamped_since_.reset();
                 else if (!thermistor_clamped_since_)
                     thermistor_clamped_since_ = last_motor_thermistor_report_time_;

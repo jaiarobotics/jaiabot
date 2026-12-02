@@ -104,6 +104,13 @@ export default function TaskPacketPanel(props: Props) {
                         <div className="label">Bottom Dive:</div>
                         <div>{taskPacket.dive.bottom_dive ? "Yes" : "No"}</div>
                         <div className="line-break"></div>
+                        <div className="label">Motor Temp:</div>
+                        <div>
+                            {taskPacket.dive.motor_temperature === undefined
+                                ? "Not measured"
+                                : `${taskPacket.dive.motor_temperature.toFixed(0)} °C`}
+                        </div>
+                        <div className="line-break"></div>
                         <div className="label">Motor Hot:</div>
                         <div>{taskPacket.dive.motor_temperature_high ? "Yes" : "No"}</div>
                         <div className="line-break"></div>

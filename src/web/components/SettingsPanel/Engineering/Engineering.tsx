@@ -35,9 +35,12 @@ enum EngineeringInputs {
 }
 
 // must match the DCCL bounds of MotorTemperatureCheck in engineering.proto
-const motorTemperatureCheckBounds = {
+const motorTemperatureCheckBounds: Record<
+    "max_station_keep_time" | "pause_duration" | "hot_temperature" | "resume_temperature",
+    { min: number; max: number; step?: number }
+> = {
     max_station_keep_time: { min: 10, max: 3600 },
-    pause_duration: { min: 1, max: 300 },
+    pause_duration: { min: 0, max: 30, step: 0.1 },
     hot_temperature: { min: 0, max: 150 },
     resume_temperature: { min: 0, max: 150 },
 };
@@ -510,6 +513,7 @@ function MotorTemperatureCheckTable(props: Props) {
                     type="number"
                     min={motorTemperatureCheckBounds[field].min}
                     max={motorTemperatureCheckBounds[field].max}
+                    step={motorTemperatureCheckBounds[field].step ?? 1}
                     defaultValue={check[field] ?? "-"}
                 />
             </td>

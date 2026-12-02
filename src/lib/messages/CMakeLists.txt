@@ -167,10 +167,10 @@ if(NOT CMAKE_CROSSCOMPILING)
 
   # When adding a new DCCL message (for intervehicle comms), make sure to add it to this list
   check_dccl_md5_hash("jaiabot.protobuf.BotStatus" "0xe25f658825c443ba")
-  check_dccl_md5_hash("jaiabot.protobuf.TaskPacket" "0x370a27c4f687c42e")
+  check_dccl_md5_hash("jaiabot.protobuf.TaskPacket" "0x0a3c3dcaf9dc9745")
   check_dccl_md5_hash("jaiabot.protobuf.Command" "0x918f89f64897a538")
-  check_dccl_md5_hash("jaiabot.protobuf.Engineering" "0xe2385ee89dc2a83e")
-  check_dccl_md5_hash("jaiabot.protobuf.Hub2HubData" "0xddccc5b46e5098fe")
+  check_dccl_md5_hash("jaiabot.protobuf.Engineering" "0xf8100123d0b42b57")
+  check_dccl_md5_hash("jaiabot.protobuf.Hub2HubData" "0xc9a0fb81496c153a")
   check_dccl_md5_hash("jaiabot.protobuf.Hub2HubActiveMission" "0xcff374fb74d8de7d")
   check_dccl_md5_hash("jaiabot.protobuf.Hub2HubActiveMissionSummary" "0x7e1707dd60059afe")
 endif()

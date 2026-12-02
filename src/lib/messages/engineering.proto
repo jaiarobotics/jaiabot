@@ -138,10 +138,11 @@ message MotorTemperatureCheck
         (dccl.field) = { min: 10 max: 3600 units { base_dimensions: "T" } }
     ];
 
-    // time the motor must be stopped before the thermistor reading is used
-    optional uint32 pause_duration = 3 [
-        default = 2,
-        (dccl.field) = { min: 1 max: 300 units { base_dimensions: "T" } }
+    // time the motor must be stopped before the thermistor reading is used; field logs show
+    // the first reading with the motor stopped is already within about 1 C of the settled value
+    optional double pause_duration = 3 [
+        default = 0,
+        (dccl.field) = { min: 0 max: 30 precision: 1 units { base_dimensions: "T" } }
     ];
 
     // celsius: at or above hot_temperature the bot station keeps at the dive waypoint
