@@ -26,6 +26,12 @@ Subdirectories can have their own `AGENTS.md`. Before changing files, also read 
 - An issue still in `To Do` hasn't been approved for work. Ask before moving it on rather than approving it yourself.
 - If you can't reach JIRA, tell the user which status to set the issue to, and when.
 
+## JIRA issue descriptions
+
+- Summarise what the work is (the plan, not progress on it) in 3 to 6 key bullet points, with no summary paragraph that repeats them. Keep them current as the plan changes.
+- When a detailed document exists (a plan, a design, a report), link it at the top as the place for detail, rather than copying its contents into the issue.
+- Show progress by linking the GitHub PRs and other artifacts in the description, not by posting comments.
+
 ## Github PR
 
 - When replying to Github PRs, prefix each comment with `# <agent>` so the other users can clearly see it is your text.
