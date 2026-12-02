@@ -2,7 +2,7 @@ import google.protobuf.json_format
 import jaiabot.messages.rest_api_pb2 as rest_api
 from jaiabot.messages.rest_api_pb2 import TaskPacketQuery, APIRequest, APIResponse, RecordQuery
 import jaiabot.messages.portal_pb2
-from jaiabot.messages.jaia_dccl_pb2 import Command, Hub2HubData
+from jaiabot.messages.jaia_dccl_pb2 import Command, Hub2HubCommand
 import dccl.option_extensions_pb2
 
 from pyjaia.kmz import getKMZ
@@ -62,12 +62,12 @@ def send_client_to_portal_message(endpoint, msg):
     common.shared_data.get_queue(endpoint).put(msg)
 
 
-MISSION_NAME_MAX_BYTES = Hub2HubData.DESCRIPTOR.fields_by_name['mission_name'].GetOptions().Extensions[
+MISSION_NAME_MAX_BYTES = Hub2HubCommand.DESCRIPTOR.fields_by_name['mission_name'].GetOptions().Extensions[
     dccl.option_extensions_pb2.field].max_length
 
 
 def fit_mission_name(name):
-    """The name's longest leading part that fits Hub2HubData.mission_name, cut between UTF-8 characters."""
+    """The name's longest leading part that fits Hub2HubCommand.mission_name, cut between UTF-8 characters."""
     return name.encode('utf-8')[:MISSION_NAME_MAX_BYTES].decode('utf-8', errors='ignore')
 
 

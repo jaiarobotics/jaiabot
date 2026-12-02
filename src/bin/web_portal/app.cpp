@@ -255,7 +255,7 @@ jaiabot::apps::WebPortal::WebPortal()
             has_active_mission_plans_ = true;
         });
 
-    // Subscribe to Hub2HubData from other hubs (re-published on interprocess by hub_manager)
+    // Subscribe to Hub2HubCommand from other hubs (re-published on interprocess by hub_manager)
     interprocess().subscribe<jaiabot::groups::remote_hub_command>(
         [this](const jaiabot::protobuf::Command& remote_command)
         {

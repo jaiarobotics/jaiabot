@@ -344,15 +344,49 @@
   * optional double speed_over_ground
   * optional double heading_or_cog
 
-### Group: hub2hub_data
+### Group: hub2hub_command
 
-* Hub2HubData
+* Hub2HubCommand
   * required uint32 hub_id
   * required uint64 time
+  * optional string mission_name
+  * oneof contents
+    * Command command_for_bot
+    * CommandCommsResult command_comms_result
+
+### Group: hub2hub_status
+
+* Hub2HubStatus
+  * required uint32 hub_id
+  * required uint64 time
+  * optional Link bot_link
   * oneof contents
     * BotStatus bot_status
-    * TaskPacket task_packet
-    * Command command_for_bot
+    * HubStatus hub_status
+
+### Group: hub2hub_task_packet
+
+* Hub2HubTaskPacket
+  * required uint32 hub_id
+  * required uint64 time
+  * optional Link bot_link
+  * required TaskPacket task_packet
+
+### Group: hub2hub_active_mission
+
+* Hub2HubActiveMission
+  * required uint32 hub_id
+  * required Command command
+  * optional string mission_name
+  * required uint64 command_time
+
+### Group: hub2hub_active_mission_summary
+
+* Hub2HubActiveMissionSummary
+  * required uint32 hub_id
+  * repeated ActiveMission active_mission
+    * required uint32 bot_id
+    * required uint64 command_time
 
 ### Group: engineering_command
 

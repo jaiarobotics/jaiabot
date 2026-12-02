@@ -51,6 +51,7 @@
 #include "jaiabot/health/health.h"
 #include "jaiabot/hub/active_mission_plans.h"
 #include "jaiabot/hub/command_comms_result.h"
+#include "jaiabot/hub/latest_status_times.h"
 #include "jaiabot/hub/mission_name.h"
 #include "jaiabot/intervehicle.h"
 #include "jaiabot/messages/comms.pb.h"
@@ -123,7 +124,21 @@ class HubManager : public ApplicationBase
 
     void start_dataoffload(int bot_id);
 
-    void publish_hub2hub_data(jaiabot::protobuf::Hub2HubData* hub2hub_data);
+    template <const goby::middleware::Group& hub2hub_group, typename Message>
+    void publish_to_other_hubs(Message* message)
+    {
+        if (hub2hub_api_mismatch())
+        {
+            glog.is_warn() &&
+                glog << group("hub2hub")
+                     << "Not publishing hub2hub messages as we have an intervehicle API mismatch"
+                     << std::endl;
+            return;
+        }
+        message->set_hub_id(cfg().hub_id());
+        message->set_time_with_units(goby::time::SystemClock::now<goby::time::MicroTime>());
+        intervehicle().publish<hub2hub_group>(*message, intervehicle::default_publisher<Message>);
+    }
     void update_active_mission_plans(const jaiabot::protobuf::Command& command);
     void raise_last_command_timestamp(const jaiabot::protobuf::Command& command);
     std::uint64_t latest_accepted_command_time() const;
@@ -135,7 +150,10 @@ class HubManager : public ApplicationBase
         const jaiabot::protobuf::Hub2HubActiveMissionSummary& summary);
     void
     handle_hub2hub_active_mission(const jaiabot::protobuf::Hub2HubActiveMission& active_mission);
-    void handle_hub2hub_data(const jaiabot::protobuf::Hub2HubData& hub2hub_data);
+    void handle_hub2hub_command(const jaiabot::protobuf::Hub2HubCommand& hub2hub_command);
+    void handle_hub2hub_status(const jaiabot::protobuf::Hub2HubStatus& hub2hub_status);
+    void
+    handle_hub2hub_task_packet(const jaiabot::protobuf::Hub2HubTaskPacket& hub2hub_task_packet);
 
     void set_mission_name_for_bot_command_time(const BotID bot_id,
                                                const MissionCommandTime mission_command_time,
@@ -175,6 +193,12 @@ class HubManager : public ApplicationBase
     // only store up to the last N previous command times to avoid
     // large memory usage
     constexpr static std::size_t history_max_count_{100};
+
+    // a relayed status waits at most its TTL in the other hub's queue; doubled for slack
+    const std::chrono::microseconds max_status_relay_delay_{
+        static_cast<std::int64_t>(2 * cfg().hub2hub_status_buffer().ttl() * 1e6)};
+    jaiabot::hub::LatestStatusTimes latest_bot_status_times_{max_status_relay_delay_};
+    jaiabot::hub::LatestStatusTimes latest_hub_status_times_{max_status_relay_delay_};
 
     // Map from bot_id => (link => last received time)
     std::map<uint32_t, std::map<jaiabot::protobuf::Link, goby::time::MicroTime>>
@@ -447,7 +471,7 @@ void jaiabot::apps::HubManager::handle_subscription_report(
     const goby::middleware::intervehicle::protobuf::SubscriptionReport& sub_report)
 {
     auto command_dccl_id = jaiabot::protobuf::Command::DCCL_ID;
-    auto hub2hub_dccl_id = jaiabot::protobuf::Hub2HubData::DCCL_ID;
+    auto hub2hub_dccl_id = jaiabot::protobuf::Hub2HubCommand::DCCL_ID;
     if (sub_report.has_changed())
     {
         if (sub_report.changed().dccl_id() == command_dccl_id)
@@ -731,26 +755,26 @@ void jaiabot::apps::HubManager::intervehicle_subscribe(int bot_id,
 void jaiabot::apps::HubManager::hub2hub_subscribe(int other_hub_id)
 {
     goby::middleware::protobuf::TransporterConfig subscriber_cfg;
-    *subscriber_cfg.mutable_intervehicle()->mutable_buffer() = cfg().hub2hub_buffer();
+    *subscriber_cfg.mutable_intervehicle()->mutable_buffer() = cfg().hub2hub_command_buffer();
     auto publisher_modem_id = jaiabot::comms::hub_modem_id(
         cfg().subnet_mask(), jaiabot::protobuf::LINK_HUB2HUB, other_hub_id);
     subscriber_cfg.mutable_intervehicle()->add_publisher_id(publisher_modem_id);
 
-    goby::middleware::Subscriber<jaiabot::protobuf::Hub2HubData> subscriber(
+    goby::middleware::Subscriber<jaiabot::protobuf::Hub2HubCommand> subscriber(
         subscriber_cfg,
-        intervehicle::default_subscriber_group_func<jaiabot::protobuf::Hub2HubData>);
+        intervehicle::default_subscriber_group_func<jaiabot::protobuf::Hub2HubCommand>);
 
     glog.is_debug1() && glog << group("comms")
-                             << "Subscribing to hub2hub_data from hub: " << other_hub_id
+                             << "Subscribing to hub2hub_command from hub: " << other_hub_id
                              << std::endl;
 
-    intervehicle().subscribe<jaiabot::groups::hub2hub_data, jaiabot::protobuf::Hub2HubData>(
-        [this](const jaiabot::protobuf::Hub2HubData& data)
+    intervehicle().subscribe<jaiabot::groups::hub2hub_command, jaiabot::protobuf::Hub2HubCommand>(
+        [this](const jaiabot::protobuf::Hub2HubCommand& data)
         {
             if (!hub2hub_api_mismatch())
             {
-                handle_hub2hub_data(data);
-                interprocess().publish<jaiabot::groups::hub2hub_data>(data);
+                handle_hub2hub_command(data);
+                interprocess().publish<jaiabot::groups::hub2hub_command>(data);
             }
             else
             {
@@ -761,6 +785,46 @@ void jaiabot::apps::HubManager::hub2hub_subscribe(int other_hub_id)
             }
         },
         subscriber);
+
+    goby::middleware::protobuf::TransporterConfig status_subscriber_cfg;
+    *status_subscriber_cfg.mutable_intervehicle()->mutable_buffer() = cfg().hub2hub_status_buffer();
+    status_subscriber_cfg.mutable_intervehicle()->add_publisher_id(publisher_modem_id);
+
+    goby::middleware::Subscriber<jaiabot::protobuf::Hub2HubStatus> status_subscriber(
+        status_subscriber_cfg,
+        intervehicle::default_subscriber_group_func<jaiabot::protobuf::Hub2HubStatus>);
+
+    intervehicle().subscribe<jaiabot::groups::hub2hub_status, jaiabot::protobuf::Hub2HubStatus>(
+        [this](const jaiabot::protobuf::Hub2HubStatus& status)
+        {
+            if (!hub2hub_api_mismatch())
+            {
+                handle_hub2hub_status(status);
+                interprocess().publish<jaiabot::groups::hub2hub_status>(status);
+            }
+        },
+        status_subscriber);
+
+    goby::middleware::protobuf::TransporterConfig task_packet_subscriber_cfg;
+    *task_packet_subscriber_cfg.mutable_intervehicle()->mutable_buffer() =
+        cfg().hub2hub_task_packet_buffer();
+    task_packet_subscriber_cfg.mutable_intervehicle()->add_publisher_id(publisher_modem_id);
+
+    goby::middleware::Subscriber<jaiabot::protobuf::Hub2HubTaskPacket> task_packet_subscriber(
+        task_packet_subscriber_cfg,
+        intervehicle::default_subscriber_group_func<jaiabot::protobuf::Hub2HubTaskPacket>);
+
+    intervehicle()
+        .subscribe<jaiabot::groups::hub2hub_task_packet, jaiabot::protobuf::Hub2HubTaskPacket>(
+            [this](const jaiabot::protobuf::Hub2HubTaskPacket& task_packet)
+            {
+                if (!hub2hub_api_mismatch())
+                {
+                    handle_hub2hub_task_packet(task_packet);
+                    interprocess().publish<jaiabot::groups::hub2hub_task_packet>(task_packet);
+                }
+            },
+            task_packet_subscriber);
 
     goby::middleware::protobuf::TransporterConfig active_mission_subscriber_cfg;
     *active_mission_subscriber_cfg.mutable_intervehicle()->mutable_buffer() =
@@ -849,42 +913,26 @@ void jaiabot::apps::HubManager::handle_hub2hub_active_mission(
     update_active_mission_plans(command);
 }
 
-void jaiabot::apps::HubManager::handle_hub2hub_data(
-    const jaiabot::protobuf::Hub2HubData& hub2hub_data)
+void jaiabot::apps::HubManager::handle_hub2hub_command(
+    const jaiabot::protobuf::Hub2HubCommand& hub2hub_command)
 {
-    const uint32_t remote_hub_id = hub2hub_data.hub_id();
+    const uint32_t remote_hub_id = hub2hub_command.hub_id();
 
     // ignore our own hub2hub data
     if (remote_hub_id == cfg().hub_id())
         return;
 
     glog.is_debug2() && glog << group("hub2hub")
-                             << "Received Hub2HubData: " << hub2hub_data.ShortDebugString()
+                             << "Received Hub2HubCommand: " << hub2hub_command.ShortDebugString()
                              << std::endl;
 
-    switch (hub2hub_data.contents_case())
+    switch (hub2hub_command.contents_case())
     {
-        case jaiabot::protobuf::Hub2HubData::kBotStatus:
+        case jaiabot::protobuf::Hub2HubCommand::kCommandForBot:
         {
-            auto message = hub2hub_data.bot_status();
-            if (hub2hub_data.has_bot_link())
-                message.set_link(hub2hub_data.bot_link());
-            handle_bot_nav(message, true);
-            break;
-        }
-        case jaiabot::protobuf::Hub2HubData::kTaskPacket:
-        {
-            auto message = hub2hub_data.task_packet();
-            if (hub2hub_data.has_bot_link())
-                message.set_link(hub2hub_data.bot_link());
-            handle_task_packet(message, true);
-            break;
-        }
-        case jaiabot::protobuf::Hub2HubData::kCommandForBot:
-        {
-            auto remote_command = hub2hub_data.command_for_bot();
-            if (hub2hub_data.has_mission_name() && remote_command.has_plan())
-                remote_command.mutable_plan()->set_mission_name(hub2hub_data.mission_name());
+            auto remote_command = hub2hub_command.command_for_bot();
+            if (hub2hub_command.has_mission_name() && remote_command.has_plan())
+                remote_command.mutable_plan()->set_mission_name(hub2hub_command.mission_name());
             if (remote_command.type() == jaiabot::protobuf::Command::MISSION_PLAN_FRAGMENT)
             {
                 auto mission_plan = remote_mission_plan_assembler_.add(remote_command);
@@ -895,26 +943,73 @@ void jaiabot::apps::HubManager::handle_hub2hub_data(
 
             handle_command(remote_command, true);
 
-            remote_command.set_from_hub_id(hub2hub_data.hub_id());
+            remote_command.set_from_hub_id(hub2hub_command.hub_id());
             interprocess().publish<jaiabot::groups::remote_hub_command>(remote_command);
 
             break;
         }
 
-        case jaiabot::protobuf::Hub2HubData::kCommandCommsResult:
+        case jaiabot::protobuf::Hub2HubCommand::kCommandCommsResult:
         {
-            interprocess().publish<groups::hub_command_result>(hub2hub_data.command_comms_result());
+            interprocess().publish<groups::hub_command_result>(
+                hub2hub_command.command_comms_result());
             break;
         }
 
-        case jaiabot::protobuf::Hub2HubData::kHubStatus:
-        {
-            interprocess().publish<jaiabot::groups::hub_status>(hub2hub_data.hub_status());
-            break;
-        }
-
-        case jaiabot::protobuf::Hub2HubData::CONTENTS_NOT_SET: break;
+        case jaiabot::protobuf::Hub2HubCommand::CONTENTS_NOT_SET: break;
     }
+}
+
+void jaiabot::apps::HubManager::handle_hub2hub_status(
+    const jaiabot::protobuf::Hub2HubStatus& hub2hub_status)
+{
+    if (hub2hub_status.hub_id() == cfg().hub_id())
+        return;
+
+    glog.is_debug2() && glog << group("hub2hub")
+                             << "Received Hub2HubStatus: " << hub2hub_status.ShortDebugString()
+                             << std::endl;
+
+    switch (hub2hub_status.contents_case())
+    {
+        case jaiabot::protobuf::Hub2HubStatus::kBotStatus:
+        {
+            auto bot_status = hub2hub_status.bot_status();
+            if (hub2hub_status.has_bot_link())
+                bot_status.set_link(hub2hub_status.bot_link());
+            handle_bot_nav(bot_status, true);
+            break;
+        }
+
+        case jaiabot::protobuf::Hub2HubStatus::kHubStatus:
+        {
+            const auto& hub_status = hub2hub_status.hub_status();
+            if (latest_hub_status_times_.accept(hub_status.hub_id(), hub_status.time(), true))
+                interprocess().publish<jaiabot::groups::hub_status>(hub_status);
+            else
+                glog.is_debug1() && glog << group("hub2hub") << "Ignoring hub "
+                                         << hub_status.hub_id()
+                                         << "'s status relayed after a newer one" << std::endl;
+            break;
+        }
+
+        case jaiabot::protobuf::Hub2HubStatus::CONTENTS_NOT_SET: break;
+    }
+}
+
+void jaiabot::apps::HubManager::handle_hub2hub_task_packet(
+    const jaiabot::protobuf::Hub2HubTaskPacket& hub2hub_task_packet)
+{
+    if (hub2hub_task_packet.hub_id() == cfg().hub_id())
+        return;
+
+    glog.is_debug2() && glog << group("hub2hub") << "Received Hub2HubTaskPacket: "
+                             << hub2hub_task_packet.ShortDebugString() << std::endl;
+
+    auto task_packet = hub2hub_task_packet.task_packet();
+    if (hub2hub_task_packet.has_bot_link())
+        task_packet.set_link(hub2hub_task_packet.bot_link());
+    handle_task_packet(task_packet, true);
 }
 
 void jaiabot::apps::HubManager::loop()
@@ -991,9 +1086,9 @@ void jaiabot::apps::HubManager::loop()
         interprocess().publish<jaiabot::groups::hub_status>(latest_hub_status_);
 
         // republish for other hubs
-        jaiabot::protobuf::Hub2HubData hub2hub_data;
-        *hub2hub_data.mutable_hub_status() = latest_hub_status_;
-        publish_hub2hub_data(&hub2hub_data);
+        jaiabot::protobuf::Hub2HubStatus hub2hub_status;
+        *hub2hub_status.mutable_hub_status() = latest_hub_status_;
+        publish_to_other_hubs<jaiabot::groups::hub2hub_status>(&hub2hub_status);
     }
 
     if (is_virtualhub_)
@@ -1047,11 +1142,11 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
     if (!from_other_hub)
     {
         // republish for other hubs
-        jaiabot::protobuf::Hub2HubData hub2hub_data;
-        *hub2hub_data.mutable_bot_status() = dccl_nav;
+        jaiabot::protobuf::Hub2HubStatus hub2hub_status;
+        *hub2hub_status.mutable_bot_status() = dccl_nav;
         if (dccl_nav.has_link())
-            hub2hub_data.set_bot_link(dccl_nav.link());
-        publish_hub2hub_data(&hub2hub_data);
+            hub2hub_status.set_bot_link(dccl_nav.link());
+        publish_to_other_hubs<jaiabot::groups::hub2hub_status>(&hub2hub_status);
     }
 
     // Make sure the bot_status is not a repeat
@@ -1071,6 +1166,13 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
                                  << jaiabot::protobuf::Link_Name(dccl_nav.link()) << "! Ignoring..."
                                  << std::endl;
 
+        return;
+    }
+
+    if (!latest_bot_status_times_.accept(dccl_nav.bot_id(), dccl_nav.time(), from_other_hub))
+    {
+        glog.is_debug1() && glog << group("bot_status") << "Ignoring bot " << dccl_nav.bot_id()
+                                 << "'s status relayed after a newer one" << std::endl;
         return;
     }
 
@@ -1210,12 +1312,12 @@ void jaiabot::apps::HubManager::handle_task_packet(const jaiabot::protobuf::Task
 
     if (!from_other_hub)
     {
-        // Share task packet with other hubs via Hub2HubData
-        jaiabot::protobuf::Hub2HubData hub2hub_data;
-        *hub2hub_data.mutable_task_packet() = task_packet;
+        // Share task packet with other hubs
+        jaiabot::protobuf::Hub2HubTaskPacket hub2hub_task_packet;
+        *hub2hub_task_packet.mutable_task_packet() = task_packet;
         if (task_packet.has_link())
-            hub2hub_data.set_bot_link(task_packet.link());
-        publish_hub2hub_data(&hub2hub_data);
+            hub2hub_task_packet.set_bot_link(task_packet.link());
+        publish_to_other_hubs<jaiabot::groups::hub2hub_task_packet>(&hub2hub_task_packet);
     }
 
     // Make sure the taskpacket is not a repeat
@@ -1466,11 +1568,11 @@ void jaiabot::apps::HubManager::handle_command(const jaiabot::protobuf::Command&
     {
         auto relay_to_other_hubs = [this](const Command& relayed_command)
         {
-            jaiabot::protobuf::Hub2HubData hub2hub_data;
-            *hub2hub_data.mutable_command_for_bot() = relayed_command;
+            jaiabot::protobuf::Hub2HubCommand hub2hub_command;
+            *hub2hub_command.mutable_command_for_bot() = relayed_command;
             if (relayed_command.plan().has_mission_name())
-                hub2hub_data.set_mission_name(relayed_command.plan().mission_name());
-            publish_hub2hub_data(&hub2hub_data);
+                hub2hub_command.set_mission_name(relayed_command.plan().mission_name());
+            publish_to_other_hubs<jaiabot::groups::hub2hub_command>(&hub2hub_command);
         };
 
         // DCCL would silently drop the goals beyond one Command's limit, so relay the fragments
@@ -1746,24 +1848,6 @@ void jaiabot::apps::HubManager::publish_active_mission_plans()
     active_mission_plans_published_ = true;
 }
 
-void jaiabot::apps::HubManager::publish_hub2hub_data(jaiabot::protobuf::Hub2HubData* hub2hub_data)
-{
-    if (!hub2hub_api_mismatch())
-    {
-        hub2hub_data->set_hub_id(cfg().hub_id());
-        hub2hub_data->set_time_with_units(goby::time::SystemClock::now<goby::time::MicroTime>());
-        intervehicle().publish<jaiabot::groups::hub2hub_data>(
-            *hub2hub_data, intervehicle::default_publisher<jaiabot::protobuf::Hub2HubData>);
-    }
-    else
-    {
-        glog.is_warn() &&
-            glog << group("hub2hub")
-                 << "Not publishing hub2hub messages as we have an intervehicle API mismatch"
-                 << std::endl;
-    }
-}
-
 void jaiabot::apps::HubManager::process_ack_or_expire(
     const protobuf::Command& orig_msg, protobuf::Link link,
     protobuf::CommandCommsResult::CommsResult result)
@@ -1785,11 +1869,11 @@ void jaiabot::apps::HubManager::process_ack_or_expire(
         result_msg.set_link(link);
         interprocess().publish<groups::hub_command_result>(result_msg);
 
-        // Share comms result with other hubs via Hub2HubData
-        jaiabot::protobuf::Hub2HubData hub2hub_data;
-        *hub2hub_data.mutable_command_comms_result() =
+        // Share comms result with other hubs via Hub2HubCommand
+        jaiabot::protobuf::Hub2HubCommand hub2hub_command;
+        *hub2hub_command.mutable_command_comms_result() =
             jaiabot::hub::result_for_other_hubs(result_msg);
-        publish_hub2hub_data(&hub2hub_data);
+        publish_to_other_hubs<jaiabot::groups::hub2hub_command>(&hub2hub_command);
 
         pending_it->second.unacked_fragments_by_link.erase(link);
         if (pending_it->second.unacked_fragments_by_link.empty())

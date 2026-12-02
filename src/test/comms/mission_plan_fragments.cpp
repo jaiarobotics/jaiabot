@@ -279,16 +279,16 @@ Command with_mission_name(Command command, const std::string& mission_name)
     return command;
 }
 
-Command relay_as_hub2hub_data(const Command& command, dccl::Codec& codec)
+Command relay_as_hub2hub_command(const Command& command, dccl::Codec& codec)
 {
-    protobuf::Hub2HubData hub2hub_data;
-    hub2hub_data.set_hub_id(1);
-    hub2hub_data.set_time(command_time);
-    *hub2hub_data.mutable_command_for_bot() = command;
+    protobuf::Hub2HubCommand hub2hub_command;
+    hub2hub_command.set_hub_id(1);
+    hub2hub_command.set_time(command_time);
+    *hub2hub_command.mutable_command_for_bot() = command;
     if (command.plan().has_mission_name())
-        hub2hub_data.set_mission_name(command.plan().mission_name());
+        hub2hub_command.set_mission_name(command.plan().mission_name());
 
-    const auto received = round_trip(hub2hub_data, codec);
+    const auto received = round_trip(hub2hub_command, codec);
     return with_mission_name(received.command_for_bot(), received.mission_name());
 }
 
@@ -312,11 +312,12 @@ BOOST_AUTO_TEST_CASE(large_plan_relayed_as_fragments_arrives_complete)
     dccl::Codec codec;
     // strict mode throws instead of silently dropping goals beyond max_repeat
     codec.set_strict(true);
-    codec.load<protobuf::Hub2HubData>();
+    codec.load<protobuf::Hub2HubCommand>();
     codec.load<protobuf::Hub2HubActiveMission>();
 
     const std::vector<std::pair<std::string, Command (*)(const Command&, dccl::Codec&)>> relays{
-        {"Hub2HubData", relay_as_hub2hub_data}, {"Hub2HubActiveMission", relay_as_active_mission}};
+        {"Hub2HubCommand", relay_as_hub2hub_command},
+        {"Hub2HubActiveMission", relay_as_active_mission}};
 
     for (const auto& [message_name, relay] : relays)
     {
