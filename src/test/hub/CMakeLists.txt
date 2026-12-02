@@ -5,3 +5,6 @@ add_test(NAME jaiabot_test_hub_active_mission_plans COMMAND jaiabot_test_hub_act
 add_executable(jaiabot_test_hub_mission_name mission_name.cpp)
 target_link_libraries(jaiabot_test_hub_mission_name jaiabot_messages dccl)
 add_test(NAME jaiabot_test_hub_mission_name COMMAND jaiabot_test_hub_mission_name)
+
+add_executable(jaiabot_test_hub_latest_status_times latest_status_times.cpp)
+add_test(NAME jaiabot_test_hub_latest_status_times COMMAND jaiabot_test_hub_latest_status_times)

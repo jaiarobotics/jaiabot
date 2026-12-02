@@ -139,8 +139,8 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
         imu_command.set_type(IMUCommand::STOP_BOTTOM_TYPE_SAMPLING);
         this->interprocess().template publish<jaiabot::groups::imu>(imu_command);
 
-        //This logic sets the bottom type based on whether a powered ascent happens, the default is hard as set in jaia_dccl.proto
-        if (dive_packet().has_bottom_dive())
+        // A bottom dive is SOFT if the bot needed a powered ascent to break free of the seafloor, HARD otherwise
+        if (dive_packet().bottom_dive())
         {
             if (context<Dive>().has_bot_performed_powered_ascent_after_bottom())
             {
