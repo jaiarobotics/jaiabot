@@ -17,7 +17,7 @@ std::size_t max_bytes(const google::protobuf::Descriptor* descriptor)
         .max_length();
 }
 
-const std::size_t limit = max_bytes(protobuf::Hub2HubData::descriptor());
+const std::size_t limit = max_bytes(protobuf::Hub2HubCommand::descriptor());
 
 BOOST_AUTO_TEST_CASE(both_hub2hub_messages_share_the_limit)
 {
@@ -52,21 +52,21 @@ BOOST_AUTO_TEST_CASE(fitted_name_round_trips_through_strict_dccl)
 {
     dccl::Codec codec;
     codec.set_strict(true);
-    codec.load<protobuf::Hub2HubData>();
+    codec.load<protobuf::Hub2HubCommand>();
 
     std::string accented;
     while (accented.size() < limit + 10) accented += "é";
 
-    protobuf::Hub2HubData hub2hub_data;
-    hub2hub_data.set_hub_id(1);
-    hub2hub_data.set_time(1000000);
-    hub2hub_data.set_mission_name(fit_mission_name(accented));
+    protobuf::Hub2HubCommand hub2hub_command;
+    hub2hub_command.set_hub_id(1);
+    hub2hub_command.set_time(1000000);
+    hub2hub_command.set_mission_name(fit_mission_name(accented));
 
     std::string bytes;
-    BOOST_REQUIRE_NO_THROW(codec.encode(&bytes, hub2hub_data));
-    protobuf::Hub2HubData received;
+    BOOST_REQUIRE_NO_THROW(codec.encode(&bytes, hub2hub_command));
+    protobuf::Hub2HubCommand received;
     codec.decode(bytes, &received);
-    BOOST_CHECK_EQUAL(received.mission_name(), hub2hub_data.mission_name());
+    BOOST_CHECK_EQUAL(received.mission_name(), hub2hub_command.mission_name());
 }
 
 } // namespace hub

@@ -11,10 +11,10 @@ namespace jaiabot
 {
 namespace hub
 {
-/// \return the name's longest leading part that fits Hub2HubData.mission_name, cut between UTF-8 characters
+/// \return the name's longest leading part that fits Hub2HubCommand.mission_name, cut between UTF-8 characters
 inline std::string fit_mission_name(const std::string& name)
 {
-    static const std::size_t max_bytes = protobuf::Hub2HubData::descriptor()
+    static const std::size_t max_bytes = protobuf::Hub2HubCommand::descriptor()
                                              ->FindFieldByName("mission_name")
                                              ->options()
                                              .GetExtension(dccl::field)
