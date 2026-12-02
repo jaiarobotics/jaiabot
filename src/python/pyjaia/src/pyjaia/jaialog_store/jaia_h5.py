@@ -211,10 +211,15 @@ class JaiaH5FileSet:
             bot_id = re.findall(bot_id_pattern, log.log.filename)
             bot_id_string = str(bot_id[0])
 
-            lat_series = log.read_series(path=NodeStatus_lat_path)
-            lon_series = log.read_series(path=NodeStatus_lon_path)
-            heading_series = log.read_series(path=NodeStatus_heading_path)
-            course_over_ground_series = log.read_series(path=NodeStatus_course_over_ground_path)
+            try:
+                lat_series = log.read_series(path=NodeStatus_lat_path)
+                lon_series = log.read_series(path=NodeStatus_lon_path)
+                heading_series = log.read_series(path=NodeStatus_heading_path)
+                course_over_ground_series = log.read_series(path=NodeStatus_course_over_ground_path)
+            # ValueError: read_series can't unpack a track with no points
+            except (KeyError, ValueError) as e:
+                l.warning(f'Skipping {log.log.filename} on the map, no NodeStatus track: {e}')
+                continue
 
             thisSeries = []
 
