@@ -320,6 +320,12 @@
     * optional SubsurfaceCurrentVector subsurface_current
       * required double velocity
       * required double heading
+    * optional bool motor_temperature_high
+      * Description: The pre-dive motor temperature check timed out with the motor still hot
+    * optional bool shallow_dive
+      * Description: A bottom dive whose depth achieved was less than the mission manager's shallow_dive_depth
+    * optional double motor_temperature
+      * Description: The last settled motor thermistor reading before the dive (celsius); absent if the pre-dive check had none
     * optional bool still_submerged_after_retries
       * Description: The bot was still under water after the most time in POWERED_ASCENT that REACQUIRE_GPS allows, so it went on waiting for GPS
   * optional DriftPacket drift
@@ -1286,12 +1292,14 @@
   * WARNING__SYSTEM__DATA_DISK_SPACE_LOW = 506
   * WARNING__NOT_RESPONDING__JAIABOT_RPM_LISTENER = 600
   * WARNING__NOT_RESPONDING__JAIABOT_ARDUINO_MOTOR_TEMP = 601
+  * WARNING__MOTOR_THERMISTOR_FAULT = 602
   * WARNING__MISSION__INFEASIBLE_MISSION__TRANSIT_MUST_HAVE_A_GOAL = 700
   * WARNING__MISSION__INFEASIBLE_MISSION__TRANSIT_CANNOT_RECOVER_AT_FINAL_GOAL_WITHOUT_A_GOAL = 701
   * WARNING__MISSION__INFEASIBLE_MISSION__MUST_HAVE_RECOVERY_LOCATION_IF_NOT_RECOVERING_AT_FINAL_GOAL = 702
   * WARNING__MISSION__INFEASIBLE_MISSION__MINIMUM_BOTTOM_DEPTH_REACHED = 703
   * WARNING__MISSION__INFEASIBLE_MISSION__GOAL_DESIRED_DEPTH_EXCEEDED_MAX = 704
   * WARNING__VEHICLE__NO_FORWARD_PROGRESS = 705
+  * WARNING__VEHICLE__MOTOR_TEMPERATURE_HIGH = 706
   * WARNING__MISSION__DATA_OFFLOAD_FAILED = 720
   * WARNING__MISSION__DATA__GPS_FIX_DEGRADED = 721
   * WARNING__MISSION__DATA_PRE_OFFLOAD_FAILED = 722

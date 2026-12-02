@@ -43,6 +43,7 @@ namespace middleware = goby::middleware;
 #include "jaiabot/messages/mission.pb.h"
 #include "jaiabot/messages/sensor/pressure_temperature.pb.h"
 #include "jaiabot/messages/sensor/salinity.pb.h"
+#include "jaiabot/utils/motor_thermistor.h"
 
 // Mission Manager app
 #include "states.h"
@@ -55,6 +56,13 @@ namespace middleware = goby::middleware;
 // Main thread
 void jaiabot::apps::MissionManager::initialize()
 {
+    const auto& check = cfg().motor_temperature_check();
+    if (check.resume_temperature() > check.hot_temperature())
+        glog.is_die() && glog << "motor_temperature_check: resume_temperature ("
+                              << check.resume_temperature()
+                              << ") must not be above hot_temperature (" << check.hot_temperature()
+                              << ")" << std::endl;
+
     machine_.reset(new statechart::MissionManagerStateMachine(*this));
     machine_->initiate();
 }
@@ -286,7 +294,21 @@ jaiabot::apps::MissionManager::MissionManager()
             {
                 statechart::EvMotorStopped ev;
                 ev.is_motor_stopped = arduino_response.motor() == 1500;
+                machine_->set_motor_stopped(ev.is_motor_stopped);
                 machine_->process_event(ev);
+
+                // read from the same report as the motor command so the reading is known to
+                // have been taken with the motor stopped
+                if (ev.is_motor_stopped && arduino_response.has_thermistor_voltage())
+                {
+                    auto reading = jaiabot::utils::motor_thermistor::from_voltage(
+                        arduino_response.thermistor_voltage());
+                    statechart::EvMotorTemperature temperature;
+                    temperature.celsius = reading.celsius;
+                    temperature.fault = reading.clamped;
+                    if (machine_->set_motor_temperature(temperature))
+                        machine_->process_event(temperature);
+                }
             }
         });
 
@@ -406,6 +428,13 @@ jaiabot::apps::MissionManager::MissionManager()
             {
                 machine_->set_bottom_depth_safety_params(command.bottom_depth_safety_params());
             }
+            if (command.has_motor_temperature_check() &&
+                !machine_->set_motor_temperature_check(command.motor_temperature_check()))
+            {
+                glog.is_warn() && glog << "Ignoring motor temperature check update: "
+                                          "resume_temperature is above hot_temperature"
+                                       << std::endl;
+            }
 
             // Publish only when we get a query for status
             if (command.query_engineering_status())
@@ -437,6 +466,14 @@ jaiabot::apps::MissionManager::MissionManager()
                     machine_->bottom_depth_safety_constant_heading_speed());
                 engineering_status.mutable_bottom_depth_safety_params()->set_constant_heading_time(
                     machine_->bottom_depth_safety_constant_heading_time());
+
+                const auto& check = machine_->motor_temperature_check();
+                auto& reported_check = *engineering_status.mutable_motor_temperature_check();
+                reported_check.set_enabled(check.enabled());
+                reported_check.set_max_station_keep_time(check.max_station_keep_time());
+                reported_check.set_pause_duration(check.pause_duration());
+                reported_check.set_hot_temperature(check.hot_temperature());
+                reported_check.set_resume_temperature(check.resume_temperature());
 
                 interprocess().publish<jaiabot::groups::engineering_status>(engineering_status);
             }
