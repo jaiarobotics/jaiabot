@@ -42,6 +42,7 @@ def kmlPlacemarkStringListFromTaskPacket(task_packet: TaskPacket) -> List[str]:
                 '''
 
         duration_to_acquire_gps_string = f'Duration-to-GPS: {dive.duration_to_acquire_gps:.2f} s<br />' if dive.duration_to_acquire_gps else ''
+        bottom_type_string = f'Bottom-Type: {dive.bottom_type} <br />' if dive.bottom_dive else ''
 
         placemark_string = f'''
             <Placemark>
@@ -55,7 +56,7 @@ def kmlPlacemarkStringListFromTaskPacket(task_packet: TaskPacket) -> List[str]:
                     {duration_to_acquire_gps_string}
                     Unpowered-Rise-Rate: {dive.unpowered_rise_rate or 0.0:.2f} m/s<br />
                     Powered-Rise-Rate: {dive.powered_rise_rate or 0.0:.2f} m/s<br />
-                    Bottom-Type: {dive.bottom_type} <br />
+                    {bottom_type_string}
                     {depth_measurement_string}
                 </description>
                 <Point>
