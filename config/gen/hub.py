@@ -306,7 +306,8 @@ elif common.app == 'goby_logger':
                                      interprocess_block = interprocess_common,
                                      goby_logger_dir=log_file_dir,
                                      goby_logger_group_regex=logger.group_regex,
-                                     log_on_startup=log_on_startup))
+                                     log_on_startup=log_on_startup,
+                                     secondary_log_block=''))
 elif common.app == 'jaiabot_hub_manager':
     print(config.template_substitute(templates_dir+'/hub/jaiabot_hub_manager.pb.cfg.in',
                                      app_block=app_common,
