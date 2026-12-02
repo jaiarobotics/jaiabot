@@ -47,7 +47,7 @@ struct StationKeep : boost::statechart::state<StationKeep, Battery>,
 
         // Station Keep to our current location
         auto update = create_center_activate_stationkeep_update(
-            this->machine().mission_plan().speeds().transit_with_units(),
+            this->machine().transit_speed_with_units(),
             this->machine().mission_plan().speeds().stationkeep_outer_with_units());
         glog.is_debug1() && glog << "Starting battery protocol station keep with current location"
                                  << std::endl;
@@ -60,7 +60,14 @@ struct StationKeep : boost::statechart::state<StationKeep, Battery>,
         this->interprocess().publish<groups::mission_ivp_behavior_update>(update);
     }
 
-    ~StationKeep() { glog.is_debug1() && glog << "battery::~StationKeep" << std::endl; }
+    ~StationKeep()
+    {
+        glog.is_debug1() && glog << "battery::~StationKeep" << std::endl;
+
+        IvPBehaviorUpdate update;
+        update.mutable_stationkeep()->set_active(false);
+        this->interprocess().publish<groups::mission_ivp_behavior_update>(update);
+    }
 };
 
 #endif
