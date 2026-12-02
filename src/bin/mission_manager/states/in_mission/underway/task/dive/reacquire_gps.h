@@ -153,12 +153,15 @@ struct ReacquireGPS
 
         watching_depth_ = false;
         auto& dive = context<Dive>();
-        if (dive.still_submerged_returns() >= cfg.dive_reacquire_gps_max_powered_ascents())
+        using seconds = std::chrono::duration<double>;
+        const double powered_ascent_s =
+            std::chrono::duration_cast<seconds>(dive.powered_ascent_time()).count();
+        if (powered_ascent_s >= cfg.dive_reacquire_gps_max_powered_ascent_time())
         {
-            goby::glog.is_warn() &&
-                goby::glog << "ReacquireGPS: still under water (" << below_waterline
-                           << " m below the waterline) after " << dive.still_submerged_returns()
-                           << " powered ascents; waiting for GPS" << std::endl;
+            goby::glog.is_warn() && goby::glog
+                                        << "ReacquireGPS: still under water (" << below_waterline
+                                        << " m below the waterline) after " << powered_ascent_s
+                                        << " s of powered ascent; waiting for GPS" << std::endl;
             dive.dive_packet().set_still_submerged_after_retries(true);
             return;
         }
@@ -166,9 +169,10 @@ struct ReacquireGPS
         dive.add_still_submerged_return();
         goby::glog.is_warn() && goby::glog << "ReacquireGPS: still under water (" << below_waterline
                                            << " m below the waterline, no GPS), powered ascent "
-                                           << dive.still_submerged_returns() << " of "
-                                           << cfg.dive_reacquire_gps_max_powered_ascents()
-                                           << std::endl;
+                                           << "return " << dive.still_submerged_returns() << " ("
+                                           << powered_ascent_s << " of "
+                                           << cfg.dive_reacquire_gps_max_powered_ascent_time()
+                                           << " s of powered ascent used)" << std::endl;
         post_event(EvStillSubmerged());
     }
 

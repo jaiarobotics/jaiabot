@@ -296,6 +296,8 @@ message MissionManager
         [default = 1.0, (dccl.field).units = { base_dimensions: "L" }];
     optional double dive_reacquire_gps_no_gps_time = 107
         [default = 3, (dccl.field).units = { base_dimensions: "T" }];
-    // at most this many returns per dive; after that REACQUIRE_GPS waits for GPS as before
-    optional uint32 dive_reacquire_gps_max_powered_ascents = 108 [default = 5];
+    // no more returns once the dive has spent this long in POWERED_ASCENT; REACQUIRE_GPS then
+    // waits for GPS as before
+    optional double dive_reacquire_gps_max_powered_ascent_time = 108
+        [default = 600, (dccl.field).units = { base_dimensions: "T" }];
 }

@@ -324,7 +324,7 @@
 *This section written by Claude*
 
     * optional bool still_submerged_after_retries
-      * Description: The bot was still under water after the most returns from REACQUIRE_GPS to POWERED_ASCENT, so it went on waiting for GPS
+      * Description: The bot was still under water after the most time in POWERED_ASCENT that REACQUIRE_GPS allows, so it went on waiting for GPS
   * optional DriftPacket drift
     * optional int32 drift_duration
     * optional EstimatedDrift estimated_drift

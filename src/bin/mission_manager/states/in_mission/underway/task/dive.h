@@ -265,25 +265,25 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
 
     // ReacquireGPS found the bot still under water and sent it back to PoweredAscent
     unsigned still_submerged_returns() const { return still_submerged_returns_; }
-    void add_still_submerged_return()
-    {
-        ++still_submerged_returns_;
-        resume_powered_ascent_ramp_ = true;
-    }
+    void add_still_submerged_return() { ++still_submerged_returns_; }
 
-    // a PoweredAscent after a still-submerged return steps on from the previous throttle ramp
-    // instead of starting it again, so a stuck bot gets more throttle each time
+    // total time in PoweredAscent this dive, which caps the still-submerged returns
+    goby::time::SteadyClock::duration powered_ascent_time() const { return powered_ascent_time_; }
+    void add_powered_ascent_time(goby::time::SteadyClock::duration d) { powered_ascent_time_ += d; }
+
+    // where PoweredAscent's motor on/off throttle ramp got to, so the next PoweredAscent of
+    // this dive continues it instead of starting again
     struct PoweredAscentRamp
     {
         double throttle;
         goby::time::SteadyClock::duration motor_on_duration;
+        bool in_motor_off_mode;
+        // left in the current motor-on or motor-off period
+        goby::time::SteadyClock::duration remaining;
     };
     void save_powered_ascent_ramp(const PoweredAscentRamp& ramp) { powered_ascent_ramp_ = ramp; }
-    boost::optional<PoweredAscentRamp> take_powered_ascent_ramp()
+    const boost::optional<PoweredAscentRamp>& powered_ascent_ramp() const
     {
-        if (!resume_powered_ascent_ramp_)
-            return boost::none;
-        resume_powered_ascent_ramp_ = false;
         return powered_ascent_ramp_;
     }
 
@@ -294,7 +294,7 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
     bool bot_performed_hold_{false};
     bool bot_performed_powered_ascent_after_bottom_{false};
     unsigned still_submerged_returns_{0};
-    bool resume_powered_ascent_ramp_{false};
+    goby::time::SteadyClock::duration powered_ascent_time_{0};
     boost::optional<PoweredAscentRamp> powered_ascent_ramp_;
 };
 #endif

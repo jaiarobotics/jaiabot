@@ -66,7 +66,7 @@ motor_on_time_increment: 1 # (optional) (default=1) Seconds
 motor_on_time_max: 10 # (optional) (default=10) Seconds
 powered_ascent_throttle: 25 # (optional) (default=25) Percent
 powered_ascent_throttle_increment: 5 # (optional) (default=5) Percent
-powered_ascent_throttle_max: 60 # (optional) (default=60) Percent
+powered_ascent_throttle_max: 60 # (optional) (default=60) Percent; speed 3 m/s in the PID throttle table
 powered_ascent_motor_on_timeout: 5 # (optional) (default=5) Seconds
 powered_ascent_motor_off_timeout: 2 # (optional) (default=2) Seconds
 pitch_to_determine_powered_ascent_vertical: 30 # (optional) (default=30) Degrees
@@ -80,11 +80,11 @@ pressure_sensor_to_waterline: 0.4572 # (optional) (default=0.4572) Meters
 pressure_sensor_to_tail: 0.3683 # (optional) (default=0.3683) Meters
 # After a dive, REACQUIRE_GPS goes back to POWERED_ASCENT while more than half of the last
 # depth_window readings are more than submerged_margin below dive_surface_eps and no GPS sky
-# data has arrived for no_gps_time, at most max_powered_ascents times per dive
+# data has arrived for no_gps_time, until the dive has spent max_powered_ascent_time in POWERED_ASCENT
 dive_reacquire_gps_depth_window: 21 # (optional) (default=21) Readings
 dive_reacquire_gps_submerged_margin: 1.0 # (optional) (default=1.0) Meters
 dive_reacquire_gps_no_gps_time: 3 # (optional) (default=3) Seconds
-dive_reacquire_gps_max_powered_ascents: 5 # (optional) (default=5)
+dive_reacquire_gps_max_powered_ascent_time: 600 # (optional) (default=600) Seconds
 
 # GPS Requirements in Transit
 total_gps_fix_checks: 10 # (optional) (default=10)

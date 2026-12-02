@@ -34,25 +34,29 @@ struct PoweredAscent
     // Task::Dive::PoweredAscent
     PoweredAscent(typename StateBase::my_context c) : StateBase(c)
     {
-        // a pinned bot can fail the vertical check before the first motor-on period ends, so
-        // step the ramp once per return rather than relying on the motor-on timeout to
-        if (auto ramp = context<Dive>().take_powered_ascent_ramp())
-        {
-            powered_ascent_throttle_ =
-                std::min(ramp->throttle + cfg().powered_ascent_throttle_increment(),
-                         std::max(ramp->throttle, cfg().powered_ascent_throttle_max()));
-            powered_ascent_motor_on_duration_ = std::min(
-                ramp->motor_on_duration + std::chrono::seconds(cfg().motor_on_time_increment()),
-                std::max(ramp->motor_on_duration,
-                         goby::time::SteadyClock::duration(
-                             std::chrono::seconds(cfg().motor_on_time_max()))));
-        }
-
         goby::time::SteadyClock::time_point start_timeout = goby::time::SteadyClock::now();
 
         powered_ascent_motor_on_timeout_ = start_timeout + powered_ascent_motor_on_duration_;
 
         powered_ascent_motor_off_timeout_ = start_timeout + powered_ascent_motor_off_duration_;
+
+        // pick the ramp up where the last PoweredAscent of this dive left it, so a bot that keeps
+        // leaving early (e.g. not vertical) still gets more throttle
+        if (auto ramp = context<Dive>().powered_ascent_ramp())
+        {
+            powered_ascent_throttle_ = ramp->throttle;
+            powered_ascent_motor_on_duration_ = ramp->motor_on_duration;
+            in_motor_off_mode_ = ramp->in_motor_off_mode;
+            if (in_motor_off_mode_)
+            {
+                powered_ascent_motor_on_timeout_ = start_timeout;
+                powered_ascent_motor_off_timeout_ = start_timeout + ramp->remaining;
+            }
+            else
+            {
+                powered_ascent_motor_on_timeout_ = start_timeout + ramp->remaining;
+            }
+        }
 
         loop(EvLoop());
     }
@@ -76,8 +80,13 @@ struct PoweredAscent
         if (!context<Dive>().has_bot_performed_powered_ascent_after_bottom())
             context<Dive>().set_bot_performed_powered_ascent_after_bottom(true);
 
+        auto now = goby::time::SteadyClock::now();
+        auto period_end = in_motor_off_mode_ ? powered_ascent_motor_off_timeout_
+                                             : powered_ascent_motor_on_timeout_;
         context<Dive>().save_powered_ascent_ramp(
-            {powered_ascent_throttle_, powered_ascent_motor_on_duration_});
+            {powered_ascent_throttle_, powered_ascent_motor_on_duration_, in_motor_off_mode_,
+             std::max(period_end - now, goby::time::SteadyClock::duration::zero())});
+        context<Dive>().add_powered_ascent_time(now - entered_);
     }
 
     void loop(const EvLoop&)
@@ -256,6 +265,7 @@ struct PoweredAscent
 
   private:
     goby::time::MicroTime start_time_{goby::time::SystemClock::now<goby::time::MicroTime>()};
+    goby::time::SteadyClock::time_point entered_{goby::time::SteadyClock::now()};
     // determines when to turn on motor during powered ascent
     goby::time::SteadyClock::time_point powered_ascent_motor_on_timeout_;
     // determines when to turn off motor during powered ascent
