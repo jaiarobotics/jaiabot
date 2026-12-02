@@ -24,6 +24,7 @@ layers=(
     10m_cultural/ne_10m_ports
     10m_cultural/ne_10m_urban_areas
     10m_cultural/ne_10m_admin_0_countries
+    10m_cultural/ne_10m_admin_1_states_provinces
 )
 extensions=(shp shx dbf prj cpg)
 

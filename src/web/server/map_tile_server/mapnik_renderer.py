@@ -80,7 +80,9 @@ class MapnikTileRenderer(TileRenderer):
             'land_color': '#A6C875',
             'urban_color': '#D4CD91',
             'label_size': '8',
-            'label_adjustment': '-2',
+            'label_adjustment': '-2', # higher means labels appear sooner on zooming in
+            'country_label_adjustment': '0',
+            'state_label_adjustment': '-6',
         }
 
 
