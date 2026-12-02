@@ -3,7 +3,7 @@
 <Map
     srs="EPSG:3857"
     background-color="#78B5D9"
-    buffer-size="256">
+    buffer-size="128">
 
     <!-- Land and Islands -->
 
@@ -163,7 +163,7 @@
 
         <Style name="state-style">
             <Rule>
-                <Filter>[scalerank] &lt;= ${z} - 2</Filter>
+                <Filter>[SCALERANK] &lt;= ${z} - 2</Filter>
 
                 <LineSymbolizer
                     stroke="gray"
@@ -179,7 +179,7 @@
 
             <Datasource>
                 <Parameter name="type">shape</Parameter>
-                <Parameter name="file">ne_10m_admin_1_states_provinces.shp</Parameter>
+                <Parameter name="file">state_borders.shp</Parameter>
             </Datasource>
         </Layer>
 
@@ -187,7 +187,7 @@
 
         <Style name="country-style">
             <Rule>
-                <Filter>[scalerank] &lt;= ${z}</Filter>
+                <Filter>[SCALERANK] &lt;= ${z}</Filter>
 
                 <LineSymbolizer
                     stroke="black"
@@ -203,7 +203,43 @@
 
             <Datasource>
                 <Parameter name="type">shape</Parameter>
-                <Parameter name="file">ne_10m_admin_0_countries.shp</Parameter>
+                <Parameter name="file">country_borders.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+    <!-- Coastlines -->
+
+        <Style name="coast-style">
+            <Rule>
+                <LineSymbolizer
+                    stroke="black"
+                    stroke-width="0.5"/>
+            </Rule>
+        </Style>
+
+        <!-- Zoom 0-5 -->
+        <Layer name="coast-mid"
+                srs="+proj=longlat +datum=WGS84 +no_defs"
+                minimum-scale-denominator="25000000">
+
+            <StyleName>coast-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">coast_mid.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+        <!-- Zoom 6+ -->
+        <Layer name="coast-high"
+                srs="+proj=longlat +datum=WGS84 +no_defs"
+                maximum-scale-denominator="25000000">
+
+            <StyleName>coast-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">coast_high.shp</Parameter>
             </Datasource>
         </Layer>
 
@@ -220,7 +256,7 @@
                     face-name="DejaVu Serif Bold"
                     size="12"
                     fill="black"
-                    placement="interior"
+                    placement="point"
                     dy="0"
                     allow-overlap="true">
                     [NAME]
@@ -235,7 +271,7 @@
 
             <Datasource>
                 <Parameter name="type">shape</Parameter>
-                <Parameter name="file">ne_10m_admin_0_countries.shp</Parameter>
+                <Parameter name="file">country_labels.shp</Parameter>
             </Datasource>
         </Layer>
 
@@ -249,7 +285,7 @@
                     face-name="DejaVu Serif Bold"
                     size="8"
                     fill="black"
-                    placement="interior"
+                    placement="point"
                     dy="0"
                     allow-overlap="false">
                     [name]
@@ -264,7 +300,7 @@
 
             <Datasource>
                 <Parameter name="type">shape</Parameter>
-                <Parameter name="file">ne_10m_admin_1_states_provinces.shp</Parameter>
+                <Parameter name="file">state_labels.shp</Parameter>
             </Datasource>
         </Layer>
 

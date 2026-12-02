@@ -13,19 +13,23 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$here/../scripts/common-versions.env"
 checksums=$here/natural-earth.sha256
 
-# ne_10m_land is only the input to the split layers; the stylesheet uses the rest directly
+# Inputs to the layers split_land_layers.py and border_layers.py build; the stylesheet uses `direct` as they are
 land=10m_physical/ne_10m_land
-layers=(
-    "$land"
+borders=(
+    10m_cultural/ne_10m_admin_0_countries
+    10m_cultural/ne_10m_admin_0_boundary_lines_land
+    10m_cultural/ne_10m_admin_1_states_provinces
+    10m_cultural/ne_10m_admin_1_states_provinces_lines
+)
+direct=(
     10m_physical/ne_10m_geography_marine_polys
     10m_physical/ne_10m_lakes
     10m_physical/ne_10m_minor_islands
     10m_physical/ne_10m_rivers_lake_centerlines
     10m_cultural/ne_10m_urban_areas
-    10m_cultural/ne_10m_admin_0_countries
-    10m_cultural/ne_10m_admin_1_states_provinces
     10m_cultural/ne_10m_populated_places
 )
+layers=("$land" "${borders[@]}" "${direct[@]}")
 extensions=(shp shx dbf prj cpg)
 
 files() {
@@ -64,17 +68,18 @@ stage() {
     (cd "$tmp" && sha256sum --check --quiet "$checksums")
 
     mkdir -p "$stage"
-    for layer in "${layers[@]}"; do
-        [ "$layer" = "$land" ] || cp "$tmp/$layer".* "$stage/"
+    for layer in "${direct[@]}"; do
+        cp "$tmp/$layer".* "$stage/"
     done
     python3 "$here/split_land_layers.py" "$tmp/$(dirname "$land")" "$stage"
+    python3 "$here/border_layers.py" "$tmp/$(dirname "${borders[0]}")" "$stage"
     cp "$here/stylesheet.xml.template" "$stage/"
     (cd "$here" && sha256sum $(source_files)) > "$stage/source.sha256"
 }
 
 # What a map directory was built from: src/web/run.sh refetches when these change
 source_files() {
-    echo fetch.sh natural-earth.sha256 split_land_layers.py stylesheet.xml.template
+    echo fetch.sh natural-earth.sha256 split_land_layers.py border_layers.py stylesheet.xml.template
 }
 
 case "${1:-}" in
