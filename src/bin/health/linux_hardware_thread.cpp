@@ -206,8 +206,27 @@ bool jaiabot::apps::LinuxHardwareThread::read_disk_usage()
 
 bool jaiabot::apps::LinuxHardwareThread::read_wlan_connection()
 {
-    std::ifstream wireless_ifs(cfg().wireless_file());
     const std::string wlan_interface = cfg().wlan_interface();
+
+    // Skip the wireless statistics while the link is down: reading them while the interface
+    // is scanning or associating can block this thread for seconds (see net_class_dir in config.proto)
+    {
+        std::ifstream operstate_ifs(cfg().net_class_dir() + "/" + wlan_interface + "/operstate");
+        std::string operstate;
+        // "unknown" is left out: some drivers never report "up"
+        if (operstate_ifs.is_open() && std::getline(operstate_ifs, operstate) &&
+            (operstate == "down" || operstate == "dormant" || operstate == "lowerlayerdown" ||
+             operstate == "notpresent"))
+        {
+            glog.is_debug1() && glog << group(thread_name()) << wlan_interface << " operstate is "
+                                     << operstate << ", not reading wireless statistics"
+                                     << std::endl;
+            status_.mutable_wifi()->set_is_connected(false);
+            return true;
+        }
+    }
+
+    std::ifstream wireless_ifs(cfg().wireless_file());
 
     if (!wireless_ifs.is_open())
         return false;
