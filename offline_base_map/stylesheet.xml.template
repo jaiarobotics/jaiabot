@@ -2,14 +2,14 @@
 
 <Map
     srs="EPSG:3857"
-    background-color="${water_color}"
+    background-color="#78B5D9"
     buffer-size="256">
 
     <!-- Land and Islands -->
 
         <Style name="land-fill-style">
             <Rule>
-                <PolygonSymbolizer fill="${land_color}"/>
+                <PolygonSymbolizer fill="#A6C875"/>
             </Rule>
         </Style>
 
@@ -71,7 +71,7 @@
             <Rule>
                 <Filter>[scalerank] * 1.25 &lt;= ${z}</Filter>
 
-                <PolygonSymbolizer fill="${urban_color}"/>
+                <PolygonSymbolizer fill="#D4CD91"/>
 
             </Rule>
         </Style>
@@ -92,7 +92,7 @@
         <Style name="lakes-style">
             <Rule>
                 <Filter>[scalerank] * 1.25 &lt;= ${z}</Filter>
-                <PolygonSymbolizer fill="${water_color}"/>
+                <PolygonSymbolizer fill="#78B5D9"/>
             </Rule>
         </Style>
 
@@ -115,7 +115,7 @@
                 <Filter>[scalerank] &lt;= ${z} + 1</Filter>
 
                 <LineSymbolizer
-                    stroke="${water_color}"
+                    stroke="#78B5D9"
                     stroke-width="1.0"/>
             </Rule>
         </Style>
@@ -136,7 +136,7 @@
         <Style name="populated-places-style">
 
             <Rule>
-                <Filter>[SCALERANK] &lt;= ${z} + ${populated_place_label_adjustment}</Filter>
+                <Filter>[SCALERANK] &lt;= ${z} - 3</Filter>
 
                 <MarkersSymbolizer
                     fill="red"
@@ -214,7 +214,7 @@
         <Style name="country-labels-style">
 
             <Rule>
-                <Filter>[LABELRANK] &lt;= ${z} + ${country_label_adjustment}</Filter>
+                <Filter>[LABELRANK] &lt;= ${z} - 2</Filter>
 
                 <TextSymbolizer
                     face-name="DejaVu Serif Bold"
@@ -243,11 +243,11 @@
 
         <Style name="state-labels-style">
             <Rule>
-                <Filter>[labelrank] &lt;= ${z} + ${state_label_adjustment}</Filter>
+                <Filter>[labelrank] &lt;= ${z} - 6</Filter>
 
                 <TextSymbolizer
                     face-name="DejaVu Serif Bold"
-                    size="${label_size}"
+                    size="8"
                     fill="black"
                     placement="interior"
                     dy="0"
@@ -273,11 +273,11 @@
         <Style name="populated-places-labels-style">
 
             <Rule>
-                <Filter>[SCALERANK] &lt;= ${z} + ${populated_place_label_adjustment}</Filter>
+                <Filter>[SCALERANK] &lt;= ${z} - 3</Filter>
 
                 <TextSymbolizer
                     face-name="DejaVu Sans Oblique"
-                    size="${label_size}"
+                    size="8"
                     fill="black"
                     placement="point"
                     placement-type="simple"
@@ -309,11 +309,11 @@
         <Style name="marine-region-labels-style">
 
             <Rule>
-                <Filter>[scalerank] &lt;= ${z} + ${label_adjustment}</Filter>
+                <Filter>[scalerank] &lt;= ${z} - 2</Filter>
 
                 <TextSymbolizer
                     face-name="DejaVu Sans Oblique"
-                    size="${label_size}"
+                    size="8"
                     fill="black"
                     placement="interior"
                     dy="0">
@@ -337,11 +337,11 @@
 
         <Style name="lake-labels-style">
             <Rule>
-                <Filter>[min_label] &lt;= ${z} + ${label_adjustment}</Filter>
+                <Filter>[min_label] &lt;= ${z} - 2</Filter>
 
                 <TextSymbolizer
                     face-name="DejaVu Sans Oblique"
-                    size="${label_size}"
+                    size="8"
                     fill="black"
                     placement="interior"
                     dy="0">
@@ -365,11 +365,11 @@
 
         <Style name="river-label-style">
             <Rule>
-                <Filter>[scalerank] &lt;= ${z} + ${label_adjustment}</Filter>
+                <Filter>[scalerank] &lt;= ${z} - 2</Filter>
 
                 <TextSymbolizer
                     face-name="DejaVu Sans Oblique"
-                    size="${label_size}"
+                    size="8"
                     fill="black"
                     placement="line"
                     dy="-3">

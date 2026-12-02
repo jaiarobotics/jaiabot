@@ -46,7 +46,6 @@ class MapnikTileRenderer(TileRenderer):
     map_name: str
     tiles_path: str
     stylesheet_template: Template
-    template_params: dict[str, str]
     base_path: str
     _cached_tile_count: int = 0
     max_cached_tiles: int = 2000
@@ -74,17 +73,6 @@ class MapnikTileRenderer(TileRenderer):
             l.warning(f"Failed to load map stylesheet XML template at {xml_template}")
             l.warning(e)
             self.stylesheet_template = None
-
-        self.template_params = {
-            'water_color': '#78B5D9',
-            'land_color': '#A6C875',
-            'urban_color': '#D4CD91',
-            'label_size': '8',
-            'label_adjustment': '-2', # higher means labels appear sooner on zooming in
-            'country_label_adjustment': '-2',
-            'state_label_adjustment': '-6',
-            'populated_place_label_adjustment': '-3',
-        }
 
 
     def render_tile(self, z: int, x: int, y: int) -> bytes | None:
@@ -135,8 +123,7 @@ class MapnikTileRenderer(TileRenderer):
 
         m = mapnik.Map(TILE_SIZE_PIXELS + TILE_LEFT_PADDING_PIXELS + TILE_RIGHT_PADDING_PIXELS, 
                        TILE_SIZE_PIXELS + 2 * TILE_VERTICAL_PADDING_PIXELS)
-        self.template_params['z'] = z
-        mapnik.load_map_from_string(m, self.stylesheet_template.substitute(self.template_params), False, self.base_path)
+        mapnik.load_map_from_string(m, self.stylesheet_template.substitute(z=z), False, self.base_path)
 
         # Tile size and padding in geographical coordinates
         tile_side = WEB_MERCATOR_SIZE / NUM_TILES
