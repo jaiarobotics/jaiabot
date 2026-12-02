@@ -72,6 +72,8 @@ message PressureInject
     optional double temperature = 11 [default = 15];
     optional PressureDriver.SensorType sensor_type = 12 [default = BAR30];
     optional uint32 count = 13 [default = 1];
+    // faster than the driver's 10 Hz makes the injected readings the majority
+    optional double frequency = 14 [default = 10];
 }
 
 message IMUDriver

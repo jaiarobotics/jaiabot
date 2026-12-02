@@ -16,19 +16,19 @@ from jaiabot.messages.sensor.pressure_temperature_pb2 import PressureTemperature
 SENSOR_TYPE = {PressureDriver.BAR02: BAR02, PressureDriver.BAR30: BAR30}
 
 # the interprocess portal needs a moment to connect before a publication reaches anyone
-LOOPS_BEFORE_PUBLISHING = 10
+CONNECT_SECONDS = 1
 
 
 class JaiabotPressureInject(SingleThreadApplication):
     def __init__(self):
-        super().__init__(loop_frequency_hertz=10)
+        super().__init__(loop_frequency_hertz=self.cfg.frequency)
         goby.glog.install()
         self._loops = 0
         self._published = 0
 
     def loop(self):
         self._loops += 1
-        if self._loops <= LOOPS_BEFORE_PUBLISHING:
+        if self._loops <= CONNECT_SECONDS * self.cfg.frequency:
             return
 
         data = PressureTemperatureData(pressure_raw=self.cfg.pressure_raw,

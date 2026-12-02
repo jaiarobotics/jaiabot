@@ -18,5 +18,5 @@ To test how the rest of the bot handles a bad reading in simulation, `jaiabot_pr
 publishes readings straight onto `jaiabot::pressure_temperature`, bypassing the driver:
 
    ```bash
-   jaiabot_pressure_inject.py -C '...' --pressure_raw -0.3 --count 1
+   jaiabot_pressure_inject.py -C '...' --pressure_raw -0.3 --count 1 --frequency 10
    ```
