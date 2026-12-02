@@ -341,10 +341,6 @@
 
 ### Group: hub2hub_command
 
-*This section written by Claude*
-
-Before intervehicle API version 31 this group was `hub2hub_data` (`Hub2HubData`), which also carried bot statuses, hub statuses and task packets.
-
 * Hub2HubCommand
   * required uint32 hub_id
   * required uint64 time
@@ -355,8 +351,6 @@ Before intervehicle API version 31 this group was `hub2hub_data` (`Hub2HubData`)
 
 ### Group: hub2hub_status
 
-*This section written by Claude*
-
 * Hub2HubStatus
   * required uint32 hub_id
   * optional Link bot_link
@@ -366,16 +360,12 @@ Before intervehicle API version 31 this group was `hub2hub_data` (`Hub2HubData`)
 
 ### Group: hub2hub_task_packet
 
-*This section written by Claude*
-
 * Hub2HubTaskPacket
   * required uint32 hub_id
   * optional Link bot_link
   * required TaskPacket task_packet
 
 ### Group: hub2hub_active_mission
-
-*This section written by Claude*
 
 * Hub2HubActiveMission
   * required uint32 hub_id
@@ -384,8 +374,6 @@ Before intervehicle API version 31 this group was `hub2hub_data` (`Hub2HubData`)
   * required uint64 command_time
 
 ### Group: hub2hub_active_mission_summary
-
-*This section written by Claude*
 
 * Hub2HubActiveMissionSummary
   * required uint32 hub_id
