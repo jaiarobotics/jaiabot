@@ -23,8 +23,6 @@ If the `health` method isn't overloaded, each thread responds with `HEALTH_OK`, 
 
 ### Optional sensor drivers
 
-*This section written by Claude*
-
 A bot can operate without some of its sensors, so their drivers (`optional_apps()` in `src/lib/health/health.h`: salinity, TSYS01, PAM and the PPK logger) can only degrade it. `goby_coroner` still reports one that has died, stopped responding or reported itself failed as `HEALTH__FAILED`, but `jaiabot_fusion` (the BotStatus shown in Central Command) and `jaiabot_mission_manager` (the self test) read the report through `vehicle_health_state()`, which counts that driver as `HEALTH__DEGRADED` and adds its `WARNING__NOT_RESPONDING__*`. When one of their systemd units fails, `jaiabot_health` reports the same warning in place of the failure reporter's `ERROR__FAILED__*` (`optional_app_failures()`). The pressure and IMU drivers are not optional: a sensor that stops answering fails the bot with `ERROR__NOT_RESPONDING__JAIABOT_BLUEROBOTICS_PRESSURE_SENSOR_DRIVER` or `ERROR__NOT_RESPONDING__JAIABOT_IMU`.
 
 ## jaiabot_health
@@ -34,8 +32,6 @@ A bot can operate without some of its sensors, so their drivers (`optional_apps(
 Since `goby::health::report` is a large and variable message with strings, we want to produce a specialized set of enumerated errors (which correspond to the `HEALTH_FAILED` state) and warnings (which correspond to `HEALTH_DEGRADED`) as well. These are defined in `health.proto` as a Protobuf extension to goby::middleware::protobuf::ThreadHealth (the message used in the virtual `health()` method). 
 
 Different apps set the enumerations that are appropriate for that app's function. These are grouped in rough "families":
-
-*This section written by Copilot*
 
 - `ERROR__FAILED__*`: The systemd service for this app failed. These are reported by `jaiabot_failure_reporter`, which is invoked from the `ExecStartPre`/`ExecStopPost` lines of the generated systemd unit files (see the `error_on_fail` entries in `config/gen/systemd.py` and the templates in `config/templates/systemd`).
 - `ERROR__NOT_RESPONDING__*`: The Goby app did not respond to the last goby_coroner request. (This often overlaps with `ERROR__FAILED__*` but not necessarily; e.g. if an app is still running but hangs.) These are reported by `jaiabot_health` (`src/bin/health/app.cpp`).
@@ -71,3 +67,5 @@ ignore_powerstate_changes: true
 ## jaiabot_fusion 
 
 The enumerations written by jaiabot_health and other jaiabot apps are very suitable for inclusion in the BotStatus DCCL message, and up to 5 each of errors and warnings are included by `jaiabot_fusion` for display in Central Command. If more errors or warnings exist, the excess ones are omitted and `ERROR__TOO_MANY_ERRORS_TO_REPORT_ALL` and/or `WARNING__TOO_MANY_WARNINGS_TO_REPORT_ALL` are added to the list.
+
+*This documentation partially produced by LLM AI*
