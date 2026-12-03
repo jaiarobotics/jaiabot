@@ -57,8 +57,6 @@ The components of the VPC include:
 
 ## Network addresses
 
-*This section written by Copilot*
-
 The use of the `jaia ip` tool (or, in scripts, the standalone `jaia_ip` binary that it wraps) is recommended for determining IP addresses for a given node, id, fleet, etc.
 
 The network address assignment for the Jaia Cloud is intended to complement the existing fleet specific [VPN](page055_vpn.md). This means that a given fleet may have up to three VPN subnets assigned:
@@ -79,8 +77,6 @@ Additionally, each VPC has two subnets assigned as previously mentioned:
 2. VirtualFleet WLAN Subnet: 10.23.{flt}.0/24 (10.23.253.0/24 for a fleet above 250, see below) and 2001:db8:0:**2**::/64 where 2001:db8::/56 is replaced by the Amazon EC2 assigned IPv6 block for the VPC.
 
 ### Fleet ID ranges
-
-*This section written by Claude*
 
 The fleet WLAN, the fleet VPN and the VirtualFleet WLAN carry the fleet id in a single IPv4 octet, which is what limits how many fleets those schemes can address. Rather than renumber the fleets already using them, the fleet id range is split:
 
@@ -125,8 +121,6 @@ For each VPN class, the Subnet ID is the Fleet ID, so for example, VirtualFleet 
 
 #### Address
 
-*This section written by Claude*
-
 For a given node on the network, the 64-bit interface identifier is given as `::1:hub_id` for hubs, `::2:bot_id` for bots, `::3:customer_id` for various customer machines (desktop / laptop / tablet), `::4:rpicam_id` for rpicams, and `::5:0` for the gateway, which is the Wireguard server on the VPN networks (`.1` on the IPv4 networks). This allows up to 2^16 = 65536 nodes of each type to be assigned per fleet.
 
 Nothing is assigned the gateway address on the fleet WLAN. A node there finds its router by Router Advertisement, and the generated network configuration sets no IPv6 gateway; the address is reserved so that a Wireguard server, which is inside a tunnel where there is no Router Advertisement to answer, has the same identifier on every network.
@@ -141,8 +135,6 @@ Some examples include:
 | Bot         | 6   | 250      | `fd91:5457:1e5c:fa::2:6` | `fd6e:cf0d:aefa:fa::2:6` | `fd0f:77ac:4fdf:fa::2:6` |
 | Hub         | 20 | 10       | `fd91:5457:1e5c:a::1:14` | `fd6e:cf0d:aefa:a::1:14` | `fd0f:77ac:4fdf:a::1:14` |
 | Hub (CloudHub (ch))        | 30 | 15       | `fd91:5457:1e5c:f::1:1e` | `fd6e:cf0d:aefa:f::1:1e` | `fd0f:77ac:4fdf:f::1:1e` |
-
-*This section written by Claude*
 
 Every fleet in the table is an IPv4 fleet, so `jaia ip` gives its fleet VPN address as IPv4 (`jaia ip b5sf4` is `172.23.4.105`); `--ip_version ipv6` asks for the IPv6 address listed here instead. The VirtualFleet and CloudHub VPNs are IPv6 for every fleet, so those need no flag.
 
@@ -179,8 +171,6 @@ jaia ip chf15
 - jaiabot-rootfs-gen_build-date: Fri 08 Dec 2023 02:20:27 UTC
 - jaiabot-rootfs-gen_build-unixtime: 1702002064
 
-*This section written by Claude*
-
 CircleCI builds the AMI in `us-east-1` (and separately in `us-gov-east-1` for GovCloud), then copies it, with these tags, to each region listed in the `ami_copy_regions` parameter of the `aws-sync` job — currently `ca-central-1`. Since lookups are by tag rather than by AMI ID, `create_vpc.sh` and `create-virtualfleet.yml` resolve the image the same way in every region. To add a region, add it to that parameter; AMIs cannot be copied between the commercial and GovCloud partitions, so each partition needs its own build.
 
 ### VPC components (including Instances)
@@ -203,8 +193,6 @@ CUSTOMER_NAME is the fleet config's `customer` (default `jaia`), which `jaia adm
 	+ jaia_node_type: "bot" or "hub"
 
 ## CloudHub settings
-
-*This section written by Claude*
 
 A CloudHub keeps its creation-time settings in `/etc/jaiabot/cloud.env`, written by
 cloud-init on first boot. That file lives on the rootfs, so a major upgrade discards
@@ -248,8 +236,6 @@ config holds (see below).
 
 ## Accounts and commissioning
 
-*This section written by Claude*
-
 A new CloudHub's directory has two accounts, neither with a password: set one with
 **Reset password?** on the login page, which emails the address shown.
 
@@ -275,8 +261,6 @@ There is also a `jaia_support` account, in no groups, which the support page mov
 the web groups when a customer grants Jaia web access.
 
 ## CloudHub SSH key
-
-*This section written by Claude*
 
 A physical hub's SSH key lives on its Yubikey, so the key handle in the fleet config is
 of no use without the hub itself. A CloudHub has no USB port for one, and its key is an
@@ -307,8 +291,6 @@ installed, read from `common-versions.env`, so a VirtualFleet raised after a maj
 upgrade matches the upgraded CloudHub rather than the release it came from.
 
 ## Usage
-
-*This section written by Claude*
 
 The CloudHub's sites (JCC, JDV, JCU and the rest, see "Cloud Login server" below) are
 reached through its login page, with no VPN. A tunnel of your own is for CI and
@@ -379,8 +361,6 @@ The `docs` and `iridium `server configurations are fairly simple, and one of the
 - `INSTANCE_TYPE=t4g.nano`: Instance type: default is `t4g.nano` (very small arm64 instance).
 - `REGION=us-west-2`: Region, default is `us-west-2`
 
-*This section written by Claude*
-
 - `SUBNET_ID=subnet-...`: Subnet to launch in. Required for any region but `us-west-2`. For IPv6, the subnet needs an IPv6 block.
 - `SERVER_NAME=foo.example.com`: Name tag for the instance and its resources, default `${SERVER_TYPE}.jaia.tech`. Set it to run a second server of the same type (a test copy) beside the first; `delete_specialty_server.sh` given the conf then deletes only that one.
 - `IAM_INSTANCE_PROFILE_NAME=...`: Instance profile to launch with. It must exist already.
@@ -426,8 +406,6 @@ When testing the creation of a new server type, you may be creating and deleting
 
 so that you can easily delete the new server until it works correctly. Once you have a working server you can go in to the AWS console and enable termination protection for that instance (or delete and rebuild one last time with `ENABLE_TERMINATION_PROTECTION=true`).
 
-*This section written by Claude*
-
 `delete_specialty_server.sh` also takes the server's `.conf` in place of a server type: it then works in the conf's `REGION` and deletes only the server named by its `SERVER_NAME`. This is how to delete a test copy without touching the production server of the same type.
 
 ### Upgrade an existing specialty server type
@@ -442,13 +420,9 @@ To upgrade an existing server, the following set of steps is recommended:
 6. Power down (stop) the old server.
 7. After some period (e.g., 1-2 weeks or so) of the new server functioning correctly,  disable termination protection for the old server and enable termination protection for the new server (if not already set) under (in the AWS console) `Actions->Instance Settings->Change termination protection`. Terminate (delete) the old instance.
 
-*This section written by Claude*
-
 `cutover_specialty_server.sh server.conf` does step 4 for any server type: it moves `CUTOVER_ELASTIC_IP_ALLOCATION_ID` and `CUTOVER_IPV6_ADDRESS` from `CUTOVER_FROM_INSTANCE_ID` to the one other running server named `SERVER_NAME`, and `--rollback` moves them back. Leave `ELASTIC_IP_ALLOCATION_ID` and `IPV6_ADDRESS` empty in that conf so the new server starts on temporary addresses. The docs server's steps are in `rootfs/cloud/aws/docs/README.md`.
 
 ## Cloud Login server (auth.fleetN.jaia.tech / auth.custom_domain)
-
-*This section written by Claude*
 
 Each CloudHub runs its own authentication server, allowing people to access the CloudHub and VirtualFleet securely using 2-factor [2FA] verification for all resources except the REST_API (which allows machines to use one-factor passwords to be used as API tokens).
 
@@ -467,13 +441,9 @@ This server is implemented using three open source projects:
 
 In short, Authelia manages authentication, Caddy manages the reverse proxy (between the insecure HTTP applications and the authenticated HTTPS connection), and LLDAP manages the user information (user names, group, passwords, etc.).
 
-*This section written by Claude*
-
 An instance of all three of these runs on each CloudHub.
 
 #### The `jaiabot-web-thirdparty` package
-
-*This section written by Claude*
 
 All three come from one Debian package of the jaiabot source, `jaiabot-web-thirdparty`, which CircleCI builds and publishes alongside the other jaiabot packages for `amd64` and `arm64`:
 
@@ -488,8 +458,6 @@ The package enables none of its units: `jaia_configure_authelia.sh` writes each 
 **Updating the versions.** `renovate.json` at the repository root tells [Renovate](https://docs.renovatebot.com/) to open PRs against `3.y`: one for Caddy and its modules (the `gomod` manager, which also moves the untagged replace-response plugin forward by commit), and one per pin in `scripts/common-versions.env` that carries a `# renovate:` line (Authelia and LLDAP from their GitHub releases, and the build tools: arduino-cli, nvm, Node, npm, webpack, webpack-cli, the Raspberry Pi firmware). A version PR for Authelia or LLDAP needs its checksums refreshed before it can build: `src/web/thirdparty/fetch.sh --update-checksums` downloads the new tarballs and rewrites the `jaia_sha256_*` lines. Authelia migrates its database forward and cannot read it once a newer release has, so never merge a downgrade. Renovate runs only once the Renovate GitHub app is enabled for the repository.
 
 ### Required DNS entries
-
-*This section written by Claude*
 
 Each Cloudhub can be supported from either `jaia.tech` or a custom domain.
 
@@ -511,8 +479,6 @@ jaiaf6      AAAA    2001:db8::42
 Caddy stays stopped until every site's name resolves to the CloudHub's own addresses (`jaia-caddy-dns-ready.sh`; `journalctl -u caddy` says which name it is waiting for), and `jaia-caddy-start.timer` starts it within 30 seconds of that. Let's Encrypt is therefore not asked for certificates before the records exist, so it has no failed attempts to back off from.
 
 ### Required SMTP
-
-*This section written by Claude*
 
 Sending email from the Authelia instance is required for registering new 2FA tokens and password resets. By default these emails are sent from `noreply@auth.jaia.tech` through [Postmark](https://postmarkapp.com/), for every fleet.
 
@@ -538,8 +504,6 @@ cloudhub {
 }
 ```
 
-*This section written by Claude*
-
 Mail scanners such as Microsoft Defender Safe Links open the links in these emails, and press the buttons on the pages behind them, before the person does. Authelia's reset page spends its one-time token as it loads, and its cancel pages act as they load. So on `auth.<base uri>`, Caddy:
 
 - sets a `jaia_reset` cookie (10 minutes, this host only) on the browser that asks for a reset, and passes `GET /reset-password/step2` and `/api/reset-password/identity/finish` to Authelia only from a browser that carries it. Any other browser gets `/_jaia/reset-elsewhere.html`, which asks the person to open the link where they asked for it, or to ask again;
@@ -552,8 +516,6 @@ Authelia's limits on sending reset emails and one-time codes are 20 per 5 minute
 You can use `https://www.mail-tester.com/` to check the likelihood that your emails will be caught in spam.
 
 ### Available services
-
-*This section written by Claude*
 
 #### jaia.tech Domains
 
@@ -593,3 +555,5 @@ Replace `.fleetN.jaia.tech` with your custom domain in the examples above, where
 Every page on these sites shows a floating Jaia button in the bottom left corner with the fleet number and the login name of the signed-in user. It opens a menu linking to the landing page, Run (JCC, JCU, JDV), Sim (JCC, JCU, JDV), Users and Account, showing only the sites the user's groups allow, plus a Log out button. Sim is shown as "Not running" until the VirtualFleet has been started from JCU, and the sim site itself says so instead of a blank error while it is down.
 
 Caddy injects the menu into every HTML page, including the third-party Authelia and LLDAP pages, using the [replace-response](https://github.com/caddyserver/replace-response) plugin. Ubuntu's `caddy` package doesn't include it, so the CloudHub runs the Caddy that `jaiabot-web-thirdparty` builds from source with the plugin (see below).
+
+*This documentation partially produced by LLM AI*

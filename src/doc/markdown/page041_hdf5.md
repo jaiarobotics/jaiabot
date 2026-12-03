@@ -707,8 +707,6 @@
 
 ### Group: time_status
 
-*This section written by Claude*
-
 * ChronyStatus
   * optional string reference_id
   * optional string reference_name
@@ -1111,7 +1109,6 @@
       * required float fifteen_min
     * optional int32 num_processes
     * optional int32 num_processors
-    * *This section written by Claude*
     * optional CPUPressure cpu_pressure
       * required float avg10
       * required float avg60
@@ -1312,4 +1309,5 @@
   * WARNING__MISSING_DATA__ATLAS_OEM_PH_DATA = 805
   * WARNING__MISSING_DATA__ATLAS_OEM_DO_DATA = 806
   * WARNING__MISSING_DATA__TURNER_C_FLUOR_DATA = 807
-   
+
+*This documentation partially produced by LLM AI*
