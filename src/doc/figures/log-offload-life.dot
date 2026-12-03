@@ -1,0 +1,39 @@
+// Source for log-offload-life.png: dot -Tpng -Gdpi=110 log-offload-life.dot -o log-offload-life.png
+digraph log_life {
+    graph [rankdir=LR, fontname="Helvetica", fontsize=12, nodesep=0.35, ranksep=0.6, newrank=true];
+    node [shape=box, style="rounded,filled", fillcolor="#eef3fa", color="#4a6a96", fontname="Helvetica", fontsize=11];
+    edge [fontname="Helvetica", fontsize=9, color="#555555"];
+
+    subgraph cluster_bot {
+        label="Bot  (/var/log/jaiabot)"; style="rounded"; color="#4a6a96";
+        full [label="bot/<id>/\n<bot>_<fleet>_<time>.goby\nfull log, being written"];
+        minimal [label="bot/<id>/minimal/\n..._minimal.goby\nflushed every 5 s"];
+        other [label="bot/<id>/\n*.txt*, *.error,\nexcluded types"];
+        staging [label="staging/\nwaiting for the\ncommanding hubs"];
+        archive [label="archive/\nreached at least one hub"];
+        gone [label="deleted", shape=octagon, fillcolor="#f6e3e3", color="#9a4a4a"];
+    }
+
+    subgraph cluster_hub {
+        label="Each hub  (/var/log/jaiabot)"; style="rounded"; color="#4a8a5a";
+        node [fillcolor="#eaf5ec", color="#4a8a5a"];
+        partial [label="bot_offload/.rsync-partial/\nunfinished copies"];
+        offload [label="bot_offload/\nfull logs"];
+        hubmin [label="bot_minimal/\nminimal logs"];
+    }
+
+    cloud [label="CloudHub\n(optional, off by default)", fillcolor="#f4f0e6", color="#8a7a4a"];
+
+    full -> staging [label="1. a hub sends RECOVERED\n(or RETRY_DATA_OFFLOAD):\nlog closed and moved\n(jaiabot-predataoffload.sh)"];
+    staging -> partial [label="2. each commanding hub in turn,\nholding the lock on the bot\n(jaiahub-dataoffload.sh)", style=dashed];
+    partial -> offload [label="file complete"];
+    staging -> archive [label="3. every commanding hub reported,\nor the bot is activated, and\nat least one hub succeeded\n(jaiabot-postdataoffload.sh)"];
+    archive -> gone [label="4. at a later archive step,\nonce 7 days old"];
+    other -> gone [label="at an archive step,\nonce 7 days old"];
+    minimal -> hubmin [label="whenever a hub hears\nthe bot on Wi-Fi\n(rsync --append-verify)", style=dashed];
+    minimal -> gone [label="at an archive step, once 7 days\nold, copied or not"];
+    hubmin -> cloud [style=dotted];
+    offload -> cloud [style=dotted];
+
+    { rank=same; full; minimal; other; }
+}
