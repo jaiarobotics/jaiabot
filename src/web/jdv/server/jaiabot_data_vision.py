@@ -17,7 +17,6 @@ import traceback
 
 # Jaia packages
 from pyjaia import jaialog_store
-from pyjaia.jaialog_store import moos_messages
 
 
 l = logging.getLogger(os.path.basename(__file__))
@@ -36,10 +35,12 @@ def parseFilenames(input: str):
 def JSONResponse(obj):
     return Response(json.dumps(obj, ignore_nan=True), mimetype='application/json')
 
-def JSONErrorResponse(msg):
+def JSONErrorResponse(msg, status=200):
     obj = {"error": msg}
     l.error(msg)
-    return JSONResponse(obj)
+    response = JSONResponse(obj)
+    response.status_code = status
+    return response
 
 # The flask app
 
@@ -51,6 +52,14 @@ def handle_http_exception(e):
     l.error(f'Exception: {traceback.format_exc()}')
     _, _, tb = sys.exc_info()
     return JSONErrorResponse(f"There was an error processing your request.  Please check the server logs for details.\n{e}\n{traceback.extract_tb(tb)[-1].filename} line {traceback.extract_tb(tb)[-1].lineno}")
+
+@app.errorhandler(jaialog_store.InvalidLogName)
+def handle_invalid_log_name(e):
+    return JSONErrorResponse(str(e), status=400)
+
+@app.errorhandler(FileNotFoundError)
+def handle_file_not_found(e):
+    return JSONErrorResponse(str(e), status=404)
 
 @app.route('/jdv/<path>', methods=['GET'])
 def getStaticFile(path):
@@ -162,7 +171,7 @@ def getMOOSMessages():
     if log_names is None:
         return JSONErrorResponse("Missing log filename")
 
-    return Response(moos_messages.get_moos_messages(log_names, t_start, t_end), mimetype='text/csv')
+    return Response(jaialogStore.getMOOSMessages(log_names, t_start, t_end), mimetype='text/csv')
 
 
 @app.route('/jdv/depth-contours', methods=['GET'])
@@ -227,6 +236,7 @@ if __name__ == '__main__':
     # Arguments
     parser = argparse.ArgumentParser()
     parser.add_argument("-p", dest='port', type=int, default=40010, help="Port to serve the jaiabot_data_vision interface")
+    parser.add_argument("--host", type=str, default="127.0.0.1", help="Address to serve on; the default only accepts connections from this machine, e.g. through its web server (0.0.0.0 or :: for every interface)")
     parser.add_argument("-d", dest="directory", type=str, default="/var/log/jaiabot/bot_offload", help="Path to find the goby / h5 files")
     parser.add_argument("-l", dest='logLevel', type=str, default='WARNING', help="Logging level (CRITICAL, ERROR, WARNING, INFO, DEBUG)")
     parser.add_argument("-a", dest="appRoot", type=str, default="../../../../build/web_dev/jdv", help="Location from which to serve web app")
@@ -248,6 +258,6 @@ if __name__ == '__main__':
     # Print the URL for browser access
     l.info(f'Jaiabot Logs directory:           {os.path.abspath(args.directory)}')
     l.info(f'Application root directory:       {os.path.abspath(args.appRoot)}')
-    l.info(f'Serving to:                       http://{pyjaia.utils.myip()}:{args.port}/')
+    l.info(f'Serving to:                       http://{args.host}:{args.port}/')
 
-    app.run(host='0::0', port=args.port, debug=True)
+    app.run(host=args.host, port=args.port, debug=False)

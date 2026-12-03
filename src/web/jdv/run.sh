@@ -23,7 +23,7 @@ JDV_DIR="${WEB_APPS_DIR}/jdv"
 
 # Start server
 pushd server > /dev/null
-    "${JAIA_VENV_DIR}/bin/python3" jaiabot_data_vision.py -a ${JDV_DIR} -p 40011 -l INFO $@ &
+    "${JAIA_VENV_DIR}/bin/python3" jaiabot_data_vision.py -a ${JDV_DIR} -p 40011 --host 0.0.0.0 -l INFO $@ &
 popd > /dev/null
 
 # Build client

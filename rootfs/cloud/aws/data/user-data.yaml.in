@@ -51,8 +51,8 @@ ${INDENTED_ROOT_PUBKEYS}
       <VirtualHost *:80>
         ServerName data.cloud.jaia.tech
         ProxyPreserveHost On
-        ProxyPass / http://localhost:40011/
-        ProxyPassReverse / http://localhost:40011/
+        ProxyPass / http://127.0.0.1:40011/
+        ProxyPassReverse / http://127.0.0.1:40011/
       </VirtualHost>
 
 apt:
