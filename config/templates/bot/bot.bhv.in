@@ -12,7 +12,8 @@ Behavior = BHV_Waypoint
   condition = JAIABOT_WAYPOINT_ACTIVE = true
   updates   = JAIABOT_TRANSIT_UPDATES
   
-  endflag   = JAIABOT_TRANSIT_COMPLETE = true
+  // names the point, as perpetual repeats this until the next point is loaded
+  endflag   = JAIABOT_TRANSIT_COMPLETE = $$[POINTS]
 
   lead               = 8
   lead_damper        = 1

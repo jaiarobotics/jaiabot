@@ -157,3 +157,43 @@ void jaiabot::moos::IvPHelmTranslation::publish_bhv_update(
         case protobuf::IvPBehaviorUpdate::BEHAVIOR_NOT_SET: break;
     }
 }
+
+void jaiabot::moos::IvPHelmTranslation::expect_transit_complete(
+    const protobuf::IvPBehaviorUpdate& update)
+{
+    if (update.behavior_case() != protobuf::IvPBehaviorUpdate::kTransit)
+        return;
+
+    if (update.transit().active())
+        expected_transit_point_ = utils::HelmPoint{update.transit().x(), update.transit().y()};
+    else
+        expected_transit_point_ = boost::none;
+}
+
+bool jaiabot::moos::IvPHelmTranslation::accept_transit_complete(const std::string& completed_points)
+{
+    auto completed = utils::parse_helm_point(completed_points);
+    if (!completed)
+    {
+        if (!warned_unnamed_transit_complete_)
+        {
+            glog.is_warn() &&
+                glog << "JAIABOT_TRANSIT_COMPLETE does not name the point it completed (\""
+                     << completed_points << "\"); forwarding every one, so a repeat can skip a goal"
+                     << std::endl;
+            warned_unnamed_transit_complete_ = true;
+        }
+        return true;
+    }
+
+    if (!expected_transit_point_ ||
+        !utils::same_helm_point(*completed, *expected_transit_point_, transit_point_tolerance_m_))
+    {
+        glog.is_debug1() && glog << "Ignoring JAIABOT_TRANSIT_COMPLETE for " << completed_points
+                                 << ": not the transit in progress" << std::endl;
+        return false;
+    }
+
+    expected_transit_point_ = boost::none;
+    return true;
+}

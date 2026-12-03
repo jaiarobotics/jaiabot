@@ -4,9 +4,12 @@
 #include <goby/moos/middleware/moos_plugin_translator.h>
 #include <goby/moos/protobuf/moos_gateway_config.pb.h>
 
+#include <boost/optional.hpp>
+
 #include "jaiabot/groups.h"
 #include "jaiabot/messages/mission.pb.h"
 #include "jaiabot/messages/moos.pb.h"
+#include "jaiabot/utils/helm_point.h"
 
 #include "jaiabot/moos_gateway/jaiabot_gateway_config.pb.h"
 namespace jaiabot
@@ -42,29 +45,46 @@ class IvPHelmTranslation : public goby::moos::Translator
         });
 
         goby().interprocess().subscribe<jaiabot::groups::mission_ivp_behavior_update>(
-            [this](const protobuf::IvPBehaviorUpdate& update) { publish_bhv_update(update); });
+            [this](const protobuf::IvPBehaviorUpdate& update)
+            {
+                expect_transit_complete(update);
+                publish_bhv_update(update);
+            });
 
         goby().interprocess().subscribe<jaiabot::groups::mission_report>(
             [this](const protobuf::MissionReport& report) {
                 moos().comms().Notify("JAIABOT_MISSION_STATE",
                                       jaiabot::protobuf::MissionState_Name(report.state()));
             });
-        moos().add_trigger("JAIABOT_TRANSIT_COMPLETE", [this](const CMOOSMsg& msg) {
-            if (msg.GetString() == "true")
+        moos().add_trigger(
+            "JAIABOT_TRANSIT_COMPLETE",
+            [this](const CMOOSMsg& msg)
             {
-                protobuf::IvPBehaviorReport report;
-                report.mutable_transit()->set_waypoint_reached(true);
-                goby().interprocess().publish<jaiabot::groups::mission_ivp_behavior_report>(report);
-            }
-        });
+                if (accept_transit_complete(msg.GetString()))
+                {
+                    protobuf::IvPBehaviorReport report;
+                    report.mutable_transit()->set_waypoint_reached(true);
+                    goby().interprocess().publish<jaiabot::groups::mission_ivp_behavior_report>(
+                        report);
+                }
+            });
     }
 
   private:
     void publish_bhv_update(const protobuf::IvPBehaviorUpdate& update);
+    void expect_transit_complete(const protobuf::IvPBehaviorUpdate& update);
+    bool accept_transit_complete(const std::string& completed_points);
 
   private:
     bool pending_datum_update_{false};
     std::unique_ptr<protobuf::IvPBehaviorUpdate> pending_bhv_update_;
+
+    // the helm posts its endflag every iteration until it loads the next point, so a
+    // completion only counts for the point the mission manager is waiting on, and only once
+    boost::optional<utils::HelmPoint> expected_transit_point_;
+    bool warned_unnamed_transit_complete_{false};
+    // the helm reports the point to one decimal
+    static constexpr double transit_point_tolerance_m_{1.0};
 
 }; // namespace moos
 
