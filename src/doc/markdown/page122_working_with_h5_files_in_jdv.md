@@ -50,12 +50,18 @@ While a bot is on Wi-Fi during a mission, the hub copies the bot's minimal log i
 
 In the JDV log list a minimal log has a **minimal** badge. Its name is the full log's name with `_minimal` added: `bot1_fleet8_20261008T120000_minimal` belongs to the mission whose full log is `bot1_fleet8_20261008T120000`. The hub keeps the minimal log after the full log arrives, and both are listed.
 
+![A mission's full and minimal logs in the JDV log list](../figures/jdv-minimal-log-list.png)
+
 - **Conversion:** JDV converts each minimal log to HDF5 when it arrives, so it opens quickly. It converts it again when the log has grown, at most every 5 minutes for each log (`--minimal_conversion_interval` in seconds, on `jaiabot_data_vision.py`). A minimal log opened during a mission shows the data up to its last conversion. Full logs are converted when they are first opened.
 - **Full log:** when the hub has the mission's full log, an open minimal log has an **Open full log** button that replaces it with the full log.
 - **Missing data:** a plot of a field the minimal log does not hold says "Not in this log". Open the full log to see it.
 - **Download:** the log's name above the plots links to its HDF5 file, for a minimal log as for a full log.
 - **Errors:** if a log cannot be converted (for example it is damaged, or holds no messages yet), the log list shows "Conversion failed", with the reason on hover, and JDV explains when you try to open it.
 - **Deleting:** deleting a minimal log in JDV deletes the hub's copy only. While the bot still has the file (seven days after its last write) the next sync copies it again.
+
+![A minimal log open in JDV, with its badge and the Open full log and Export... buttons](../figures/jdv-minimal-log-open.png)
+
+![A plot of an IMU field on a minimal log](../figures/jdv-not-in-this-log.png)
 
 ##### Exporting streams
 **Export...** next to an open log downloads only the streams you choose, for example to fit a fixed data budget.
@@ -67,6 +73,8 @@ In the JDV log list a minimal log has a **minimal** badge. Its name is the full 
    - **HDF5** (`.h5`), in the same layout as JDV's own HDF5 files.
    - **CSV**: a `.zip` with one CSV file per stream. The first columns are `_utime_`, `_strtime_` and `_scheme_`. Nested fields are named with dots (`globalFix.lat`) and use protobuf's JSON (camelCase) names, and repeated fields are written as JSON arrays.
    - **Goby log** (`.goby`), which `goby log convert` and the other Goby tools read.
+
+![The export dialog with three streams selected and capped at 1 Hz](../figures/jdv-export-streams.png)
 
 The sizes are those of the data in the `.goby` log. HDF5 and CSV files are usually larger. A `.goby` extract also carries the definitions of its messages, which can be the larger part of a small extract.
 
