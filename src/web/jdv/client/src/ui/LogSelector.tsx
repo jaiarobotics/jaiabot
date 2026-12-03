@@ -52,6 +52,17 @@ function save(key: string, value: string) {
 
 type LogDict = { [key: string]: { [key: string]: { [key: string]: Log } } };
 
+export function MinimalBadge() {
+    return (
+        <span
+            className="minimalBadge"
+            title="Minimal log: the part of the mission's log that the hub syncs from the bot during the mission"
+        >
+            minimal
+        </span>
+    );
+}
+
 interface LogSelectorDelegate {
     didSelectLogs: (logs: string[]) => void;
 }
@@ -221,7 +232,7 @@ export default class LogSelector extends React.Component<LogSelectorProps, LogSe
     }
 
     logRowElement(log: Log) {
-        const key = `${log.fleet}-${log.bot}-${log.timestamp}`;
+        const key = log.filename;
         const className = log.filename in this.state.selectedLogs ? "selected" : "";
 
         let sizeString = "?";
@@ -239,12 +250,17 @@ export default class LogSelector extends React.Component<LogSelectorProps, LogSe
                 className={"padded listItem " + className}
             >
                 <div className="smallCell">{log.fleet}</div>
-                <div className="smallCell">{log.bot}</div>
+                <div className="smallCell">
+                    {log.bot}
+                    {log.minimal ? <MinimalBadge /> : null}
+                </div>
                 <div className="bigCell">{date_string_from_microseconds(log.timestamp)}</div>
-                <div className="bigCell">
-                    {log.duration
-                        ? duration_string_from_seconds(log.duration / 1e6)
-                        : "Unconverted"}
+                <div className="bigCell" title={log.conversionError ?? undefined}>
+                    {log.conversionError
+                        ? "Conversion failed"
+                        : log.duration
+                          ? duration_string_from_seconds(log.duration / 1e6)
+                          : "Unconverted"}
                 </div>
                 <div className="bigCell rightJustify">{sizeString}</div>
             </div>
@@ -358,11 +374,11 @@ export default class LogSelector extends React.Component<LogSelectorProps, LogSe
      *
      * `{
      *   "fleet0": {
-     *     "bot0": [Log],
-     *     "bot1": [Log]
+     *     "bot0": {filename: Log},
+     *     "bot1": {filename: Log}
      *   },
      *   "fleet1": {
-     *     "bot3": [Log]
+     *     "bot3": {filename: Log}
      *   }
      * }`
      */
@@ -378,9 +394,7 @@ export default class LogSelector extends React.Component<LogSelectorProps, LogSe
                 logDict[log.fleet][log.bot] = {};
             }
 
-            if (!(log.timestamp in logDict[log.fleet][log.bot])) {
-                logDict[log.fleet][log.bot][log.timestamp] = log;
-            }
+            logDict[log.fleet][log.bot][log.filename] = log;
         }
 
         return logDict;
