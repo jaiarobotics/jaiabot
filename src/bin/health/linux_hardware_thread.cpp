@@ -208,8 +208,7 @@ bool jaiabot::apps::LinuxHardwareThread::read_wlan_connection()
 {
     const std::string wlan_interface = cfg().wlan_interface();
 
-    // Skip the wireless statistics while the link is down: reading them while the interface
-    // is scanning or associating can block this thread for seconds (see net_class_dir in config.proto)
+    // reading wireless_file while the interface scans can block on the wiphy lock for seconds
     {
         std::ifstream operstate_ifs(cfg().net_class_dir() + "/" + wlan_interface + "/operstate");
         std::string operstate;
