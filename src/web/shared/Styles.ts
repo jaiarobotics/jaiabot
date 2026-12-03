@@ -672,8 +672,12 @@ export function divePacketIconStyle(feature: Feature, animatedColor?: string) {
         text = `${feature.get("depthAchieved").toFixed(1)}m`;
     }
 
+    // A dive flagged "Needs Review" (shallow_dive) draws its marker and depth in yellow
+    const needsReview = feature.get("task_packet")?.dive?.shallow_dive === true;
+    const baseColor = needsReview ? "yellow" : "white";
+
     // Icon color
-    const color = animatedColor ? animatedColor : "white";
+    const color = animatedColor ? animatedColor : baseColor;
 
     return new Style({
         image: new Icon({
@@ -684,7 +688,7 @@ export function divePacketIconStyle(feature: Feature, animatedColor?: string) {
             text: text,
             font: "14pt sans-serif",
             fill: new Fill({
-                color: "white",
+                color: baseColor,
             }),
             stroke: new Stroke({
                 color: "black",
