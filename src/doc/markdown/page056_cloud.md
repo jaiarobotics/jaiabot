@@ -269,7 +269,7 @@ Commissioning, signed in as `jaia_bootstrap`:
 
 `jaia_bootstrap` is created the first time the CloudHub's directory is set up and never
 again. `--bootstrap-email` is required, and cannot be `support@jaia.tech`, which `jaia_support`
-already has. A CloudHub made without it, such as one upgraded from 2.y, gets no `jaia_bootstrap`. A major upgrade sets the directory up a second time, so a marker in the persistent
+already has, or the fleet config's `cloudhub.admin_email`, which `fleet_admin` has. A CloudHub made without it, such as one upgraded from 2.y, gets no `jaia_bootstrap`. A major upgrade sets the directory up a second time, so a marker in the persistent
 `/var/log/jaiabot/auth` records that the account has had its turn; deleting it is final.
 There is also a `jaia_support` account, in no groups, which the support page moves into
 the web groups when a customer grants Jaia web access.

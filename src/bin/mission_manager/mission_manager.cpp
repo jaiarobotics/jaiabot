@@ -43,6 +43,7 @@ namespace middleware = goby::middleware;
 #include "jaiabot/messages/mission.pb.h"
 #include "jaiabot/messages/sensor/pressure_temperature.pb.h"
 #include "jaiabot/messages/sensor/salinity.pb.h"
+#include "jaiabot/utils/motor_thermistor.h"
 
 // Mission Manager app
 #include "states.h"
@@ -55,6 +56,13 @@ namespace middleware = goby::middleware;
 // Main thread
 void jaiabot::apps::MissionManager::initialize()
 {
+    const auto& check = cfg().motor_temperature_check();
+    if (check.resume_temperature() > check.hot_temperature())
+        glog.is_die() && glog << "motor_temperature_check: resume_temperature ("
+                              << check.resume_temperature()
+                              << ") must not be above hot_temperature (" << check.hot_temperature()
+                              << ")" << std::endl;
+
     machine_.reset(new statechart::MissionManagerStateMachine(*this));
     machine_->initiate();
 }
@@ -286,7 +294,21 @@ jaiabot::apps::MissionManager::MissionManager()
             {
                 statechart::EvMotorStopped ev;
                 ev.is_motor_stopped = arduino_response.motor() == 1500;
+                machine_->set_motor_stopped(ev.is_motor_stopped);
                 machine_->process_event(ev);
+
+                // read from the same report as the motor command so the reading is known to
+                // have been taken with the motor stopped
+                if (ev.is_motor_stopped && arduino_response.has_thermistor_voltage())
+                {
+                    auto reading = jaiabot::utils::motor_thermistor::from_voltage(
+                        arduino_response.thermistor_voltage());
+                    statechart::EvMotorTemperature temperature;
+                    temperature.celsius = reading.celsius;
+                    temperature.fault = reading.clamped;
+                    if (machine_->set_motor_temperature(temperature))
+                        machine_->process_event(temperature);
+                }
             }
         });
 
@@ -406,6 +428,13 @@ jaiabot::apps::MissionManager::MissionManager()
             {
                 machine_->set_bottom_depth_safety_params(command.bottom_depth_safety_params());
             }
+            if (command.has_motor_temperature_check() &&
+                !machine_->set_motor_temperature_check(command.motor_temperature_check()))
+            {
+                glog.is_warn() && glog << "Ignoring motor temperature check update: "
+                                          "resume_temperature is above hot_temperature"
+                                       << std::endl;
+            }
 
             // Publish only when we get a query for status
             if (command.query_engineering_status())
@@ -437,6 +466,14 @@ jaiabot::apps::MissionManager::MissionManager()
                     machine_->bottom_depth_safety_constant_heading_speed());
                 engineering_status.mutable_bottom_depth_safety_params()->set_constant_heading_time(
                     machine_->bottom_depth_safety_constant_heading_time());
+
+                const auto& check = machine_->motor_temperature_check();
+                auto& reported_check = *engineering_status.mutable_motor_temperature_check();
+                reported_check.set_enabled(check.enabled());
+                reported_check.set_max_station_keep_time(check.max_station_keep_time());
+                reported_check.set_pause_duration(check.pause_duration());
+                reported_check.set_hot_temperature(check.hot_temperature());
+                reported_check.set_resume_temperature(check.resume_temperature());
 
                 interprocess().publish<jaiabot::groups::engineering_status>(engineering_status);
             }
@@ -600,12 +637,10 @@ void jaiabot::apps::MissionManager::intervehicle_subscribe(
 
         if (input_command.type() == protobuf::Command::MISSION_PLAN_FRAGMENT)
         {
-            protobuf::Command out_command;
-            bool command_valid = handle_command_fragment(input_command, out_command);
-            if (command_valid)
+            if (auto mission_plan = mission_plan_assembler_.add(input_command))
             {
-                handle_command(out_command);
-                interprocess().publish<jaiabot::groups::hub_command>(out_command);
+                handle_command(*mission_plan);
+                interprocess().publish<jaiabot::groups::hub_command>(*mission_plan);
             }
         }
         else
@@ -1054,138 +1089,6 @@ void jaiabot::apps::MissionManager::handle_command(const protobuf::Command& comm
             // handled by jaiabot_storm_manager
         case protobuf::Command::STORM_DYNAMIC_MISSION_UPDATE: break;
     }
-}
-
-bool jaiabot::apps::MissionManager::handle_command_fragment(
-    const protobuf::Command& input_command_fragment, protobuf::Command& out_command)
-{
-    // Index -> Command
-    std::map<uint8_t, protobuf::Command> inner_map;
-    glog.is_debug1() && glog << "Received command fragment: "
-                             << input_command_fragment.ShortDebugString() << std::endl;
-
-    // Time is used as the unique identifier
-    if (track_command_fragments.count(input_command_fragment.time()))
-    {
-        glog.is_debug1() && glog << "Found fragment time: " << std::endl;
-        if (track_command_fragments.at(input_command_fragment.time())
-                .count(input_command_fragment.plan().fragment_index()))
-        {
-            // All set, already have the data
-            glog.is_debug1() && glog << "Already have fragment index: " << std::endl;
-        }
-        else
-        {
-            // Add the fragment
-            track_command_fragments[input_command_fragment.time()]
-                                   [input_command_fragment.plan().fragment_index()] =
-                                       input_command_fragment;
-
-            glog.is_debug1() && glog << "Add fragment index: " << std::endl;
-        }
-    }
-    else
-    {
-        glog.is_debug1() && glog << "New fragment time, clear map and add fragment: " << std::endl;
-        //Let's only track one multi-message
-        track_command_fragments.clear();
-        inner_map.insert(
-            std::make_pair(input_command_fragment.plan().fragment_index(), input_command_fragment));
-        track_command_fragments.insert(std::make_pair(input_command_fragment.time(), inner_map));
-    }
-
-    glog.is_debug1() && glog << "track_command_fragments.at(input_command_fragment.time()).size(): "
-                             << track_command_fragments.at(input_command_fragment.time()).size()
-                             << ", Expected Fragments: "
-                             << input_command_fragment.plan().expected_fragments() << std::endl;
-
-    // We have reached the expected
-    // Put the command together
-    if (track_command_fragments.at(input_command_fragment.time()).size() ==
-        input_command_fragment.plan().expected_fragments())
-    {
-        // Verify index 0 is in map
-        if (track_command_fragments.at(input_command_fragment.time()).count(0))
-        {
-            //Initial fragment has mission details
-            protobuf::Command initial_fragment =
-                track_command_fragments.at(input_command_fragment.time()).at(0);
-
-            out_command.set_bot_id(initial_fragment.bot_id());
-            out_command.set_time(initial_fragment.time());
-            out_command.set_type(protobuf::Command::MISSION_PLAN);
-
-            if (initial_fragment.plan().has_mission_name())
-            {
-                out_command.mutable_plan()->set_mission_name(
-                    initial_fragment.plan().mission_name());
-            }
-
-            if (initial_fragment.plan().has_start())
-            {
-                out_command.mutable_plan()->set_start(initial_fragment.plan().start());
-            }
-
-            if (initial_fragment.plan().has_movement())
-            {
-                out_command.mutable_plan()->set_movement(initial_fragment.plan().movement());
-            }
-
-            if (initial_fragment.plan().has_recovery())
-            {
-                *out_command.mutable_plan()->mutable_recovery() =
-                    initial_fragment.plan().recovery();
-            }
-
-            if (initial_fragment.plan().has_speeds())
-            {
-                *out_command.mutable_plan()->mutable_speeds() = initial_fragment.plan().speeds();
-            }
-
-            if (initial_fragment.plan().has_bottom_depth_safety_params())
-            {
-                *out_command.mutable_plan()->mutable_bottom_depth_safety_params() =
-                    initial_fragment.plan().bottom_depth_safety_params();
-            }
-
-            if (initial_fragment.plan().has_repeats())
-            {
-                out_command.mutable_plan()->set_repeats(initial_fragment.plan().repeats());
-            }
-
-            if (initial_fragment.plan().segments_size() > 0)
-            {
-                for (const auto& segment : initial_fragment.plan().segments())
-                {
-                    *out_command.mutable_plan()->add_segments() = segment;
-                }
-            }
-
-            // Loop through fragments and all the waypoints in each
-            for (const auto fragment : track_command_fragments.at(input_command_fragment.time()))
-            {
-                for (int goal_index = 0; goal_index < fragment.second.plan().goal_size();
-                     goal_index++)
-                {
-                    protobuf::MissionPlan::Goal* goal = out_command.mutable_plan()->add_goal();
-                    if (fragment.second.plan().goal(goal_index).has_name())
-                    {
-                        goal->set_name(fragment.second.plan().goal(goal_index).name());
-                    }
-                    if (fragment.second.plan().goal(goal_index).has_task())
-                    {
-                        *goal->mutable_task() = fragment.second.plan().goal(goal_index).task();
-                    }
-                    *goal->mutable_location() = fragment.second.plan().goal(goal_index).location();
-                }
-                glog.is_debug2() && glog << "fragment: " << fragment.second.DebugString()
-                                         << std::endl;
-            }
-            return true;
-        }
-        return false;
-    }
-    return false;
 }
 
 // To determine no forward progress:

@@ -320,6 +320,14 @@
     * optional SubsurfaceCurrentVector subsurface_current
       * required double velocity
       * required double heading
+    * optional bool motor_temperature_high
+      * Description: The pre-dive motor temperature check timed out with the motor still hot
+    * optional bool shallow_dive
+      * Description: A bottom dive whose depth achieved was less than the mission manager's shallow_dive_depth
+    * optional double motor_temperature
+      * Description: The last settled motor thermistor reading before the dive (celsius); absent if the pre-dive check had none
+    * optional bool still_submerged_after_retries
+      * Description: The bot was still under water after the most time in POWERED_ASCENT that REACQUIRE_GPS allows, so it went on waiting for GPS
   * optional DriftPacket drift
     * optional int32 drift_duration
     * optional EstimatedDrift estimated_drift
@@ -339,15 +347,49 @@
   * optional double speed_over_ground
   * optional double heading_or_cog
 
-### Group: hub2hub_data
+### Group: hub2hub_command
 
-* Hub2HubData
+* Hub2HubCommand
   * required uint32 hub_id
   * required uint64 time
+  * optional string mission_name
+  * oneof contents
+    * Command command_for_bot
+    * CommandCommsResult command_comms_result
+
+### Group: hub2hub_status
+
+* Hub2HubStatus
+  * required uint32 hub_id
+  * required uint64 time
+  * optional Link bot_link
   * oneof contents
     * BotStatus bot_status
-    * TaskPacket task_packet
-    * Command command_for_bot
+    * HubStatus hub_status
+
+### Group: hub2hub_task_packet
+
+* Hub2HubTaskPacket
+  * required uint32 hub_id
+  * required uint64 time
+  * optional Link bot_link
+  * required TaskPacket task_packet
+
+### Group: hub2hub_active_mission
+
+* Hub2HubActiveMission
+  * required uint32 hub_id
+  * required Command command
+  * optional string mission_name
+  * required uint64 command_time
+
+### Group: hub2hub_active_mission_summary
+
+* Hub2HubActiveMissionSummary
+  * required uint32 hub_id
+  * repeated ActiveMission active_mission
+    * required uint32 bot_id
+    * required uint64 command_time
 
 ### Group: engineering_command
 
@@ -1069,6 +1111,11 @@
       * required float fifteen_min
     * optional int32 num_processes
     * optional int32 num_processors
+    * *This section written by Claude*
+    * optional CPUPressure cpu_pressure
+      * required float avg10
+      * required float avg60
+      * required float avg300
   * optional Memory memory
     * required Information ram 
       * required uint64 total
@@ -1245,12 +1292,14 @@
   * WARNING__SYSTEM__DATA_DISK_SPACE_LOW = 506
   * WARNING__NOT_RESPONDING__JAIABOT_RPM_LISTENER = 600
   * WARNING__NOT_RESPONDING__JAIABOT_ARDUINO_MOTOR_TEMP = 601
+  * WARNING__MOTOR_THERMISTOR_FAULT = 602
   * WARNING__MISSION__INFEASIBLE_MISSION__TRANSIT_MUST_HAVE_A_GOAL = 700
   * WARNING__MISSION__INFEASIBLE_MISSION__TRANSIT_CANNOT_RECOVER_AT_FINAL_GOAL_WITHOUT_A_GOAL = 701
   * WARNING__MISSION__INFEASIBLE_MISSION__MUST_HAVE_RECOVERY_LOCATION_IF_NOT_RECOVERING_AT_FINAL_GOAL = 702
   * WARNING__MISSION__INFEASIBLE_MISSION__MINIMUM_BOTTOM_DEPTH_REACHED = 703
   * WARNING__MISSION__INFEASIBLE_MISSION__GOAL_DESIRED_DEPTH_EXCEEDED_MAX = 704
   * WARNING__VEHICLE__NO_FORWARD_PROGRESS = 705
+  * WARNING__VEHICLE__MOTOR_TEMPERATURE_HIGH = 706
   * WARNING__MISSION__DATA_OFFLOAD_FAILED = 720
   * WARNING__MISSION__DATA__GPS_FIX_DEGRADED = 721
   * WARNING__MISSION__DATA_PRE_OFFLOAD_FAILED = 722

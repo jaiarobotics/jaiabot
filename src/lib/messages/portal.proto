@@ -46,4 +46,18 @@ message PortalToClientMessage
     optional CommandCommsResult command_comms_result = 8;
 
     optional Command remote_command = 9;
+
+    // every bot's, sent whenever they change, so it replaces what a client holds
+    optional ActiveMissionPlans active_mission_plans = 10;
+}
+
+// The latest MISSION_PLAN sent to each bot, from this hub or another
+message ActiveMissionPlans
+{
+    repeated Command command = 1;
+}
+
+// Asks hub_manager to publish its ActiveMissionPlans
+message QueryActiveMissionPlans
+{
 }

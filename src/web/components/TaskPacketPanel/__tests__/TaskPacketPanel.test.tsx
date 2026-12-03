@@ -32,3 +32,78 @@ test("Shows the task packet's start and end as month/day/year", () => {
     expect(screen.getByText("10:21 10/29/2026")).toBeInTheDocument();
     expect(screen.getByText("10:25 10/29/2026")).toBeInTheDocument();
 });
+
+test("Shows the dive's motor temperature and whether it was flagged as motor hot or shallow", () => {
+    const startMicros = new Date(2026, 10, 30, 9, 0).getTime() * 1_000;
+    const taskPacket = {
+        bot_id: 1,
+        start_time: startMicros,
+        end_time: startMicros + 60_000_000,
+        dive: {
+            depth_achieved: 0.6,
+            dive_rate: 0.2,
+            bottom_dive: false,
+            motor_temperature_high: true,
+            motor_temperature: 117.4,
+            shallow_dive: true,
+        },
+    } as unknown as TaskPacket;
+    const taskPackets = { getTaskPacket: () => taskPacket } as unknown as TaskPackets;
+
+    render(
+        <TaskPacketPanel
+            taskPackets={taskPackets}
+            selectedTaskPacket={{ botID: 1, startTime: startMicros, type: MapFeatureTypes.DIVE }}
+        />,
+    );
+
+    expect(screen.getByText("Motor Temp:").nextSibling).toHaveTextContent("117 °C");
+    expect(screen.getByText("Motor Hot:").nextSibling).toHaveTextContent("Yes");
+    expect(screen.getByText("Shallow Dive:").nextSibling).toHaveTextContent("Yes");
+    expect(screen.getByText("Bottom Dive:").nextSibling).toHaveTextContent("No");
+});
+
+test("Shows a dive without a motor temperature reading as not measured", () => {
+    const startMicros = new Date(2026, 10, 30, 9, 0).getTime() * 1_000;
+    const taskPacket = {
+        bot_id: 1,
+        start_time: startMicros,
+        end_time: startMicros + 60_000_000,
+        dive: { depth_achieved: 3, dive_rate: 0.2, bottom_dive: true },
+    } as unknown as TaskPacket;
+    const taskPackets = { getTaskPacket: () => taskPacket } as unknown as TaskPackets;
+
+    render(
+        <TaskPacketPanel
+            taskPackets={taskPackets}
+            selectedTaskPacket={{ botID: 1, startTime: startMicros, type: MapFeatureTypes.DIVE }}
+        />,
+    );
+
+    expect(screen.getByText("Motor Temp:").nextSibling).toHaveTextContent("Not measured");
+});
+
+test("Shows whether the bot was still under water after its powered ascents", () => {
+    const startMicros = new Date(2026, 9, 29, 10, 21).getTime() * 1_000;
+    const taskPacket = {
+        bot_id: 1,
+        start_time: startMicros,
+        end_time: startMicros,
+        dive: {
+            depth_achieved: 6.6,
+            dive_rate: 1.3,
+            bottom_dive: true,
+            still_submerged_after_retries: true,
+        },
+    } as unknown as TaskPacket;
+    const taskPackets = { getTaskPacket: () => taskPacket } as unknown as TaskPackets;
+
+    render(
+        <TaskPacketPanel
+            taskPackets={taskPackets}
+            selectedTaskPacket={{ botID: 1, startTime: startMicros, type: MapFeatureTypes.DIVE }}
+        />,
+    );
+
+    expect(screen.getByText("Stuck Under Water:").nextSibling).toHaveTextContent("Yes");
+});

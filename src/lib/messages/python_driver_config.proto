@@ -60,6 +60,22 @@ message PressureDriver
     optional int32 data_timeout_seconds = 90 [default = 60];
 }
 
+// jaiabot_pressure_inject.py publishes readings straight onto pressure_temperature, bypassing
+// the pressure driver, to test how the rest of the bot handles a bad one in simulation.
+message PressureInject
+{
+    optional goby.middleware.protobuf.AppConfig app = 1;
+    optional goby.zeromq.protobuf.InterProcessPortalConfig interprocess = 2;
+
+    // decibar relative to the surface, as the driver publishes it
+    required double pressure_raw = 10;
+    optional double temperature = 11 [default = 15];
+    optional PressureDriver.SensorType sensor_type = 12 [default = BAR30];
+    optional uint32 count = 13 [default = 1];
+    // faster than the driver's 10 Hz makes the injected readings the majority
+    optional double frequency = 14 [default = 10];
+}
+
 message IMUDriver
 {
     optional goby.middleware.protobuf.AppConfig app = 1;
