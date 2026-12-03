@@ -354,6 +354,7 @@ def reboot_bot(jaia_request):
 3. **Thread safety**: Always use `with common.shared_data.data_lock:` when reading/writing shared data
 4. **Return a response**: Always return an `APIResponse` with your result field populated
 5. **Handle targets**: Check if `target.all` is set, or process specific `target.bots`/`target.hubs`
+6. **GET is opt-in**: A new action is refused over GET. If it only reads, add it to `READ_ONLY_ACTIONS` in `src/python/pyjaia/src/pyjaia/rest_api_methods.py`
 
 **Common Patterns:**
 
@@ -397,8 +398,8 @@ And in `test/long_api_test.py`:
 ```python
 # Test the URL-based format
 run_request(
-    "/jaia/v1/reboot_bot/b1",
-    {"force": True},
+    "/reboot_bot/b1",
+    post_json={"force": True},
     expected_response_subset={
         "reboot_bot_result": {"success": True}
     }
@@ -447,10 +448,9 @@ curl -X POST http://localhost:9092/jaia/v1 \
 curl -X POST http://localhost:9092/jaia/v1/reboot_bot/b1 \
   -H "Content-Type: application/json" \
   -d '{"force": true}'
-
-# Or even simpler with GET (for simple actions)
-curl "http://localhost:9092/jaia/v1/reboot_bot/b1?force=true"
 ```
+
+`reboot_bot` changes state, so it can't be sent with GET (see [GET serves only queries](#get-serves-only-queries)).
 
 ### 📚 Learn by Example
 
@@ -522,8 +522,21 @@ curl -X POST http://localhost:9092/jaia/v1/command/b1,b2 \
   -d '{"type": "STOP"}'
 
 # GET with query params (for simple types)
-curl "http://localhost:9092/jaia/v1/status/all?bot=1"
+curl "http://localhost:9092/jaia/v1/task_packets/b1?start_time=1722797666581176"
 ```
+
+#### GET serves only queries
+
+GET is accepted only for actions that change nothing: `status`, `metadata`,
+`engineering_status`, `task_packets`, `missions`, `depth_contours`, and `record_query`
+with `list` or `get_name`. Any other action (commands, `take_control`,
+`task_packet_include`, `download_ctd_profiles`, saving or deleting a record) answers a
+GET with `API_ERROR__ACTION_REQUIRES_JSON_POST_DATA`; POST it as JSON instead.
+
+Every POST must be JSON (`Content-Type: application/json`); any other content type is
+refused with HTTP 415. Both rules keep a web page in the operator's browser from making
+the hub act: a browser sends a GET, or a form or text POST, to another site without
+asking, but not a JSON POST.
 
 **Target Syntax:**
 
@@ -573,6 +586,7 @@ The API returns these error codes (defined in `rest_api.proto`):
 | --------------------------------------------- | ------------------------------- |
 | `API_ERROR__UNSUPPORTED_API_VERSION`          | Wrong version (use v1)          |
 | `API_ERROR__INVALID_ACTION`                   | Action doesn't exist            |
+| `API_ERROR__ACTION_REQUIRES_JSON_POST_DATA`   | Action must be POSTed as JSON   |
 | `API_ERROR__COULD_NOT_PARSE_API_REQUEST_JSON` | Malformed JSON                  |
 | `API_ERROR__REQUEST_NOT_INITIALIZED`          | Missing required fields         |
 | `API_ERROR__INVALID_TARGET`                   | Invalid bot/hub ID              |

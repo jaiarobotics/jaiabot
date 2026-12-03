@@ -2,6 +2,7 @@ import jaiabot.messages.rest_api_pb2
 import google.protobuf.json_format
 from google.protobuf.descriptor import *
 import pyjaia.monkey_patches.protobuf
+from pyjaia.rest_api_methods import READ_ONLY_ACTIONS, allowed_over_get
 import json
 from dataclasses import *
 from typing import *
@@ -74,9 +75,9 @@ def generate():
     document.content = """
 The Jaia REST API provides a way to query and command a JaiaBot fleet via web URL endpoints. These endpoints are directly generated from the APIRequest Protobuf message for input and APIResponse for output ([jaiabot/src/lib/messages/rest_api.proto](https://github.com/jaiarobotics/jaiabot/blob/3.y/src/lib/messages/rest_api.proto)). For information on units, look at the [DCCL extensions](https://libdccl.org/4.0/md_src_2doc_2markdown_2page02__idl.html#autotoc_md16) in the source Protobuf files (generally [jaiabot/src/lib/messages/jaia_dccl.proto](https://github.com/jaiarobotics/jaiabot/blob/3.y/src/lib/messages/jaia_dccl.proto)). An APIResponse will not be returned for queries of text or binary files. The file contents will be the body of the response.
 
-It accepts GET requests for the subset of requests that only have singular (non-repeated) non-recursive (no submessages) data. This is generally suitable for simple requests (e.g. STOP all bots, query status, etc) but not for more complicated MISSION_PLAN type commands.
+It accepts GET only for queries that change nothing on the hub (""" + ", ".join(f"`{action}`" for action in READ_ONLY_ACTIONS) + """, the last only to list or get records), and only for singular (non-repeated) non-recursive (no submessages) data. Anything else, including every command, is answered with `API_ERROR__ACTION_REQUIRES_JSON_POST_DATA`: a web page open in the operator's browser can make the browser send a GET to the hub, but not a JSON POST.
 
-It also accepts POST for all requests, using JSON (which is required for the more complicated messages).
+It accepts POST for all requests. The POST data must be JSON (`Content-Type: application/json`); any other content type is refused with HTTP status 415.
 
 The API has no key of its own. On a CloudHub it is reached through the authentication front end, which grants a client in the `rest_api_read` group the read-only actions (`status`, `metadata`, `task_packets`, `missions`) and one in `rest_api_all` everything under `/jaia`. Both are one-factor, so a password is enough for an unattended client; see "Coming from `api_key`" in `src/web/rest_api/README.md`.
 
@@ -151,7 +152,7 @@ See the action documentation below for more details.
         response_section
     ]
 
-    return document.text()
+    return document.text() + "\n*This documentation partially produced by LLM AI*\n"
 
 def generate_request_section(action: str):
     field = jaiabot.messages.rest_api_pb2.APIRequest.DESCRIPTOR.fields_by_name[action]
@@ -162,7 +163,7 @@ def generate_request_section(action: str):
 
     section = Section(title=f"{action} (request)", content=content)
     section.add_subsections(generate_parameter_section(action, section.title))
-    if field.type in (google.protobuf.descriptor.FieldDescriptor.TYPE_BOOL, google.protobuf.descriptor.FieldDescriptor.TYPE_MESSAGE):
+    if allowed_over_get(action) and field.type in (google.protobuf.descriptor.FieldDescriptor.TYPE_BOOL, google.protobuf.descriptor.FieldDescriptor.TYPE_MESSAGE):
         section.add_subsections(generate_simple_variant(action, section.title))
     section.add_subsections(generate_full_variant(action, section.title))
 
@@ -286,7 +287,7 @@ def generate_simple_variant(action, parent):
             presence = field.GetOptions().Extensions[jaiabot.messages.option_extensions_pb2.field].rest_api.presence
             if presence != jaiabot.messages.option_extensions_pb2.RestAPI.GUARANTEED:
                 continue
-            elif field.is_repeated:
+            elif field.is_repeated or not allowed_over_get(action, [field.name]):
                 continue
             elif field.cpp_type == field.CPPTYPE_INT32:
                 get_vars[field.name] = '<INT32>'
