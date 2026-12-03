@@ -10,4 +10,5 @@ export enum OpenLayersColors {
     MEASURE_LINE = "white",
     DETOUR = "orange",
     BLOCKED = "#cc0505",
+    NEEDS_REVIEW = "yellow",
 }
