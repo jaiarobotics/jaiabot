@@ -54,7 +54,14 @@ struct Trail
         this->interprocess().publish<groups::mission_ivp_behavior_update>(update);
     }
 
-    using local_reactions = boost::mpl::list<>;
+    void battery_level_reaction(const EvBatteryLevel& ev)
+    {
+        context<InMission>().start_battery_protocol(ev.battery_level);
+    }
+
+    using local_reactions =
+        boost::mpl::list<boost::statechart::in_state_reaction<EvBatteryLevel, Trail,
+                                                              &Trail::battery_level_reaction>>;
 
     using reactions =
         typename boost::mpl::copy<local_reactions,

@@ -197,6 +197,66 @@ struct InMission
 
     bool is_pam_recording() const { return is_pam_recording_; }
 
+    BatteryLevel battery_protocol_level() const { return battery_protocol_level_; }
+    void set_battery_protocol_level(BatteryLevel level) { battery_protocol_level_ = level; }
+
+    void start_battery_protocol(BatteryLevel battery_level)
+    {
+        glog.is_debug1() && glog << "start_battery_protocol called with battery level: "
+                                 << static_cast<int>(battery_level) << std::endl;
+
+        jaiabot::protobuf::MissionPlan::BatteryProtocol battery_protocol;
+
+        switch (battery_level)
+        {
+            case BatteryLevel::CRITICAL:
+                if (machine().mission_plan().has_critically_low_battery_protocol())
+                {
+                    battery_protocol = machine().mission_plan().critically_low_battery_protocol();
+                }
+                else
+                {
+                    battery_protocol.set_action(protobuf::MissionPlan::BatteryProtocol::NONE);
+                }
+                break;
+
+            case BatteryLevel::VERY_LOW:
+                if (machine().mission_plan().has_very_low_battery_protocol())
+                {
+                    battery_protocol = machine().mission_plan().very_low_battery_protocol();
+                }
+                else
+                {
+                    battery_protocol.set_action(protobuf::MissionPlan::BatteryProtocol::NONE);
+                }
+                break;
+
+            case BatteryLevel::NORMAL:
+                glog.is_debug1() && glog << "  Battery level normal, not starting battery protocol"
+                                         << std::endl;
+                return;
+
+            default:
+                glog.is_debug1() &&
+                    glog << "  Received unknown battery level, not starting battery protocol"
+                         << std::endl;
+                return;
+        }
+
+        if (battery_protocol.action() == protobuf::MissionPlan::BatteryProtocol::NONE)
+        {
+            glog.is_debug1() &&
+                glog << "  Battery protocol action is NONE, not starting battery protocol"
+                     << std::endl;
+            return;
+        }
+
+        glog.is_debug1() && glog << "  Starting battery protocol: "
+                                 << battery_protocol.ShortDebugString() << std::endl;
+
+        post_event(EvStartBatteryProtocol(battery_protocol, battery_level));
+    }
+
     using reactions = boost::mpl::list<
         boost::statechart::transition<EvNewMission, in_mission::underway::Replan>,
         boost::statechart::transition<EvRecovered, PostDeployment>,
@@ -229,6 +289,7 @@ struct InMission
     int active_seg_index_{0};
     int repeat_index_{0};
     bool mission_complete_{false};
+    BatteryLevel battery_protocol_level_{BatteryLevel::NORMAL};
     bool use_heading_constant_pid_{false};
     bool is_pam_recording_{false};
 };
