@@ -8,3 +8,6 @@ add_test(NAME jaiabot_test_hub_mission_name COMMAND jaiabot_test_hub_mission_nam
 
 add_executable(jaiabot_test_hub_latest_status_times latest_status_times.cpp)
 add_test(NAME jaiabot_test_hub_latest_status_times COMMAND jaiabot_test_hub_latest_status_times)
+
+add_executable(jaiabot_test_hub_log_transfer_scheduler log_transfer_scheduler.cpp)
+add_test(NAME jaiabot_test_hub_log_transfer_scheduler COMMAND jaiabot_test_hub_log_transfer_scheduler)

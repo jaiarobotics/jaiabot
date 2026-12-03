@@ -47,6 +47,7 @@
 #include "jaiabot/comms/comms.h"
 #include "jaiabot/comms/dccl_time.h"
 #include "jaiabot/comms/mission_plan_fragments.h"
+#include "jaiabot/data_offload/pull_trigger.h"
 #include "jaiabot/groups.h"
 #include "jaiabot/health/health.h"
 #include "jaiabot/hub/active_mission_plans.h"
@@ -61,6 +62,7 @@
 #include "jaiabot/messages/link.pb.h"
 #include "jaiabot/messages/mission.pb.h"
 #include "jaiabot/utils/ip.h"
+#include "log_transfers.h"
 
 using goby::glog;
 namespace si = boost::units::si;
@@ -213,15 +215,20 @@ class HubManager : public ApplicationBase
                                                   boost::units::si::seconds};
 
     // data offload
-    // track bot going into DataOffload state, from the statuses this hub hears itself
-    std::map<int, protobuf::MissionState> latest_bot_mission_state_;
+    jaiabot::data_offload::PullTrigger offload_trigger_{
+        cfg().hub_id(), std::chrono::seconds(cfg().data_offload_wifi_freshness_seconds()),
+        std::chrono::seconds(60)};
     std::deque<int> bots_pending_data_offload_;
     std::unique_ptr<std::thread> offload_thread_;
     int current_offload_bot_id_{0};
     // used by offload_thread_
     std::atomic<bool> offload_success_{false};
+    std::atomic<bool> offload_lock_busy_{false};
+    std::atomic<bool> offload_waiting_for_other_hub_{false};
     std::atomic<bool> offload_complete_{false};
     std::atomic<uint32_t> data_offload_percentage_{0};
+
+    LogTransfers log_transfers_{cfg()};
 
     // map GPSD device name to contact ID
     struct Contact
@@ -1036,9 +1043,19 @@ void jaiabot::apps::HubManager::loop()
             latest_hub_status_.mutable_bot_offload()->add_bots_pending(bot_id);
         }
 
-        if (offload_complete_)
+        if (offload_complete_ && offload_lock_busy_)
         {
             offload_thread_->join();
+            glog.is_verbose() && glog << group("main") << "Bot " << current_offload_bot_id_
+                                      << " is still being copied by another hub; will try again"
+                                      << std::endl;
+            offload_trigger_.lock_busy(current_offload_bot_id_);
+            offload_thread_.reset();
+        }
+        else if (offload_complete_)
+        {
+            offload_thread_->join();
+            offload_trigger_.reported(current_offload_bot_id_, std::chrono::steady_clock::now());
             protobuf::Command command;
             command.set_bot_id(current_offload_bot_id_);
             // JCC sends timestamps unwarped, so do the same to avoid sending "newer" timestamp than future JCC command
@@ -1059,6 +1076,9 @@ void jaiabot::apps::HubManager::loop()
         }
     }
 
+    log_transfers_.poll(offload_thread_ || !bots_pending_data_offload_.empty());
+    log_transfers_.populate(latest_hub_status_);
+
     if (last_health_report_time_ + std::chrono::seconds(cfg().health_report_timeout_seconds()) <
         goby::time::SteadyClock::now())
     {
@@ -1078,6 +1098,16 @@ void jaiabot::apps::HubManager::loop()
 
     latest_hub_status_.clear_active_link();
     for (auto link : active_links_) { latest_hub_status_.add_active_link(link); }
+
+    latest_hub_status_.clear_bot_offload_waiting_for_wifi();
+    for (int bot_id : offload_trigger_.waiting_for_wifi())
+        latest_hub_status_.add_bot_offload_waiting_for_wifi(bot_id);
+    latest_hub_status_.clear_bot_offload_waiting_for_other_hub();
+    std::set<int> waiting_for_other_hub = offload_trigger_.waiting_for_other_hub();
+    if (offload_thread_ && offload_waiting_for_other_hub_)
+        waiting_for_other_hub.insert(current_offload_bot_id_);
+    for (int bot_id : waiting_for_other_hub)
+        latest_hub_status_.add_bot_offload_waiting_for_other_hub(bot_id);
 
     if (latest_hub_status_.IsInitialized())
     {
@@ -1160,6 +1190,12 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
         bot_status_link_last_received_[dccl_nav.bot_id()][dccl_nav.link()] =
             goby::time::SystemClock::now<goby::time::MicroTime>();
 
+    if (!from_other_hub && dccl_nav.has_link() && dccl_nav.link() == protobuf::LINK_WIFI)
+    {
+        log_transfers_.heard_on_wifi(dccl_nav.bot_id());
+        offload_trigger_.heard_on_wifi(dccl_nav.bot_id(), std::chrono::steady_clock::now());
+    }
+
     if (prev_times.count(dccl_nav.time()))
     {
         glog.is_debug1() && glog << group("bot_status") << "Repeat Bot Status received on link: "
@@ -1234,24 +1270,20 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
     if (dccl_nav.has_sensor_depth())
         node_status.mutable_global_fix()->set_depth_with_units(dccl_nav.sensor_depth_with_units());
 
-    // check for data offload
-    // Only the hub that hears the bot itself can reach it to offload; another hub's attempt would
-    // fail and tell the bot so, even when this one succeeds
-    if (!from_other_hub)
+    // pull the bot's logs only if it lists this hub as a commanding hub still to copy them
     {
-        auto previous_mission_state = latest_bot_mission_state_.count(dccl_nav.bot_id())
-                                          ? latest_bot_mission_state_.at(dccl_nav.bot_id())
-                                          : protobuf::PRE_DEPLOYMENT__STARTING_UP;
-
-        if (dccl_nav.mission_state() == protobuf::POST_DEPLOYMENT__DATA_OFFLOAD &&
-            previous_mission_state != protobuf::POST_DEPLOYMENT__DATA_OFFLOAD)
+        const int bot_id = dccl_nav.bot_id();
+        const bool busy = (offload_thread_ && current_offload_bot_id_ == bot_id) ||
+                          std::count(bots_pending_data_offload_.begin(),
+                                     bots_pending_data_offload_.end(), bot_id);
+        if (offload_trigger_.on_status(bot_id, dccl_nav.data_offload_hub(),
+                                       cfg().use_localhost_for_data_offload(), busy,
+                                       std::chrono::steady_clock::now()))
         {
-            glog.is_debug1() && glog << group("main") << "Queuing offload for bot "
-                                     << dccl_nav.bot_id() << std::endl;
-            bots_pending_data_offload_.push_back(dccl_nav.bot_id());
+            glog.is_debug1() && glog << group("main") << "Queuing offload for bot " << bot_id
+                                     << std::endl;
+            bots_pending_data_offload_.push_back(bot_id);
         }
-
-        latest_bot_mission_state_[dccl_nav.bot_id()] = dccl_nav.mission_state();
     }
 
     if (rewarped_dccl_nav_time > known_bots_[dccl_nav.bot_id()])
@@ -1507,7 +1539,9 @@ void jaiabot::apps::HubManager::handle_command(const jaiabot::protobuf::Command&
     }
 
     auto command = input_command;
-    command.set_from_hub_id(cfg().hub_id());
+    // a relayed command keeps the hub it came from, so the bot knows which hub asked
+    if (!from_other_hub || !command.has_from_hub_id())
+        command.set_from_hub_id(cfg().hub_id());
     if (command.plan().has_mission_name())
         command.mutable_plan()->set_mission_name(
             jaiabot::hub::fit_mission_name(command.plan().mission_name()));
@@ -1679,11 +1713,14 @@ void jaiabot::apps::HubManager::start_dataoffload(int bot_id)
         bot_ip = "127.0.0.1";
 
     std::string offload_command = cfg().data_offload_script() + " " + cfg().log_staging_dir() +
-                                  " " + cfg().log_offload_dir() + " " + bot_ip + " 2>&1";
+                                  " " + cfg().log_offload_dir() + " " + bot_ip + " " +
+                                  std::to_string(cfg().data_offload_lock_wait_seconds()) + " 2>&1";
 
     // Reset before the thread starts, as loop() checks offload_complete_ as soon as it exists
     offload_complete_ = false;
     offload_success_ = false;
+    offload_lock_busy_ = false;
+    offload_waiting_for_other_hub_ = false;
     data_offload_percentage_ = 0;
 
     auto offload_func = [this, offload_command]()
@@ -1707,6 +1744,12 @@ void jaiabot::apps::HubManager::start_dataoffload(int bot_id)
                 glog.is_debug1() && glog << std::string(buffer.begin(), buffer.begin() + bytes_read)
                                          << std::flush;
                 stdout.append(buffer.begin(), buffer.begin() + bytes_read);
+
+                const auto waiting = stdout.rfind(jaiabot::data_offload::lock_waiting_marker);
+                const auto copying = stdout.rfind(jaiabot::data_offload::lock_acquired_marker);
+                offload_waiting_for_other_hub_ =
+                    waiting != std::string::npos &&
+                    (copying == std::string::npos || waiting > copying);
 
                 // Check if the line contains progress information
                 std::string percent_complete_str = "";
@@ -1750,6 +1793,8 @@ void jaiabot::apps::HubManager::start_dataoffload(int bot_id)
                         int exit_status = WEXITSTATUS(status);
                         if (exit_status == 0)
                             offload_success_ = true;
+                        else if (exit_status == jaiabot::data_offload::lock_busy_exit_code)
+                            offload_lock_busy_ = true;
                         else
                             glog.is_warn() &&
                                 glog << group("main")

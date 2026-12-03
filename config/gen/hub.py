@@ -306,8 +306,10 @@ elif common.app == 'goby_logger':
                                      interprocess_block = interprocess_common,
                                      goby_logger_dir=log_file_dir,
                                      goby_logger_group_regex=logger.group_regex,
-                                     log_on_startup=log_on_startup))
+                                     log_on_startup=log_on_startup,
+                                     secondary_log_block=''))
 elif common.app == 'jaiabot_hub_manager':
+    os.makedirs(common.hub_log_minimal_dir, exist_ok=True)
     print(config.template_substitute(templates_dir+'/hub/jaiabot_hub_manager.pb.cfg.in',
                                      app_block=app_common,
                                      interprocess_block = interprocess_common,
@@ -316,6 +318,10 @@ elif common.app == 'jaiabot_hub_manager':
                                      fleet_id=fleet_id,
                                      bot_log_staging_dir=common.bot_log_staging_dir,
                                      hub_log_offload_dir=common.hub_log_offload_dir,
+                                     hub_log_minimal_dir=common.hub_log_minimal_dir,
+                                     bot_log_dir=common.jaia_log_dir + '/bot',
+                                     minimal_log_sync=config.read_pb_cfg_block('/etc/jaiabot/minimal_log_sync.pb.cfg', 'minimal_log_sync'),
+                                     cloudhub_upload=config.read_pb_cfg_block('/etc/jaiabot/cloudhub_upload.pb.cfg', 'cloudhub_upload'),
                                      # if we're using localhost for wifi comms, use it for data offload as well
                                      use_localhost_for_data_offload=(common.comms.wifi_ip_addr(node_id, node_id, fleet_id, hub_id) == '127.0.0.1'),
                                      vfleet_shutdown_times=vfleet_shutdown_times,

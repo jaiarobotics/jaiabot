@@ -5,4 +5,8 @@ export interface Log {
     timestamp: number;
     duration: number;
     size: number;
+    minimal: boolean;
+    pairedLog: string | null;
+    h5Available: boolean;
+    conversionError: string | null;
 }

@@ -18,6 +18,8 @@ import traceback
 # Jaia packages
 from pyjaia import jaialog_store
 from pyjaia.jaialog_store import moos_messages
+from pyjaia.jaialog_store.log_conversion import ConversionError, DEFAULT_MINIMAL_CONVERSION_INTERVAL
+from pyjaia.jaialog_store.log_export import ExportError
 
 
 l = logging.getLogger(os.path.basename(__file__))
@@ -46,6 +48,12 @@ def JSONErrorResponse(msg):
 app = Flask(__name__)
 
 """Error handling:  if an exception occurs during any of these requests, return a JSON error response"""
+@app.errorhandler(ConversionError)
+@app.errorhandler(ExportError)
+@app.errorhandler(ValueError)
+def handle_expected_exception(e):
+    return JSONErrorResponse(str(e))
+
 @app.errorhandler(Exception)
 def handle_http_exception(e):
     l.error(f'Exception: {traceback.format_exc()}')
@@ -162,7 +170,7 @@ def getMOOSMessages():
     if log_names is None:
         return JSONErrorResponse("Missing log filename")
 
-    return Response(moos_messages.get_moos_messages(log_names, t_start, t_end), mimetype='text/csv')
+    return Response(moos_messages.get_moos_messages(jaialogStore.h5PathsForLogs(log_names), t_start, t_end), mimetype='text/csv')
 
 
 @app.route('/jdv/depth-contours', methods=['GET'])
@@ -207,6 +215,51 @@ def getH5():
     return Response(jaialogStore.getH5File(logName), mimetype='application/x-hdf', headers=headers)
 
 
+@app.route('/jdv/streams', methods=['GET'])
+def getStreams():
+    '''The streams in a log, with their entry counts and sizes'''
+    logName = request.args.get('log')
+
+    if logName is None:
+        return JSONErrorResponse("Missing log filename")
+
+    return JSONResponse(jaialogStore.getStreams(logName))
+
+
+@app.route('/jdv/extract', methods=['POST'])
+def getExtract():
+    '''Download an extract of a log, holding only the selected streams
+
+    JSON body: {"log": str, "streams": [{"group": str, "type": str}], "maxFrequency": float or null, "format": "HDF5" | "CSV" | "GOBY"}
+    '''
+    body = request.json or {}
+    logName = body.get('log')
+
+    if logName is None:
+        return JSONErrorResponse("Missing log filename")
+
+    streams = [(str(stream['group']), str(stream['type'])) for stream in body.get('streams', [])]
+    maxFrequency = body.get('maxFrequency')
+    if maxFrequency is not None:
+        maxFrequency = float(maxFrequency)
+
+    extract = jaialogStore.buildExtract(logName, streams, maxFrequency, str(body.get('format', 'HDF5')))
+
+    def generate():
+        try:
+            with open(extract.path, 'rb') as extract_file:
+                while chunk := extract_file.read(1 << 20):
+                    yield chunk
+        finally:
+            extract.cleanup()
+
+    headers = {
+        'Content-Disposition': f'attachment; filename={extract.filename}',
+        'Content-Length': str(extract.path.stat().st_size),
+    }
+    return Response(generate(), mimetype=extract.mimetype, headers=headers)
+
+
 @app.route('/jdv/ubx', methods=['GET'])
 def getUBX():
     '''Download a UBX file'''
@@ -228,6 +281,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("-p", dest='port', type=int, default=40010, help="Port to serve the jaiabot_data_vision interface")
     parser.add_argument("-d", dest="directory", type=str, default="/var/log/jaiabot/bot_offload", help="Path to find the goby / h5 files")
+    parser.add_argument("-m", dest="minimalDirectory", type=str, default="/var/log/jaiabot/bot_minimal", help="Path to find the minimal goby / h5 files synced from the bots")
+    parser.add_argument("--minimal_conversion_interval", type=float, default=DEFAULT_MINIMAL_CONVERSION_INTERVAL, help="Minimum time (seconds) between conversions to HDF5 of a growing minimal log")
     parser.add_argument("-l", dest='logLevel', type=str, default='WARNING', help="Logging level (CRITICAL, ERROR, WARNING, INFO, DEBUG)")
     parser.add_argument("-a", dest="appRoot", type=str, default="../../../../build/web_dev/jdv", help="Location from which to serve web app")
     args = parser.parse_args()
@@ -235,6 +290,7 @@ if __name__ == '__main__':
     # Setup logging module
     logLevel = logging.getLevelName(args.logLevel.upper())
     print(f'==> Logging level: {args.logLevel.upper()}')
+    logging.basicConfig(level=logLevel)
     l.setLevel(logLevel)
     logging.getLogger('werkzeug').setLevel('WARN')
 
@@ -243,11 +299,18 @@ if __name__ == '__main__':
     root = args.appRoot
 
     # Setup the directory
-    jaialogStore = jaialog_store.JaialogStore(args.directory)
+    jaialogStore = jaialog_store.JaialogStore(args.directory, args.minimalDirectory, args.minimal_conversion_interval)
+
+    use_reloader = True
+
+    # With the reloader, this script also runs in a parent process that only watches for changes
+    if not use_reloader or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
+        jaialogStore.startMinimalLogConversion()
 
     # Print the URL for browser access
     l.info(f'Jaiabot Logs directory:           {os.path.abspath(args.directory)}')
+    l.info(f'Minimal logs directory:           {os.path.abspath(args.minimalDirectory)}')
     l.info(f'Application root directory:       {os.path.abspath(args.appRoot)}')
     l.info(f'Serving to:                       http://{pyjaia.utils.myip()}:{args.port}/')
 
-    app.run(host='0::0', port=args.port, debug=True)
+    app.run(host='0::0', port=args.port, debug=True, use_reloader=use_reloader)
