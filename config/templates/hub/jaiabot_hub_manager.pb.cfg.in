@@ -120,6 +120,14 @@ log_offload_dir: "$hub_log_offload_dir"
 use_localhost_for_data_offload: $use_localhost_for_data_offload
 ctd_offload_script: "ctd-offload.sh"
 
+# Minimal logs synced from bots over Wi-Fi, and their upload to the CloudHub.
+# Change these on a hub with /etc/jaiabot/minimal_log_sync.pb.cfg and
+# /etc/jaiabot/cloudhub_upload.pb.cfg (the fields inside each block, without its braces).
+log_minimal_dir: "$hub_log_minimal_dir"
+bot_log_dir: "$bot_log_dir"
+$minimal_log_sync
+$cloudhub_upload
+
 $vfleet_shutdown_times
 
 hub_gpsd_device: "$hub_gpsd_device"
