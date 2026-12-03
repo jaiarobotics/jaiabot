@@ -84,6 +84,10 @@ message HubManager
     reserved 33, 34;
     optional bool use_localhost_for_data_offload = 35 [default = false];
     optional string ctd_offload_script = 36;
+    // each attempt waits this long for another hub's copy from the same bot to finish, then tries again
+    optional int32 data_offload_lock_wait_seconds = 120 [default = 30];
+    // a full offload starts only if this hub heard the bot on Wi-Fi within this time
+    optional int32 data_offload_wifi_freshness_seconds = 121 [default = 10];
 
     required string hub_gpsd_device = 40;  // gpsd device for hub itself
 
