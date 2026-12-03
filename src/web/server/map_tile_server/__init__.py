@@ -9,6 +9,7 @@ from rasterio.warp import transform
 from . import mime_types
 from . import geotiff
 from .utils import *
+from .map_names import InvalidMapName, validate_map_name, path_within
 from .mapnik_renderer import TileRenderer, MapnikTileRenderer
 
 logging.basicConfig()
@@ -154,10 +155,11 @@ class MapTileServer:
         if map_name == 'natural-earth':
             return self.natural_earth_renderer.render_tile(z, x, y)
         else:
-            tile_path = f'{self.tiles_directory}/{map_name}/{z}/{x}/{y}.png'
+            tile_path = self._tile_path(map_name, z, x, y)
 
             try:
-                return open(tile_path, 'rb').read()
+                with open(tile_path, 'rb') as tile_file:
+                    return tile_file.read()
             except FileNotFoundError:
                 return None
 
@@ -174,8 +176,7 @@ class MapTileServer:
         Returns:
             bool: Whether the tile exists.
         """
-        tile_path = f'{self.tiles_directory}/{map_name}/{z}/{x}/{y}.png'
-        return os.path.isfile(tile_path)
+        return os.path.isfile(self._tile_path(map_name, z, x, y))
 
 
     def put_tile(self, map_name: str, z: int, x: int, y: int, data: bytes):
@@ -188,9 +189,10 @@ class MapTileServer:
             y (int): Tile y coordinate.
             data (bytes): Binary image data in png format.
         """
-        path = os.path.join(self.tiles_directory, map_name, str(z), str(x))
-        os.makedirs(path, exist_ok=True)
-        open(f'{path}/{y}.png', 'wb').write(data)
+        tile_path = self._tile_path(map_name, z, x, y)
+        os.makedirs(os.path.dirname(tile_path), exist_ok=True)
+        with open(tile_path, 'wb') as tile_file:
+            tile_file.write(data)
 
 
     def delete_map(self, map_name: str):
@@ -199,8 +201,19 @@ class MapTileServer:
         Args:
             map_name (str): Name of the map layer to delete.
         """
-        assert(len(map_name) > 0 and len(self.tiles_directory) > 0)
-        rmtree(os.path.join(self.tiles_directory, map_name))
+        rmtree(self._map_path(self.tiles_directory, map_name))
+
+
+    def _map_path(self, directory: str, map_name: str, *parts: str) -> str:
+        return path_within(directory, validate_map_name(map_name), *parts)
+
+
+    def _tile_path(self, map_name: str, z: int, x: int, y: int) -> str:
+        return self._map_path(self.tiles_directory, map_name, str(int(z)), str(int(x)), f'{int(y)}.png')
+
+
+    def _geotiff_path(self, directory: str, map_name: str) -> str:
+        return path_within(directory, validate_map_name(map_name) + '.geotiff')
 
 
     def import_tiles(self, map_name: str, url_template: str, extent: Rectangle, min_zoom=0, max_zoom: int=19, overwrite=False):
@@ -321,8 +334,9 @@ class MapTileServer:
             geotiff_data (bytes): GeoTIFF file data.
         """
         os.makedirs(self.geotiffs_directory, exist_ok=True)
-        geotiff_path = os.path.join(self.geotiffs_directory, map_name + '.geotiff')
-        open(geotiff_path, 'wb').write(geotiff_data)
+        geotiff_path = self._geotiff_path(self.geotiffs_directory, map_name)
+        with open(geotiff_path, 'wb') as geotiff_file:
+            geotiff_file.write(geotiff_data)
 
 
     def put_map_geotiff_chunk(self, map_name: str, chunk_index: int, geotiff_chunk: bytes):
@@ -330,17 +344,19 @@ class MapTileServer:
 
         Args:
             map_name (str): Destination tileset name
+            chunk_index (int): Index of this chunk, counting from 0
             geotiff_chunk (bytes): Chunk of the GeoTIFF file to append
         """
+        chunk_index = int(chunk_index)
 
         partial_geotiff_directory = self.geotiffs_directory + '/partial/'
         os.makedirs(partial_geotiff_directory, exist_ok=True)
-        partial_geotiff_path = os.path.join(partial_geotiff_directory, map_name + '.geotiff')
+        partial_geotiff_path = self._geotiff_path(partial_geotiff_directory, map_name)
 
 
         if len(geotiff_chunk) == 0:
             l.warning(f'GeoTIFF file upload complete: {map_name}')
-            complete_geotiff_path = os.path.join(self.geotiffs_directory, map_name + '.geotiff')
+            complete_geotiff_path = self._geotiff_path(self.geotiffs_directory, map_name)
             os.rename(partial_geotiff_path, complete_geotiff_path)
             return
         else:
@@ -349,7 +365,8 @@ class MapTileServer:
             else:
                 mode = 'ab' # append to file
             l.warning(f'Appending {len(geotiff_chunk)} to {partial_geotiff_path}')
-            open(partial_geotiff_path, mode).write(geotiff_chunk)
+            with open(partial_geotiff_path, mode) as partial_geotiff_file:
+                partial_geotiff_file.write(geotiff_chunk)
 
 
     def get_free_disk_space(self):

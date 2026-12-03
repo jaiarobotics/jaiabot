@@ -17,6 +17,12 @@ web_mercator: rasterio.crs.CRS = rasterio.crs.CRS.from_epsg(3857)
 web_mercator_size = 20037508.34
 
 
+def open_geotiff(geotiff_path: str):
+    """Opens a GeoTIFF file for reading, refusing any other raster format."""
+    # GDAL would otherwise open any format it detects, and some (e.g. VRT) read other files or URLs
+    return rasterio.open(geotiff_path, driver='GTiff')
+
+
 def _web_mercator_to_tilexyz(web_mercator_x: float, web_mercator_y: float, zoom: int):
     n_zoom = int(2 ** zoom)
     tile_size = web_mercator_size * 2 / n_zoom
@@ -74,7 +80,7 @@ def extract_tiles(geotiff_path: str, tileset_path: str, zoom_levels=None, tile_s
     # Refer to https://rasterio.readthedocs.io/en/stable/topics/reading.html
 
     try:
-        geotiff_file = rasterio.open(geotiff_path)
+        geotiff_file = open_geotiff(geotiff_path)
 
         web_mercator_bounds = rasterio.warp.transform_bounds(geotiff_file.crs, web_mercator, *geotiff_file.bounds, densify_pts=0)
 
@@ -190,14 +196,14 @@ def watch_directory_and_convert_to_tiles(geotiff_path: str, tiles_path: str):
 
 def info(geotiff_path: str):
     print(geotiff_path)
-    with rasterio.open(geotiff_path) as geotiff_file:
+    with open_geotiff(geotiff_path) as geotiff_file:
         print(f'meta: {geotiff_file.meta}')
     print()
 
 
 def print_range(geotiff_path: str):
     print(geotiff_path)
-    with rasterio.open(geotiff_path) as geotiff_file:
+    with open_geotiff(geotiff_path) as geotiff_file:
         src_data: np.ndarray = geotiff_file.read()
         nodata_value = geotiff_file.meta.get('nodata', None)
 
