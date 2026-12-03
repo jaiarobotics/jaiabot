@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+
+"""The full offload's copy from a bot, and the bot's archive step, against local directories.
+
+ssh is a stub that runs the remote command on this machine, so jaiahub-dataoffload.sh takes the
+same path it takes against a real bot: the lock is held by the rsync at the far end, through
+--rsync-path. A second stub directory, put first on the far end's PATH only, slows that rsync
+down so a test can hold a copy open.
+"""
+
+import os
+import pathlib
+import signal
+import stat
+import subprocess
+import tempfile
+import time
+import unittest
+
+SOURCE_DIR = pathlib.Path(__file__).resolve().parents[3]
+HUB_SCRIPT = SOURCE_DIR / "src" / "sh" / "data-offload" / "jaiahub-dataoffload.sh"
+POST_SCRIPT = SOURCE_DIR / "src" / "sh" / "data-offload" / "jaiabot-postdataoffload.sh"
+
+LOCK_BUSY = 75
+WAITING = "jaia-offload: waiting for another hub"
+COPYING = "jaia-offload: copying"
+# recent enough that the archive step's purge keeps them
+OLD_MTIME = int(time.time()) - 2 * 86400
+
+STUB_SSH = """#!/bin/bash
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -o|-p|-i|-l) shift 2 ;;
+        -*) shift ;;
+        *) shift; break ;;
+    esac
+done
+if [[ -n "${STUB_REMOTE_PATH:-}" ]]; then
+    export PATH="${STUB_REMOTE_PATH}:${PATH}"
+fi
+exec bash -c "$*"
+"""
+
+SLOW_RSYNC = """#!/bin/bash
+sleep "${STUB_RSYNC_DELAY:-0}"
+exec /usr/bin/rsync --bwlimit="${STUB_RSYNC_BWLIMIT:-0}" "$@"
+"""
+
+
+def write_executable(path, text):
+    path.write_text(text)
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
+
+
+class DataOffloadScriptTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = pathlib.Path(self.tmp.name)
+        self.log_dir = root / "bot" / "1"
+        self.staging = root / "staging"
+        self.archive = root / "archive"
+        self.offload = root / "bot_offload"
+        self.partial = self.offload / ".rsync-partial"
+        self.lock = root / "staging.lock"
+        for d in (self.log_dir, self.staging):
+            d.mkdir(parents=True)
+
+        stubs = root / "stubs"
+        stubs.mkdir()
+        write_executable(stubs / "ssh", STUB_SSH)
+        remote_stubs = root / "remote_stubs"
+        remote_stubs.mkdir()
+        write_executable(remote_stubs / "rsync", SLOW_RSYNC)
+
+        self.env = dict(os.environ)
+        self.env["PATH"] = f"{stubs}:{self.env['PATH']}"
+        self.remote_stubs = remote_stubs
+
+        self.logs = {}
+        for name, size in (("bot1_fleet1_20261201T010000.goby", 300_000),
+                           ("bot1_fleet1_20261201T020000.goby", 200_000)):
+            path = self.staging / name
+            path.write_bytes(os.urandom(size))
+            os.utime(path, (OLD_MTIME, OLD_MTIME))
+            self.logs[name] = path.read_bytes()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def slow_remote(self, delay=0, bwlimit=0):
+        env = dict(self.env)
+        env["STUB_REMOTE_PATH"] = str(self.remote_stubs)
+        env["STUB_RSYNC_DELAY"] = str(delay)
+        env["STUB_RSYNC_BWLIMIT"] = str(bwlimit)
+        return env
+
+    def start_offload(self, lock_wait=30, env=None, offload=None):
+        return subprocess.Popen(
+            ["bash", str(HUB_SCRIPT), str(self.staging), str(offload or self.offload),
+             "192.0.2.1", str(lock_wait)],
+            env=env or self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            start_new_session=True)
+
+    def run_offload(self, **kwargs):
+        proc = self.start_offload(**kwargs)
+        out, _ = proc.communicate(timeout=60)
+        return proc.returncode, out
+
+    def hold_lock(self):
+        holder = subprocess.Popen(["flock", str(self.lock), "sleep", "60"],
+                                  start_new_session=True)
+        for _ in range(50):
+            if subprocess.run(["flock", "-n", str(self.lock), "true"]).returncode != 0:
+                return holder
+            time.sleep(0.1)
+        self.fail("lock holder never took the lock")
+
+    @staticmethod
+    def release_lock(holder):
+        os.killpg(holder.pid, signal.SIGKILL)
+        holder.wait()
+
+    def assert_copied(self, offload=None):
+        offload = offload or self.offload
+        self.assertEqual(sorted(p.name for p in offload.iterdir() if not p.name.startswith(".")),
+                         sorted(self.logs))
+        for name, data in self.logs.items():
+            self.assertEqual((offload / name).read_bytes(), data)
+            self.assertEqual((offload / name).stat().st_mtime, OLD_MTIME)
+            self.assertEqual((self.staging / name).stat().st_mtime, OLD_MTIME)
+
+    def test_copies_staging_and_keeps_modification_times(self):
+        rc, out = self.run_offload()
+        self.assertEqual(rc, 0, out)
+        self.assertIn(COPYING, out)
+        self.assertNotIn(WAITING, out)
+        self.assert_copied()
+
+    def test_waits_for_the_lock_then_gives_up_with_its_own_exit_code(self):
+        holder = self.hold_lock()
+        try:
+            rc, out = self.run_offload(lock_wait=2)
+        finally:
+            self.release_lock(holder)
+        self.assertEqual(rc, LOCK_BUSY, out)
+        self.assertIn(WAITING, out)
+        self.assertNotIn(COPYING, out)
+        self.assertFalse(self.offload.exists() and any(self.offload.iterdir()))
+
+    def test_copies_once_the_lock_is_freed(self):
+        holder = self.hold_lock()
+        proc = self.start_offload(lock_wait=30)
+        time.sleep(2)
+        self.release_lock(holder)
+        out, _ = proc.communicate(timeout=60)
+        self.assertEqual(proc.returncode, 0, out)
+        self.assertLess(out.index(WAITING), out.index(COPYING))
+        self.assert_copied()
+
+    def test_a_second_hub_waits_for_the_first_hubs_copy(self):
+        second_offload = self.offload.parent / "second_hub_offload"
+        first = self.start_offload(env=self.slow_remote(delay=3))
+        time.sleep(1)
+        second = self.start_offload(offload=second_offload)
+        first_out, _ = first.communicate(timeout=60)
+        second_out, _ = second.communicate(timeout=60)
+
+        self.assertEqual(first.returncode, 0, first_out)
+        self.assertEqual(second.returncode, 0, second_out)
+        self.assertNotIn(WAITING, first_out)
+        self.assertIn(WAITING, second_out)
+        self.assertLess(second_out.index(WAITING), second_out.index(COPYING))
+        self.assert_copied()
+        self.assert_copied(second_offload)
+
+    def test_an_interrupted_copy_never_leaves_a_file_under_its_real_name(self):
+        proc = self.start_offload(env=self.slow_remote(bwlimit=50))
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if self.offload.exists() and [p for p in self.offload.glob(".*") if p != self.partial]:
+                break
+            time.sleep(0.2)
+        time.sleep(1)
+        os.killpg(proc.pid, signal.SIGTERM)
+        proc.communicate(timeout=30)
+
+        visible = [p.name for p in self.offload.iterdir() if not p.name.startswith(".")]
+        for name in visible:
+            self.assertEqual((self.offload / name).read_bytes(), self.logs[name])
+        partials = list(self.partial.iterdir())
+        self.assertTrue(partials, "the interrupted file should be kept in the partial directory")
+        for partial in partials:
+            self.assertNotIn(partial.name, visible)
+            self.assertLess(partial.stat().st_size, len(self.logs[partial.name]))
+
+        rc, out = self.run_offload()
+        self.assertEqual(rc, 0, out)
+        self.assert_copied()
+        self.assertFalse(self.partial.exists() and any(self.partial.iterdir()))
+
+    def test_stale_partials_are_removed(self):
+        self.partial.mkdir(parents=True)
+        stale = self.partial / "bot1_fleet1_20261120T010000.goby"
+        stale.write_bytes(b"x" * 100)
+        day_and_a_bit = time.time() - 25 * 3600
+        os.utime(stale, (day_and_a_bit, day_and_a_bit))
+        recent = self.partial / "bot1_fleet1_20261202T010000.goby"
+        recent.write_bytes(b"x" * 100)
+
+        rc, out = self.run_offload()
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(stale.exists())
+        self.assertTrue(recent.exists())
+
+    def run_post_offload(self):
+        return subprocess.run(
+            ["bash", str(POST_SCRIPT), str(self.log_dir), str(self.staging), str(self.archive)],
+            env=self.env, capture_output=True, text=True, timeout=60)
+
+    def test_archive_step_moves_staging_and_keeps_modification_times(self):
+        result = self.run_post_offload()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(list(self.staging.iterdir()), [])
+        for name, data in self.logs.items():
+            self.assertEqual((self.archive / name).read_bytes(), data)
+            self.assertEqual((self.archive / name).stat().st_mtime, OLD_MTIME)
+
+    def test_archive_step_leaves_staging_while_a_hub_copies(self):
+        holder = self.hold_lock()
+        try:
+            result = self.run_post_offload()
+        finally:
+            self.release_lock(holder)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("still copying", result.stdout)
+        self.assertEqual(sorted(p.name for p in self.staging.iterdir()), sorted(self.logs))
+
+
+if __name__ == "__main__":
+    unittest.main()

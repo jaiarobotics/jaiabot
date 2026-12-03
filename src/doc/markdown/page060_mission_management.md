@@ -210,17 +210,11 @@ Nominal progression (in all use cases):
 
 ## Log offload
 
-The logs are automatically offloaded onto the hub as part of the PostDeployment state of the mission manager.
+*This section written by Claude*
 
-This process is automatically initiated when the vehicle is Recovered (or the user commands "RECOVERED"). The bot is responsible for staging the data required to be offloaded (`jaiabot-predataoffload.sh`), but the hub actually performs the `rsync` based data copy in the `jaiahub-dataoffload.sh` script (so that the bots do not need `ssh` credentials to log into the hub).
+When an operator commands an offload from a hub (`RECOVERED`, or `RETRY_DATA_OFFLOAD` from `POST_DEPLOYMENT__FAILED`), the bot enters `PostDeployment::DataOffload` and moves its closed logs into `staging/` (`jaiabot-predataoffload.sh`). Each hub that commanded the offload then copies `staging/` with `jaiahub-dataoffload.sh`, one hub at a time; the hubs pull, so that the bots do not need SSH credentials to log into a hub. The bot keeps the commanding hubs and their results (`BotStatus.data_offload_hub`) and goes to Idle on the first success, or to Failed only if every commanding hub failed. Once every commanding hub has reported, or the bot is activated for a new mission, and if at least one succeeded, the bot archives `staging/` and deletes old logs (`jaiabot-postdataoffload.sh`).
 
-After the data are copied, the bot archives the copied logs and deletes old (>7 days) logs using the `jaiabot-postdataoffload.sh` script.
-
-The complete process is diagrammed here:
-
-![](../figures/data-offload-sequence.png)
-
-
+Where each log lives, which hubs pull, when files are deleted, the settings and troubleshooting are in [Log offload and retention](page042_log_offload.md).
 
 ### Engineering Test Overrides
 

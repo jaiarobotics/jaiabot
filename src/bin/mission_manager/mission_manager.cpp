@@ -892,6 +892,16 @@ void jaiabot::apps::MissionManager::publish_mission_report(protobuf::MissionStat
         }
     }
 
+    if (machine_->state_cast<const statechart::PostDeployment*>())
+    {
+        static const int max_hubs = protobuf::BotStatus::descriptor()
+                                        ->FindFieldByName("data_offload_hub")
+                                        ->options()
+                                        .GetExtension(dccl::field)
+                                        .max_repeat();
+        machine_->data_offload_hubs().populate(report.mutable_data_offload_hub(), max_hubs);
+    }
+
     interprocess().publish<jaiabot::groups::mission_report>(report);
 }
 
@@ -911,10 +921,27 @@ void jaiabot::apps::MissionManager::handle_command(const protobuf::Command& comm
     if (command.has_from_hub_id())
         set_hub_id(command.from_hub_id());
 
+    // each hub sends its own result, and two hubs' results may share a time
+    if (command.type() == protobuf::Command::DATA_OFFLOAD_COMPLETE ||
+        command.type() == protobuf::Command::DATA_OFFLOAD_FAILED)
+    {
+        handle_data_offload_result(command);
+        return;
+    }
+
     // Make sure the command is not a repeat
     // If it is, then we should not handle the command and exit
     if (prev_command_times_.count(command.time()))
     {
+        // another hub may have commanded an offload within the same second
+        if ((command.type() == protobuf::Command::RECOVERED ||
+             command.type() == protobuf::Command::RETRY_DATA_OFFLOAD) &&
+            machine_->state_cast<const statechart::PostDeployment*>() &&
+            !machine_->data_offload_hubs().hubs().count(hub_id_))
+        {
+            machine_->data_offload_hubs().add(hub_id_);
+        }
+
         glog.is_debug1() && glog << "Repeat command received! Ignoring..." << std::endl;
         return;
     }
@@ -1035,8 +1062,7 @@ void jaiabot::apps::MissionManager::handle_command(const protobuf::Command& comm
         case protobuf::Command::RESUME: machine_->process_event(statechart::EvResume()); break;
 
         case protobuf::Command::RECOVERED:
-            machine_->process_event(statechart::EvRecovered());
-            break;
+        case protobuf::Command::RETRY_DATA_OFFLOAD: request_data_offload(command); break;
         case protobuf::Command::ACTIVATE: machine_->process_event(statechart::EvActivate()); break;
         case protobuf::Command::SHUTDOWN: machine_->process_event(statechart::EvShutdown()); break;
 
@@ -1052,22 +1078,9 @@ void jaiabot::apps::MissionManager::handle_command(const protobuf::Command& comm
             machine_->process_event(statechart::EvResumeMovement());
             break;
 
-        case protobuf::Command::RETRY_DATA_OFFLOAD:
-            machine_->process_event(statechart::EvRetryDataOffload());
-            break;
-
         case protobuf::Command::DATA_OFFLOAD_COMPLETE:
-            machine_->process_event(statechart::EvDataOffloadComplete());
-            machine_->erase_warning(jaiabot::protobuf::WARNING__MISSION__DATA_OFFLOAD_FAILED);
-            break;
-
         case protobuf::Command::DATA_OFFLOAD_FAILED:
-            // A failure reported after the offload already finished (e.g. by another hub) is stale
-            if (machine_->state_cast<const statechart::post_deployment::DataOffload*>())
-            {
-                machine_->process_event(statechart::EvDataOffloadFailed());
-                machine_->insert_warning(jaiabot::protobuf::WARNING__MISSION__DATA_OFFLOAD_FAILED);
-            }
+            // handled before the repeat check
             break;
 
             // handled by jaiabot_health
@@ -1127,6 +1140,65 @@ void jaiabot::apps::MissionManager::check_forward_progress()
         glog.is_debug2() && glog << "Forward progress timeout reset" << std::endl;
         fwd_progress_data_.no_forward_progress_timeout = now + trigger_seconds;
     }
+}
+
+void jaiabot::apps::MissionManager::request_data_offload(const protobuf::Command& command)
+{
+    auto& hubs = machine_->data_offload_hubs();
+    const bool in_post_deployment = machine_->state_cast<const statechart::PostDeployment*>();
+
+    if (!in_post_deployment)
+    {
+        if (command.type() == protobuf::Command::RETRY_DATA_OFFLOAD)
+            return;
+
+        hubs.clear();
+    }
+
+    // before the state changes, so the first status in post-deployment already lists the hub
+    if (!hubs.add(hub_id_))
+        glog.is_verbose() && glog << "Hub " << hub_id_
+                                  << " asked for an offload after the logs were archived; "
+                                     "nothing left to offer"
+                                  << std::endl;
+    else
+        glog.is_verbose() && glog << "Hub " << hub_id_ << " commanded a data offload" << std::endl;
+
+    if (!in_post_deployment)
+        machine_->process_event(statechart::EvRecovered());
+    else if (machine_->state_cast<const statechart::post_deployment::Failed*>())
+        machine_->process_event(statechart::EvRetryDataOffload());
+}
+
+void jaiabot::apps::MissionManager::handle_data_offload_result(const protobuf::Command& command)
+{
+    const bool succeeded = command.type() == protobuf::Command::DATA_OFFLOAD_COMPLETE;
+    auto& hubs = machine_->data_offload_hubs();
+
+    if (!machine_->state_cast<const statechart::PostDeployment*>() ||
+        !hubs.record(hub_id_, succeeded))
+    {
+        glog.is_debug1() && glog << "Ignoring data offload result from hub " << hub_id_
+                                 << ", which is not waiting to copy the logs" << std::endl;
+        return;
+    }
+
+    glog.is_verbose() && glog << "Hub " << hub_id_ << (succeeded ? " copied" : " failed to copy")
+                              << " the logs" << std::endl;
+
+    if (succeeded)
+    {
+        machine_->erase_warning(jaiabot::protobuf::WARNING__MISSION__DATA_OFFLOAD_FAILED);
+        machine_->process_event(statechart::EvDataOffloadComplete());
+    }
+    else if (hubs.all_failed() &&
+             machine_->state_cast<const statechart::post_deployment::DataOffload*>())
+    {
+        machine_->insert_warning(jaiabot::protobuf::WARNING__MISSION__DATA_OFFLOAD_FAILED);
+        machine_->process_event(statechart::EvDataOffloadFailed());
+    }
+
+    machine_->archive_offloaded_data_if_ready();
 }
 
 void jaiabot::apps::MissionManager::set_hub_id(int hub_id)

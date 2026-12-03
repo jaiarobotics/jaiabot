@@ -154,6 +154,24 @@ message BottomDepthSafetyParams
     ];
 }
 
+// A hub that commanded a full data offload since the bot entered post-deployment, and how its copy went
+message DataOffloadHub
+{
+    option (dccl.msg) = {
+        unit_system: "si"
+    };
+
+    required uint32 hub_id = 1 [(dccl.field) = { min: 0 max: 30 }];
+
+    enum Result
+    {
+        PENDING = 0;
+        SUCCEEDED = 1;
+        FAILED = 2;
+    }
+    required Result result = 2;
+}
+
 message MissionReport
 {
     option (dccl.msg) = {
@@ -179,6 +197,8 @@ message MissionReport
         [(dccl.field) = { min: 0 max: 100 precision: 0 }];
     optional int32 repeat_index = 16
         [(dccl.field) = { min: 0 max: 1000 precision: 0 }];
+    repeated DataOffloadHub data_offload_hub = 17
+        [(dccl.field).max_repeat = 7];
     optional uint32 command_from_hub_id = 70
         [(dccl.field) = { min: 0 max: 30 }];
     optional uint64 mission_command_time = 71 [

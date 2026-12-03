@@ -48,7 +48,8 @@ struct DataOffload : boost::statechart::state<DataOffload, PostDeployment>,
         }
 
         // run preoffload script and then do nothing (actual offload handled by jaiabot_hub_manager)
-        if (!run_command(CommandType::PRE_OFFLOAD))
+        if (!this->machine().run_data_offload_script(
+                MissionManagerStateMachine::DataOffloadScript::PRE_OFFLOAD))
         {
             glog.is_warn() && glog << "Pre offload command Failed" << std::endl;
             this->machine().insert_warning(WARNING__MISSION__DATA_PRE_OFFLOAD_FAILED);
@@ -63,24 +64,6 @@ struct DataOffload : boost::statechart::state<DataOffload, PostDeployment>,
 
     ~DataOffload()
     {
-        auto offload_complete_event =
-            dynamic_cast<const EvDataOffloadComplete*>(triggering_event());
-
-        // run post offload only on successful data offload
-        if (offload_complete_event)
-        {
-            if (!run_command(CommandType::POST_OFFLOAD))
-            {
-                glog.is_warn() && glog << "Post offload command failed" << std::endl;
-                this->machine().insert_warning(WARNING__MISSION__DATA_POST_OFFLOAD_FAILED);
-            }
-            else
-            {
-                glog.is_debug1() && glog << "Post offload command Succeeded" << std::endl;
-                this->machine().erase_warning(WARNING__MISSION__DATA_POST_OFFLOAD_FAILED);
-            }
-        }
-
         glog.is_verbose() && glog << "Start Logging" << std::endl;
         goby::middleware::protobuf::LoggerRequest request;
         request.set_requested_state(goby::middleware::protobuf::LoggerRequest::START_LOGGING);
@@ -90,93 +73,5 @@ struct DataOffload : boost::statechart::state<DataOffload, PostDeployment>,
     using reactions = boost::mpl::list<boost::statechart::transition<EvDataOffloadComplete, Idle>,
                                        boost::statechart::transition<EvDataOffloadFailed, Failed>>;
 
-  private:
-    enum class CommandType
-    {
-        PRE_OFFLOAD,
-        POST_OFFLOAD
-    };
-
-    bool run_command(CommandType type)
-    {
-        std::string human_command_type;
-        std::string command;
-        bool success = false;
-
-        if (type == CommandType::PRE_OFFLOAD)
-        {
-            human_command_type = "pre-data offload";
-            command = cfg().data_preoffload_script() + " " + cfg().log_dir() + " " +
-                      cfg().log_staging_dir() + this->machine().data_offload_exclude() + " 2>&1";
-        }
-        else if (type == CommandType::POST_OFFLOAD)
-        {
-            human_command_type = "post-data offload";
-            command = cfg().data_postoffload_script() + " " + cfg().log_dir() + " " +
-                      cfg().log_staging_dir() + " " + cfg().log_archive_dir() + " 2>&1";
-        }
-
-        glog.is_debug1() && glog << "Performing " << human_command_type << " with command: ["
-                                 << command << "]" << std::endl;
-
-        FILE* pipe = popen(command.c_str(), "r");
-        if (!pipe)
-        {
-            glog.is_warn() && glog << "Error opening pipe to " << human_command_type
-                                   << " command: " << strerror(errno) << std::endl;
-        }
-        else
-        {
-            std::string stdout;
-            std::array<char, 256> buffer;
-            while (auto bytes_read = fread(buffer.data(), sizeof(char), buffer.size(), pipe))
-            {
-                glog.is_debug1() && glog << std::string(buffer.begin(), buffer.begin() + bytes_read)
-                                         << std::flush;
-                stdout.append(buffer.begin(), buffer.begin() + bytes_read);
-            }
-
-            if (!feof(pipe))
-            {
-                pclose(pipe);
-                glog.is_warn() && glog << "Error reading output while executing "
-                                       << human_command_type << " command" << std::endl;
-            }
-            else
-            {
-                int status = pclose(pipe);
-                if (status < 0)
-                {
-                    glog.is_warn() && glog << "Error executing  " << human_command_type
-                                           << " command: " << strerror(errno)
-                                           << ", output: " << stdout << std::endl;
-                }
-                else
-                {
-                    if (WIFEXITED(status))
-                    {
-                        int exit_status = WEXITSTATUS(status);
-                        if (exit_status == 0)
-                            success = true;
-                        else
-                            glog.is_warn() && glog << "Error: " << human_command_type
-                                                   << " command returned normally but with "
-                                                      "non-zero exit code "
-                                                   << exit_status << ", output: " << stdout
-                                                   << std::endl;
-                    }
-
-                    else
-                    {
-                        glog.is_warn() && glog << "Error:  " << human_command_type
-                                               << " command exited abnormally. output: " << stdout
-                                               << std::endl;
-                    }
-                }
-            }
-        }
-
-        return success;
-    }
 };
 #endif

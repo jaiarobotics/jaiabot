@@ -19,7 +19,7 @@ It keeps the streams operators use: bot status, task packets, mission reports, c
 
 On real missions this is about 14 MB per mission hour, against about 93 MB per hour for the full log.
 
-The minimal log is left out of the full data offload, and the bot deletes its files 7 days after they were last written, whether or not a hub has copied them. The full log is the record.
+The minimal log is left out of the full data offload, and the bot deletes its files 7 days after they were last written, whether or not a hub has copied them. The full log is the record. Hubs copy the minimal log over WiFi whenever they hear the bot; where each copy lives and when it is deleted is described in [Log offload and retention](page042_log_offload.md).
 
 To change what the minimal log keeps on one bot, copy the shipped definition, `config/templates/bot/goby_logger_minimal.pb.cfg.in` (installed under `/usr/share/jaiabot/config/templates/bot/`), to `/etc/jaiabot/goby_logger_minimal.pb.cfg` and edit it there. It is a `goby_logger` `secondary_log` setting, and takes effect when `goby_logger` restarts. If that file can't be parsed, the minimal log is left out and a warning is printed when the configuration is generated; the full log is unaffected.
 
