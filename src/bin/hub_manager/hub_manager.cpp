@@ -1507,7 +1507,9 @@ void jaiabot::apps::HubManager::handle_command(const jaiabot::protobuf::Command&
     }
 
     auto command = input_command;
-    command.set_from_hub_id(cfg().hub_id());
+    // a relayed command keeps the hub it came from, so the bot knows which hub asked
+    if (!from_other_hub || !command.has_from_hub_id())
+        command.set_from_hub_id(cfg().hub_id());
     if (command.plan().has_mission_name())
         command.mutable_plan()->set_mission_name(
             jaiabot::hub::fit_mission_name(command.plan().mission_name()));
