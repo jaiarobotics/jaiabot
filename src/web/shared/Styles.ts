@@ -659,6 +659,9 @@ export function getRallyStyle(rallyFeatureCount: number) {
     });
 }
 
+// Matches @warning-color, the degraded bot health color
+export const needsReviewColor = "#d5d506";
+
 /**
  * Get a dive packet icon style
  *
@@ -674,7 +677,7 @@ export function divePacketIconStyle(feature: Feature, animatedColor?: string) {
 
     // A dive flagged "Needs Review" (shallow_dive) draws its marker and depth in yellow
     const needsReview = feature.get("task_packet")?.dive?.shallow_dive === true;
-    const baseColor = needsReview ? "yellow" : "white";
+    const baseColor = needsReview ? needsReviewColor : "white";
 
     // Icon color
     const color = animatedColor ? animatedColor : baseColor;

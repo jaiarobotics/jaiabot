@@ -2,7 +2,7 @@ import { Feature } from "ol";
 import { Point } from "ol/geom";
 import { Icon } from "ol/style";
 import { BotStatus } from "@proto/jaiabot/messages/jaia_dccl";
-import { botMarker, divePacketIconStyle } from "../Styles";
+import { botMarker, divePacketIconStyle, needsReviewColor } from "../Styles";
 import { asArray } from "ol/color";
 
 function botFeature(bot: BotStatus, properties: Record<string, unknown> = {}) {
@@ -51,9 +51,11 @@ describe("divePacketIconStyle", () => {
     test("draws a dive that needs review in yellow", () => {
         const style = divePacketIconStyle(diveFeature(true));
 
-        expect(Array.from((style.getImage() as Icon).getColor())).toEqual(asArray("yellow"));
+        expect(Array.from((style.getImage() as Icon).getColor())).toEqual(
+            asArray(needsReviewColor),
+        );
         expect(style.getText().getText()).toBe("0.6m");
-        expect(style.getText().getFill().getColor()).toBe("yellow");
+        expect(style.getText().getFill().getColor()).toBe(needsReviewColor);
     });
 
     test("draws a dive that does not need review in white", () => {
