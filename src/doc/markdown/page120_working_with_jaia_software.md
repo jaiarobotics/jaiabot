@@ -276,8 +276,6 @@ If you are modifying code on a Mac, [create an SSH Key](#creating-an-ssh-key-mac
     ```
 5. Deploy. Targets are given as host codes (`bYfX` for bots, `hYfX` for hubs), either individually or as a range.
 
-    *This section written by Claude*
-
     ```
     cd ~/jaiabot
     ```
@@ -305,3 +303,5 @@ If you are modifying code on a Mac, [create an SSH Key](#creating-an-ssh-key-mac
 * Make sure if you are upgrading that you do the entire fleet or stop the services on the systems you are not using.
 * This will limit any unexpected issues as mismatched dccl packets cannot be interpreted.
 * If you get errors during this upgrade process please contact your Jaia representative.
+
+*This documentation partially produced by LLM AI*
