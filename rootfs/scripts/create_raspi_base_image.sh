@@ -425,7 +425,12 @@ else
     sudo umount "$ROOTFS_PARTITION"/sys
     # Noble flash-kernel added FK_IGNORE_EFI
     sudo chroot rootfs /bin/bash -c "export FK_FORCE=yes; export FK_IGNORE_EFI=yes; flash-kernel"
-    
+
+    # flash-kernel installs Ubuntu's start4.elf, which cannot boot GPT cards with bootloader 2025-02-11+
+    RASPI_FIRMWARE_DIR="$TOPLEVEL"/rootfs/raspi-firmware
+    sudo cp "$RASPI_FIRMWARE_DIR"/start4.elf "$RASPI_FIRMWARE_DIR"/fixup4.dat "$BOOT_PARTITION"/
+    sudo cp "$RASPI_FIRMWARE_DIR"/bootloader/pieeprom.upd "$RASPI_FIRMWARE_DIR"/bootloader/pieeprom.sig "$BOOT_PARTITION"/
+
     create_tarballs
     
     echo "Raspberry Pi image created at $OUTPUT_IMAGE_PATH (also a copy of rootfs at $OUTPUT_ROOTFS_TARBALL and boot at $OUTPUT_BOOT_TARBALL)"
