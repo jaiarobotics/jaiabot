@@ -45,6 +45,19 @@
 
 </virtualhost>
 
+# The upgrade media's fleet config (major_upgrade/fleet<N>.cfg) holds the hub SSH keys and fleet secrets.
+# Outside the vhost so it holds for any vhost that serves this directory.
+<Directory /var/www/html/updates>
+    # Indexes for pip find-links; no FollowSymLinks, so a link on the media cannot point elsewhere
+    Options Indexes
+    AllowOverride None
+    # Case-insensitive, as a FAT USB key matches file names that way
+    <FilesMatch "(?i)\.cfg">
+        Require all denied
+    </FilesMatch>
+    IndexIgnore *.[cC][fF][gG]*
+</Directory>
+
 # sudo a2enmod ssl
 # sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/apache-selfsigned.key -out /etc/ssl/certs/apache-selfsigned.crt
 # Common Name must be "fleet<N>.jaia.tech" (replacing <N> with actual number)
