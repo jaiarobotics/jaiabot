@@ -612,7 +612,8 @@ jobs:
         default: ""
     machine:
       image: ubuntu-2604:current
-    resource_class: medium
+    # at warp 10 a stall of 300 ms outlasts the bots' shortest timeouts
+    resource_class: large
     steps:
       - checkout
       - run:
