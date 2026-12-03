@@ -33,7 +33,9 @@
   tags: read
 
 - name: Generate WireGuard public key for each instance
-  shell: echo "{{ private_vpn_keys[item.node_type][item.node_id] }}" | wg pubkey
+  command: wg pubkey
+  args:
+    stdin: "{{ private_vpn_keys[item.node_type][item.node_id] }}"
   register: wg_public_key
   loop: "{{ node_map }}"
   # Avoid writing private Wireguard keys into the log
@@ -44,4 +46,6 @@
   set_fact:
     public_vpn_keys: "{{ public_vpn_keys | combine({item.item.node_type: {item.item.node_id: item.stdout}}, recursive=True) }}"
   loop: "{{ wg_public_key.results }}"
+  # Each item carries the private key it was given on stdin
+  no_log: true
   tags: read
