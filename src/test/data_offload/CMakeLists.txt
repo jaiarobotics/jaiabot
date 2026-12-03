@@ -1,0 +1,3 @@
+add_executable(jaiabot_test_data_offload_commanding_hubs commanding_hubs.cpp)
+target_link_libraries(jaiabot_test_data_offload_commanding_hubs jaiabot_messages)
+add_test(NAME jaiabot_test_data_offload_commanding_hubs COMMAND jaiabot_test_data_offload_commanding_hubs)

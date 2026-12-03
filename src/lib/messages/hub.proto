@@ -89,4 +89,11 @@ message HubStatus
     ];
 
     repeated Link active_link = 16 [(dccl.field).max_repeat = 10];
+
+    // full offloads this hub was asked for, waiting until it hears the bot on Wi-Fi
+    repeated uint32 bot_offload_waiting_for_wifi = 120
+        [(dccl.field).omit = true];
+    // full offloads waiting for another hub to finish copying from the same bot
+    repeated uint32 bot_offload_waiting_for_other_hub = 121
+        [(dccl.field).omit = true];
 }

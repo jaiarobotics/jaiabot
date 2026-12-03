@@ -36,6 +36,7 @@
 #include "states.h"
 #include "machine_common.h"
 #include "mission_manager.h"
+#include "jaiabot/data_offload/commanding_hubs.h"
 #include "jaiabot/messages/jaia_dccl.pb.h"
 #include "jaiabot/messages/dive_debug.pb.h"
 #include "jaiabot/messages/high_control.pb.h"
@@ -367,6 +368,116 @@ struct MissionManagerStateMachine
     }
     const std::string& data_offload_exclude() { return data_offload_exclude_; }
 
+    enum class DataOffloadScript
+    {
+        PRE_OFFLOAD,
+        POST_OFFLOAD
+    };
+
+    bool run_data_offload_script(DataOffloadScript type)
+    {
+        std::string human_command_type;
+        std::string command;
+        bool success = false;
+
+        if (type == DataOffloadScript::PRE_OFFLOAD)
+        {
+            human_command_type = "pre-data offload";
+            command = cfg().data_preoffload_script() + " " + cfg().log_dir() + " " +
+                      cfg().log_staging_dir() + data_offload_exclude() + " 2>&1";
+        }
+        else if (type == DataOffloadScript::POST_OFFLOAD)
+        {
+            human_command_type = "post-data offload";
+            command = cfg().data_postoffload_script() + " " + cfg().log_dir() + " " +
+                      cfg().log_staging_dir() + " " + cfg().log_archive_dir() + " 2>&1";
+        }
+
+        goby::glog.is_debug1() && goby::glog << "Performing " << human_command_type
+                                             << " with command: [" << command << "]" << std::endl;
+
+        FILE* pipe = popen(command.c_str(), "r");
+        if (!pipe)
+        {
+            goby::glog.is_warn() && goby::glog << "Error opening pipe to " << human_command_type
+                                               << " command: " << strerror(errno) << std::endl;
+        }
+        else
+        {
+            std::string stdout;
+            std::array<char, 256> buffer;
+            while (auto bytes_read = fread(buffer.data(), sizeof(char), buffer.size(), pipe))
+            {
+                goby::glog.is_debug1() &&
+                    goby::glog << std::string(buffer.begin(), buffer.begin() + bytes_read)
+                               << std::flush;
+                stdout.append(buffer.begin(), buffer.begin() + bytes_read);
+            }
+
+            if (!feof(pipe))
+            {
+                pclose(pipe);
+                goby::glog.is_warn() && goby::glog << "Error reading output while executing "
+                                                   << human_command_type << " command" << std::endl;
+            }
+            else
+            {
+                int status = pclose(pipe);
+                if (status < 0)
+                {
+                    goby::glog.is_warn() && goby::glog << "Error executing  " << human_command_type
+                                                       << " command: " << strerror(errno)
+                                                       << ", output: " << stdout << std::endl;
+                }
+                else
+                {
+                    if (WIFEXITED(status))
+                    {
+                        int exit_status = WEXITSTATUS(status);
+                        if (exit_status == 0)
+                            success = true;
+                        else
+                            goby::glog.is_warn() &&
+                                goby::glog << "Error: " << human_command_type
+                                           << " command returned normally but with "
+                                              "non-zero exit code "
+                                           << exit_status << ", output: " << stdout << std::endl;
+                    }
+
+                    else
+                    {
+                        goby::glog.is_warn() && goby::glog << "Error:  " << human_command_type
+                                                           << " command exited abnormally. output: "
+                                                           << stdout << std::endl;
+                    }
+                }
+            }
+        }
+
+        return success;
+    }
+
+    data_offload::CommandingHubs& data_offload_hubs() { return data_offload_hubs_; }
+    const data_offload::CommandingHubs& data_offload_hubs() const { return data_offload_hubs_; }
+
+    void archive_offloaded_data_if_ready()
+    {
+        if (!data_offload_hubs_.should_archive())
+            return;
+
+        data_offload_hubs_.set_archived();
+        if (!run_data_offload_script(DataOffloadScript::POST_OFFLOAD))
+        {
+            goby::glog.is_warn() && goby::glog << "Post offload command failed" << std::endl;
+            insert_warning(protobuf::WARNING__MISSION__DATA_POST_OFFLOAD_FAILED);
+        }
+        else
+        {
+            goby::glog.is_debug1() && goby::glog << "Post offload command Succeeded" << std::endl;
+            erase_warning(protobuf::WARNING__MISSION__DATA_POST_OFFLOAD_FAILED);
+        }
+    }
+
     // false (and unchanged) if the update would put resume_temperature above hot_temperature
     bool set_motor_temperature_check(const protobuf::MotorTemperatureCheck& check)
     {
@@ -463,6 +574,7 @@ struct MissionManagerStateMachine
     std::string data_time_string_{""};
     int32_t hub_id_{0};
     std::string data_offload_exclude_{""};
+    data_offload::CommandingHubs data_offload_hubs_;
     uint64_t mission_command_time_{0};
     protobuf::MotorTemperatureCheck motor_temperature_check_{cfg().motor_temperature_check()};
     std::optional<goby::time::SteadyClock::time_point> motor_stopped_since_;

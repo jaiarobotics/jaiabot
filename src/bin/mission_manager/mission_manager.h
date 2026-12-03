@@ -70,6 +70,8 @@ class MissionManager : public goby::zeromq::MultiThreadApplication<config::Missi
     void health(goby::middleware::protobuf::ThreadHealth& health) override;
 
     void handle_command(const protobuf::Command& command);
+    void request_data_offload(const protobuf::Command& command);
+    void handle_data_offload_result(const protobuf::Command& command);
 
     bool health_considered_ok(const goby::middleware::protobuf::VehicleHealth& vehicle_health);
     void handle_self_test_results(bool result); // TODO: replace with Protobuf message
