@@ -11,6 +11,7 @@ import logging
 from datetime import datetime
 from typing import *
 from jaia_serial import JaiaSerial
+from system_clock import parse_ctime, set_system_time
 import subprocess
 import signal
 
@@ -68,12 +69,16 @@ class Camera:
     def do_command(self, command: CameraCommand):
         log.info(f'Doing command: {command}')
 
-        if command.datetime != "" and command.type != CameraCommand.CameraCommandType.STOP_VIDEO:            
-            try:
-                os.system(f'date --set "{command.datetime}"')
-                log.info(f"Set date to {command.datetime}")
-            except Exception as e:
-                log.warning(f"Failed to set date to {command.datetime}: {e}")
+        if command.datetime != "" and command.type != CameraCommand.CameraCommandType.STOP_VIDEO:
+            local_time = parse_ctime(command.datetime)
+            if local_time is None:
+                log.warning(f"Ignoring invalid datetime: {command.datetime!r}")
+            else:
+                try:
+                    set_system_time(local_time)
+                    log.info(f"Set date to {command.datetime}")
+                except Exception as e:
+                    log.warning(f"Failed to set date to {command.datetime}: {e}")
 
         if command.type == CameraCommand.CameraCommandType.START_IMAGES:
             self.image_capture_interval = command.image_capture_interval
