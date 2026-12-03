@@ -191,6 +191,8 @@ endmacro()
 file(COPY ${project_ROOTFS_DIR}/customization/includes.chroot/etc/jaiabot/init/common-first-boot.yml DESTINATION ${project_SHARE_DIR}/jaiabot/init/)
 file(COPY ${project_ROOTFS_DIR}/customization/includes.chroot/etc/jaiabot/init/first-boot.preseed.yml.j2 DESTINATION ${project_SHARE_DIR}/jaiabot/init/)
 
+file(COPY ${project_ROOTFS_DIR}/raspi-firmware/start4.elf ${project_ROOTFS_DIR}/raspi-firmware/fixup4.dat DESTINATION ${project_SHARE_DIR}/jaiabot/raspi-firmware/)
+
 install(DIRECTORY ${project_SHARE_DIR}/ DESTINATION ${CMAKE_INSTALL_PREFIX}/share
   PATTERN "arduino" EXCLUDE # this is specially installed by ArduinoCompile.cmake
   PATTERN "stm32" EXCLUDE

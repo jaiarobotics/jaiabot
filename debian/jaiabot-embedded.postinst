@@ -264,6 +264,34 @@ if [ ! $IS_CLOUDHUB ]; then
     fi
 fi
 
+# Ubuntu's start4.elf cannot boot our GPT cards with bootloader 2025-02-11+, so divert it so flash-kernel installs ours
+RASPI_FW_SRC=/usr/share/jaiabot/raspi-firmware
+RASPI_FW_DIR=/usr/lib/linux-firmware-raspi
+RASPI_FW_FILES="start4.elf fixup4.dat"
+if [ -d "$RASPI_FW_DIR" ]; then
+    echo ">>>>> Installing Raspberry Pi boot firmware ... "
+    for fw in $RASPI_FW_FILES; do
+        dpkg-divert --package jaiabot-embedded --add --rename --divert "$RASPI_FW_DIR/$fw.distrib" "$RASPI_FW_DIR/$fw"
+        install -m 0644 "$RASPI_FW_SRC/$fw" "$RASPI_FW_DIR/$fw"
+    done
+
+    if mountpoint -q /boot/firmware; then
+        boot_remounted=false
+        if findmnt -no OPTIONS /boot/firmware | tr ',' '\n' | grep -qx ro; then
+            mount -o remount,rw /boot/firmware
+            boot_remounted=true
+        fi
+        for fw in $RASPI_FW_FILES; do
+            cp "$RASPI_FW_SRC/$fw" /boot/firmware/"$fw"
+        done
+        sync
+        if [ "$boot_remounted" = true ]; then
+            mount -o remount,ro /boot/firmware || true
+        fi
+    fi
+    echo "<<<<< Installing Raspberry Pi boot firmware complete!"
+fi
+
 #DEBHELPER#
 
 exit 0
