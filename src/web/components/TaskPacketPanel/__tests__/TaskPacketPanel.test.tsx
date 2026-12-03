@@ -147,3 +147,24 @@ test("Leaves the bottom type out when the dive has none", () => {
 
     expect(screen.queryByText("Bottom Type:")).not.toBeInTheDocument();
 });
+
+test("Leaves out the bottom type that bots before SW-2809 sent on dives that missed the seafloor", () => {
+    const startMicros = new Date(2026, 10, 30, 9, 0).getTime() * 1_000;
+    const taskPacket = {
+        bot_id: 2,
+        start_time: startMicros,
+        end_time: startMicros + 60_000_000,
+        dive: { depth_achieved: 8.3, dive_rate: 0.4, bottom_dive: false, bottom_type: "HARD" },
+    } as unknown as TaskPacket;
+    const taskPackets = { getTaskPacket: () => taskPacket } as unknown as TaskPackets;
+
+    render(
+        <TaskPacketPanel
+            taskPackets={taskPackets}
+            selectedTaskPacket={{ botID: 2, startTime: startMicros, type: MapFeatureTypes.DIVE }}
+        />,
+    );
+
+    expect(screen.getByText("Bottom Dive:").nextSibling).toHaveTextContent("No");
+    expect(screen.queryByText("Bottom Type:")).not.toBeInTheDocument();
+});
