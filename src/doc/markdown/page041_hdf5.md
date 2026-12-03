@@ -594,6 +594,7 @@
       * optional double y
       * optional double speed
       * optional int32 slip_radius
+      * optional GeographicCoordinate datum
     * StationkeepUpdate stationkeep
       * required bool active
       * optional double x

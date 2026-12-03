@@ -498,6 +498,9 @@ message IvPBehaviorUpdate
         ];  // meters/second
 
         optional int32 slip_radius = 5;
+
+        // the origin x and y are relative to
+        optional GeographicCoordinate datum = 6;
     }
 
     message StationkeepUpdate

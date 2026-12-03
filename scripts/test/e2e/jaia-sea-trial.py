@@ -622,7 +622,8 @@ class SeaTrial:
         if self.args.task == DIVE:
             results += checks.content_checks(packets, bots, self.args.goals,
                                              self.args.dive_depth, self.args.depth_tolerance,
-                                             self.args.drift_time, self.args.drift_tolerance)
+                                             self.args.drift_time, self.args.drift_tolerance,
+                                             self.goals_by_bot, self.args.position_tolerance)
         return results
 
 
