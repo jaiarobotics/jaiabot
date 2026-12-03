@@ -24,6 +24,7 @@ class TSYS01(object):
         # Degrees C
         self._temperature = 0
         self._k = []
+        self._adc = None
         
         try:
             self._bus = smbus.SMBus(bus)
@@ -67,8 +68,17 @@ class TSYS01(object):
         
         adc = self._bus.read_i2c_block_data(self._TSYS01_ADDR, self._TSYS01_READ, 3)
         adc = adc[0] << 16 | adc[1] << 8 | adc[2]
+        self._adc = adc
         self._calculate(adc)
         return True
+
+    # Raw 24 bit ADC word behind the last temperature()
+    def adc(self):
+        return self._adc
+
+    # Calibration coefficients k0..k4 read by init()
+    def calibration(self):
+        return list(self._k)
 
     # Temperature in requested units
     # default degrees C
