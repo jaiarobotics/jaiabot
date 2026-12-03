@@ -553,8 +553,6 @@ Here is the output from the parameterized test:
 
 ## Tests That Pass for the Wrong Reason
 
-*This section written by Claude*
-
 A failing test tells you something is broken. A passing test only tells you something
 useful if it _could_ have failed. These three traps each produced a test that passed
 while proving nothing.
@@ -732,3 +730,5 @@ Tell Typescript to use the types in `@testing-library/jest-dom`
 Tell Typescript to exclude our test files from our application code base
 
 `exclude": ["node_modules", "dist", "coverage", "webpack.*.js", "*.config.js", "*.test.ts*"]`
+
+*This documentation partially produced by LLM AI*

@@ -36,8 +36,6 @@ Bots or Hubs may be connected via the Cloud (see the [Cloud Computing](page056_c
 
 Thus, Bot 5 on VirtualFleet 3 would be `b5vf3`, or (real) Hub 1 Fleet 10 via the Cloud would be `h1cf10`. For servicing hosts remotely, Bot 2 on Fleet 4 would be `b2sf4`.
 
-*This section written by Claude*
-
 Additionally, if you are on a bot or hub, you can omit `fN` and the current fleet will be used. The fleet is taken from the `jaia_fleet_id` environmental variable, which login shells pick up from `/etc/profile.d/jaia.sh` (which reads `/etc/jaiabot/jaia.env`, written from the debconf database when `jaiabot-embedded` is configured). Where no profile has been sourced — for example under `cron` or `ssh <host> <command>` — the fleet is read from the hostname instead (`hub0-fleet3`).
 
 *This section written by Copilot*
@@ -60,8 +58,6 @@ These related commands provide remote functionality using host codes given above
 - `jaia ip b1sf2` - Bot 1 Fleet 2 via service VPN
 - `jaia ip h3vf1` - Hub 3 VirtualFleet 1
 - `jaia ip b4` - Bot 4 for the same fleet as the machine this was run on.
-
-*This section written by Claude*
 
 `jaia ip` is a thin wrapper around the standalone `jaia_ip` binary, which can also be run directly (`jaia_ip b1sf2`). `jaia_ip` does not load the `jaia` tool (or goby/protobuf) and so starts up considerably faster; prefer it in scripts and other non-interactive callers that query many addresses. `jaia_ip` additionally supports an explicit query mode (`jaia_ip --query_type net --fleet_id 3 --ip_net fleet_vpn`); see `jaia_ip --help`. Both modes give the address in whichever IP version the fleet uses on the network asked for; `--ip_version ipv4` or `--ip_version ipv6` asks for one in particular, and works with a host code too (`jaia ip b5sf3 --ip_version ipv6`). The rest of the explicit mode flags cannot be combined with a host code, which already names the node, its fleet and its network.
 
@@ -128,8 +124,6 @@ These subactions are used to administer a fleet of JaiaBots:
 
 ### bounds
 
-*This section written by Claude*
-
 The bot, hub and fleet id ranges are defined once, in `src/lib/utils/ip.h`, and this subaction is how a caller outside that header asks what they are rather than hardcoding them:
 
 ```
@@ -167,8 +161,6 @@ jaia admin bounds --hub_id --format json
 As with `jaia ip`, this is a thin wrapper around a standalone binary (`jaia_bounds`) that does not load goby/protobuf; prefer calling that directly from scripts. `jaia-update-dns.sh` uses it to enumerate the fleet's names.
 
 ### debconf
-
-*This section written by Claude*
 
 The `jaiabot-embedded` debconf database is the single source of truth for a bot or hub's configuration, and the generated systemd units are derived from it. This subaction reads and writes it without having to go through the interactive `dpkg-reconfigure` menus. Questions are named without the `jaiabot-embedded/` prefix.
 
@@ -233,3 +225,5 @@ As with any action, these can be run remotely:
 ```
 jaia ssh b1f10 jaia admin debconf get imu_type
 ```
+
+*This documentation partially produced by LLM AI*

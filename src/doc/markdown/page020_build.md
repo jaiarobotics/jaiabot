@@ -4,8 +4,6 @@ JaiaBot development is done on Ubuntu Linux, with the version of Ubuntu supporte
 
 ## Bootstrapping a fresh clone
 
-*This section written by Claude*
-
 On a fresh clone there's no `jaia` tool yet to run `jaia dev setup` or `jaia dev build`, so `init.sh` bridges that gap: it runs the underlying setup and build steps directly, then puts `build/<arch>/bin` on `PATH` so `jaia` is available right away.
 
 ```bash
@@ -19,8 +17,6 @@ Source it (rather than running it) so the `PATH` change also applies to your cur
 The JaiaBot software depends on Goby3, MOOS, and other packages.
 
 When using the `jaiabot` Debian packages (see the CI/CD section below), these dependencies are automatically installed by `apt`.
-
-*This section written by Claude*
 
 When building from source, these can be installed from the regular Ubuntu package repositories plus the `packages.jaia.tech` mirror of the `packages.gobysoft.org` repository (also reference the steps in jaiabot/.docker/resolute/amd64/Dockerfile). If you have the `jaia` tool already installed (e.g. from a package), `jaia dev setup` runs these steps for you (see below).
 
@@ -52,8 +48,6 @@ sudo apt-get -y install libgoby3:amd64 \
 
 ## CMake
 
-*This section written by Claude*
-
 The `jaiabot` software is configured using CMake, which generates a Ninja build by default (Ninja is faster than, and otherwise a drop-in replacement for, the Makefiles CMake generates by default).
 
 This process is summarized by:
@@ -67,8 +61,6 @@ cmake -G Ninja ../..
 # build it
 cmake --build .
 ```
-
-*This section written by Claude*
 
 This project provides a convenience script called `build.sh` that runs cmake to configure and build the project (using as many jobs as your machine has processors). The build.sh script segregates the CMake working directory by machine architecture (e.g. build/amd64, build/arm64, etc.). Additionally, you can set the environmental variables `JAIABOT_CMAKE_FLAGS` and/or `JAIABOT_MAKE_FLAGS` to pass command line parameters to CMake (during configure) or the underlying build tool, respectively. Pass `--make` to `build.sh` to use GNU Make instead of Ninja (e.g. if `ninja-build` isn't installed); switching between the two automatically discards the existing CMake cache, since CMake can't reconfigure a directory with a different generator than the one it was first configured with.
 
@@ -94,8 +86,6 @@ export JAIABOT_CMAKE_FLAGS="-Dbuild_doc=ON"
 
 ### Build output
 
-*This section written by Claude*
-
 `build.sh` is quiet by default: a successful build prints Ninja's progress line and little else, while warnings and errors are still shown. Build steps that run other tools (pip, npm, the STM32 firmware `make`, ...) only show their output when they fail or print a warning. To see more, pass these flags or set the matching environment variables (to `1`):
 
 | Flag | Environment variable | Shows |
@@ -116,8 +106,6 @@ jaia dev build --configure_verbose --build_verbose
 When running `ninja` directly, rerun `cmake .` (or `build.sh`) after adding a source file to the STM32 firmware or to the Python packages the dev venv installs, since those file lists are only gathered at configure time.
 
 ### Using `jaia dev`
-
-*This section written by Claude*
 
 If you have the `jaia` tool available (from a package, or already built from this source tree), `jaia dev` provides a friendlier front end for the day-to-day build workflow:
 
@@ -232,8 +220,6 @@ Examples:
 
 - `git tag 1.0.0` built on Ubuntu 20.04 "focal" becomes Debian version `1.0.0-0~ubuntu20.04.1`
 - git hash 8f9b675, which is 5 commits after `git tag 1.0.0_alpha1` built on Ubuntu 18.04 "xenial" becomes Debian version `1.0.0~alpha1+5+g8f9b675-0~ubuntu18.04.1`
-
-*This section written by Claude*
 
 `jaiabot-offline-base-map`, the Natural Earth data behind the JCC's base map, is the exception. It is built from `offline_base_map/debian` with its own version, `<Natural Earth version>+<commits that changed offline_base_map/>+<distro>` (e.g. `5.1.2+3+ubuntu26.04`), so hubs only download it when the map changes. Each package build uploads it only if the repository doesn't have that version yet. Only hubs install it, and the offline update `.iso` carries it too. See `offline_base_map/README.md`.
 
@@ -424,8 +410,6 @@ rsync -aP build/bin build/lib jaia@172.20.11.10:/home/jaia/jaiabot/build
 
 ### Build and copy in one step
 
-*This section written by Claude*
-
 Use `jaia dev local_deploy` from anywhere within your jaiabot source tree:
 
 ```bash
@@ -476,3 +460,5 @@ can also be called directly with a list of ssh hosts:
 ## Env var "jaiabot_version" can be set to one of: 1.y, 2.y, etc. which will set the version of the 'apt' repository. If unset, the value of "$jaia_version_release_branch" will be used (the default for this current branch).
 ## Env var "jaiabot_distro" can be set to one of: focal, jammy which will set the Ubuntu distribution to use. If unset, the value of "$jaia_version_ubuntu_codename" will be used.
 ```
+
+*This documentation partially produced by LLM AI*
