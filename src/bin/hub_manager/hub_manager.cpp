@@ -477,7 +477,18 @@ void jaiabot::apps::HubManager::handle_subscription_report(
         if (sub_report.changed().dccl_id() == command_dccl_id)
         {
             auto bot_modem_id = sub_report.changed().header().src();
-            auto bot_id = jaiabot::comms::bot_id_from_modem_id(bot_modem_id, cfg().subnet_mask());
+            int bot_id;
+            try
+            {
+                bot_id = jaiabot::comms::bot_id_from_modem_id(bot_modem_id, cfg().subnet_mask());
+            }
+            catch (const jaiabot::Exception& e)
+            {
+                glog.is_warn() && glog << group("main")
+                                       << "Ignoring Command subscription report from modem id "
+                                       << bot_modem_id << ": " << e.what() << std::endl;
+                return;
+            }
             auto link = jaiabot::comms::link_from_modem_id(bot_modem_id, cfg().subnet_mask());
 
             std::uint32_t bot_api_version =
@@ -539,8 +550,20 @@ void jaiabot::apps::HubManager::handle_subscription_report(
         {
             auto other_hub_modem_id = sub_report.changed().header().src();
             auto link = jaiabot::comms::link_from_modem_id(other_hub_modem_id, cfg().subnet_mask());
-            auto other_hub_id =
-                jaiabot::comms::hub_id_from_modem_id(other_hub_modem_id, cfg().subnet_mask(), link);
+            int other_hub_id;
+            try
+            {
+                other_hub_id = jaiabot::comms::hub_id_from_modem_id(other_hub_modem_id,
+                                                                    cfg().subnet_mask(), link);
+            }
+            catch (const jaiabot::Exception& e)
+            {
+                glog.is_warn() &&
+                    glog << group("main")
+                         << "Ignoring Hub2HubCommand subscription report from modem id "
+                         << other_hub_modem_id << ": " << e.what() << std::endl;
+                return;
+            }
             // group id is the API version for Hub2Hub messages
             std::uint32_t other_hub_api_version = sub_report.changed().group();
 
