@@ -23,6 +23,8 @@ from .objects import *
 from .jaia_h5 import JaiaH5FileSet
 from .moos_messages import *
 import pyjaia.jaialog_store.log_conversion as log_conversion
+import pyjaia.jaialog_store.log_export as log_export
+from .log_names import check_safe_log_name, is_minimal_log_name, pair_logs, parse_log_name
 
 
 def itemsmatching(file: h5py.File, regular_expression: re.Pattern):
@@ -90,6 +92,18 @@ class LogDescription:
     size: int = 0
     '''Log file size (in bytes)'''
 
+    minimal: bool = False
+    '''True for a minimal log, the subset of a mission's log that the hub syncs from the bot during the mission'''
+
+    pairedLog: Optional[str] = None
+    '''Filename of the same mission's other log on this hub: the full log for a minimal log, and the reverse'''
+
+    h5Available: bool = False
+    '''True when the log has been converted to HDF5'''
+
+    conversionError: Optional[str] = None
+    '''Why the last conversion of this log to HDF5 failed, if it did'''
+
 
 @dataclass
 @dataclass_json
@@ -119,19 +133,72 @@ class FileDownload:
 
 class JaialogStore:
     LOG_DIR: str
+    MINIMAL_LOG_DIR: str
     log_conversion_manager: log_conversion.LogConversionManager = None
+    minimal_log_converter: log_conversion.MinimalLogConverter = None
 
-    def __init__(self, log_dir: Union[str, Path]='/var/log/jaiabot/bot_offload/') -> None:
+    def __init__(self, log_dir: Union[str, Path]='/var/log/jaiabot/bot_offload/',
+                 minimal_log_dir: Union[str, Path, None]=None,
+                 minimal_conversion_interval: float=log_conversion.DEFAULT_MINIMAL_CONVERSION_INTERVAL) -> None:
 
-        if isinstance(log_dir, Path):
-            log_dir = log_dir.expanduser()
-        elif isinstance(log_dir, str):
-            log_dir = os.path.expanduser(log_dir)
+        self.LOG_DIR = os.path.expanduser(str(log_dir))
+        os.makedirs(self.LOG_DIR, exist_ok=True)
 
-        self.LOG_DIR = str(log_dir)
-        os.makedirs(log_dir, exist_ok=True)
+        self.MINIMAL_LOG_DIR = None
+        if minimal_log_dir is not None:
+            self.MINIMAL_LOG_DIR = os.path.expanduser(str(minimal_log_dir))
+            os.makedirs(self.MINIMAL_LOG_DIR, exist_ok=True)
+            self.minimal_log_converter = log_conversion.MinimalLogConverter(self.MINIMAL_LOG_DIR, minimal_conversion_interval)
 
-        self.log_conversion_manager = log_conversion.LogConversionManager(log_dir)
+        self.log_conversion_manager = log_conversion.LogConversionManager(self.pathsForLog)
+        self._duration_cache: Dict[str, tuple] = {}
+        self.stream_summary_cache = log_export.StreamSummaryCache()
+
+
+    def startMinimalLogConversion(self):
+        '''Starts converting minimal logs to HDF5 as they arrive, on a thread'''
+        if self.minimal_log_converter is not None:
+            self.minimal_log_converter.start()
+
+
+    def directoryForLog(self, logName: str):
+        check_safe_log_name(logName)
+        if is_minimal_log_name(logName) and self.MINIMAL_LOG_DIR is not None:
+            return self.MINIMAL_LOG_DIR
+        return self.LOG_DIR
+
+
+    def pathsForLog(self, logName: str):
+        '''Returns the (.goby, .h5) paths for a log'''
+        directory = self.directoryForLog(logName)
+        return Path(directory, logName + '.goby'), Path(directory, logName + '.h5')
+
+
+    def h5PathsForLogs(self, logNames: List[str]):
+        return [str(self.pathsForLog(name)[1]) for name in logNames]
+
+
+    def _duration(self, h5_path: Path):
+        stat = h5_path.stat()
+        key = (stat.st_mtime_ns, stat.st_size)
+        cached = self._duration_cache.get(str(h5_path))
+        if cached is not None and cached[0] == key:
+            return cached[1]
+
+        try:
+            duration = JaiaH5FileSet([h5_path]).duration()
+        except FileNotFoundError:
+            duration = None
+
+        self._duration_cache[str(h5_path)] = (key, duration)
+        return duration
+
+
+    def _conversionError(self, log_name: str):
+        error = self.log_conversion_manager.error(log_name)
+        if error is None and is_minimal_log_name(log_name) and self.minimal_log_converter is not None:
+            error = self.minimal_log_converter.error(log_name)
+        return error
 
 
     def getLogs(self):
@@ -148,12 +215,32 @@ class JaialogStore:
         log_file_dict: dict[str, LogDescription] = {}
         '''maps the log names onto their description, so we don't duplicate'''
 
-        goby_and_h5_path_strings = glob.glob(self.LOG_DIR + '/bot*_fleet*_????????T??????.goby') + \
+        file_path_strings = glob.glob(self.LOG_DIR + '/bot*_fleet*_????????T??????.goby') + \
             glob.glob(self.LOG_DIR + '/bot*_fleet*_????????T??????.h5')
 
-        for file_path_string in goby_and_h5_path_strings:
+        if self.MINIMAL_LOG_DIR is not None and os.path.isdir(self.MINIMAL_LOG_DIR):
+            file_path_strings += glob.glob(self.MINIMAL_LOG_DIR + '/bot*_fleet*_????????T??????_minimal.goby') + \
+                glob.glob(self.MINIMAL_LOG_DIR + '/bot*_fleet*_????????T??????_minimal.h5')
+
+        for file_path_string in file_path_strings:
             file_path = Path(file_path_string)
             filename = file_path.stem
+
+            log_name = parse_log_name(filename)
+            if log_name is None:
+                logging.warning(f'Unexpected log filename {filename}')
+                continue
+
+            try:
+                date = datetime.datetime.strptime(log_name.time, r'%Y%m%dT%H%M%S').replace(tzinfo=datetime.timezone.utc)
+            except ValueError:
+                logging.warning(f'No date in filename {filename}')
+                continue
+
+            try:
+                size = file_path.stat().st_size
+            except FileNotFoundError:
+                continue
 
             try:
                 file_description = log_file_dict[filename]
@@ -161,28 +248,21 @@ class JaialogStore:
                 file_description = LogDescription()
                 log_file_dict[filename] = file_description
 
-            suffix = file_path.suffix
-            components = re.match(r'(.+)_(.+)_(.+)$', filename)
-            file_description.bot, file_description.fleet, date_string = components.groups()
+            file_description.bot = log_name.bot
+            file_description.fleet = log_name.fleet
             file_description.filename = filename
+            file_description.minimal = log_name.minimal
+            file_description.timestamp = date.timestamp()
+            file_description.size += size
 
-            try:
-                date = datetime.datetime.strptime(date_string, r'%Y%m%dT%H%M%S').replace(tzinfo=datetime.timezone.utc)
-                file_description.timestamp = date.timestamp()
-            except ValueError:
-                logging.warning(f'No date in filename {filename}')
-                continue
+            if file_path.suffix == '.h5':
+                file_description.h5Available = True
+                file_description.duration = self._duration(file_path)
 
-            file_description.size += file_path.stat().st_size
-
-            if suffix == '.h5':
-                try:
-                    h5_file = JaiaH5FileSet([file_path])
-                    duration = h5_file.duration()
-                except FileNotFoundError:
-                    duration = None
-
-                file_description.duration = duration
+        pairs = pair_logs(log_file_dict.keys())
+        for filename, file_description in log_file_dict.items():
+            file_description.pairedLog = pairs[filename]
+            file_description.conversionError = self._conversionError(filename)
 
         results.logs = list(log_file_dict.values())
 
@@ -190,7 +270,7 @@ class JaialogStore:
 
 
     def fullPathForLog(self, logName: str):
-        return f'{self.LOG_DIR}/{logName}.h5'
+        return str(self.pathsForLog(logName)[1])
 
 
     def openLog(self, logName: str):
@@ -210,31 +290,43 @@ class JaialogStore:
 
 
     def convertIfNeeded(self, log_names: List[str]):
-        '''Converts a list of logs if needed, returning True if they're already converted, False otherwise'''
+        '''Starts converting the logs that have no HDF5 file yet.  "done" is True once they all have one, and
+        "errors" maps each log whose conversion failed onto the reason.'''
         done = True
+        errors = {}
 
         for log_name in log_names:
-            h5_path = Path(f'{self.LOG_DIR}/{log_name}.h5')
+            goby_path, h5_path = self.pathsForLog(log_name)
 
-            if not h5_path.exists():
+            if h5_path.exists():
+                continue
+
+            done = False
+
+            error = self.log_conversion_manager.popError(log_name)
+            if error is not None:
+                errors[log_name] = error
+            elif not goby_path.exists():
+                errors[log_name] = f'{goby_path.name} not found'
+            else:
                 self.log_conversion_manager.addLogName(log_name)
-                done = False
-            
+
         return {
-            'done': done
+            'done': done,
+            'errors': errors
         }
 
 
     def getFields(self, log_names: List[str], root_path=None):
         '''Get a list of the fields below a root path in a set of logs'''
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_names]
+        h5_paths = self.h5PathsForLogs(log_names)
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
         return h5_files.fields(root_path=root_path)
 
 
     def getAllSeriesDescriptors(self, log_names: List[str]):
         '''Get a list of all series descriptors in a set of logs'''
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_names]
+        h5_paths = self.h5PathsForLogs(log_names)
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
         return h5_files.getAllSeriesDescriptors()
 
@@ -253,7 +345,7 @@ class JaialogStore:
         if log_names is None or paths is None:
             return []
 
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_names]
+        h5_paths = self.h5PathsForLogs(log_names)
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
 
         return h5_files.getSeries(paths)
@@ -270,7 +362,7 @@ class JaialogStore:
         if log_names is None or path is None:
             return []
 
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_names]
+        h5_paths = self.h5PathsForLogs(log_names)
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
 
         return h5_files.getObjects(path)
@@ -278,7 +370,7 @@ class JaialogStore:
 
     def getMap(self, log_names: List[str]):
         # Open all our logs
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_names]
+        h5_paths = self.h5PathsForLogs(log_names)
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
         return h5_files.map()
 
@@ -320,20 +412,20 @@ class JaialogStore:
 
 
     def getCommands(self, log_filenames: List[str]):
-        h5_paths = [f'{self.LOG_DIR}/{fn}.h5' for fn in log_filenames]
+        h5_paths = self.h5PathsForLogs(log_filenames)
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
 
         return h5_files.commands()
 
 
     def getActiveGoals(self, log_filenames: List[str]):
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_filenames]
+        h5_paths = self.h5PathsForLogs(log_filenames)
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
         return h5_files.activeGoals()
 
 
     def getTaskPacketsJSON(self, log_filenames: List[str]):
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_filenames]
+        h5_paths = self.h5PathsForLogs(log_filenames)
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
         return h5_files.taskPackets()
 
@@ -356,13 +448,16 @@ class JaialogStore:
         '''Returns a UBX file object, zipped if multiple logs are requested'''
 
         # Convert h5 to ubx if needed
+        ubx_paths = {}
         for logName in logNames:
-            subprocess.run(['jaia-ubx-extractor', f'{self.LOG_DIR}/{logName}.h5'], check=True)
-            Path(f'{self.LOG_DIR}/{logName}.ubx').touch() # If there's no ubx data, make sure there's a file there
+            h5_path = self.pathsForLog(logName)[1]
+            subprocess.run(['jaia-ubx-extractor', str(h5_path)], check=True)
+            ubx_paths[logName] = h5_path.with_suffix('.ubx')
+            ubx_paths[logName].touch() # If there's no ubx data, make sure there's a file there
 
         # If there's only one log, return the ubx file directly.  If there are multiple logs, zip them up and return the zip file.
         if len(logNames) == 1:
-            with open(f'{self.LOG_DIR}/{logNames[0]}.ubx', 'br') as f:
+            with open(ubx_paths[logNames[0]], 'br') as f:
                 content = f.read()
 
             return FileDownload(filename=f'{logNames[0]}.ubx', content=content, mimetype='application/octet-stream')
@@ -371,7 +466,7 @@ class JaialogStore:
             zip_filename = f'{self.LOG_DIR}/ubx_files.zip'
             with zipfile.ZipFile(zip_filename, 'w') as zip_file:
                 for logName in logNames:
-                    zip_file.write(f'{self.LOG_DIR}/{logName}.ubx', arcname=f'{logName}.ubx')
+                    zip_file.write(ubx_paths[logName], arcname=f'{logName}.ubx')
 
             with open(zip_filename, 'br') as f:
                 content = f.read()
@@ -381,9 +476,20 @@ class JaialogStore:
             return FileDownload(filename='ubx_files.zip', content=content, mimetype='application/zip')
 
 
+    def getStreams(self, logName: str):
+        '''The streams in a log's .goby file, with their entry counts and sizes'''
+        return self.stream_summary_cache.streams(self.pathsForLog(logName)[0])
+
+
+    def buildExtract(self, logName: str, streams: List[Tuple[str, str]], maxFrequency: Optional[float], format: str):
+        '''Builds an extract of a log holding only the given (group, type) streams.  Call cleanup() on the result once sent.'''
+        goby_path = self.pathsForLog(logName)[0]
+        return log_export.build_extract(goby_path, streams, maxFrequency, format, temp_dir=goby_path.parent.parent)
+
+
     def deleteLog(self, logName: str):
-        print(f'Deleting {self.LOG_DIR}/{logName}.*')
-        for path in glob.glob(f'{self.LOG_DIR}/{logName}.*'):
+        directory = self.directoryForLog(logName)
+        for path in glob.glob(f'{glob.escape(directory)}/{glob.escape(logName)}.*'):
             logging.warning(f'Deleting {path}')
             os.remove(path)
 
