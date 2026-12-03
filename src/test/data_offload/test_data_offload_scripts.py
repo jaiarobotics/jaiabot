@@ -235,6 +235,29 @@ class DataOffloadScriptTest(unittest.TestCase):
         self.assertIn("still copying", result.stdout)
         self.assertEqual(sorted(p.name for p in self.staging.iterdir()), sorted(self.logs))
 
+    def test_purge_spares_staging_inside_the_log_dir_while_a_hub_copies(self):
+        staging = self.log_dir / "staging"
+        staging.mkdir()
+        week_old = int(time.time()) - 10 * 86400
+        staged = staging / "bot1_fleet1_20261120T010000.goby"
+        debug = self.log_dir / "old_debug.txt"
+        for path in (staged, debug):
+            path.write_bytes(b"x")
+            os.utime(path, (week_old, week_old))
+
+        holder = subprocess.Popen(["flock", str(self.log_dir / "staging.lock"), "sleep", "60"],
+                                  start_new_session=True)
+        try:
+            time.sleep(0.5)
+            result = subprocess.run(
+                ["bash", str(POST_SCRIPT), str(self.log_dir), str(staging), str(self.archive)],
+                env=self.env, capture_output=True, text=True, timeout=60)
+        finally:
+            self.release_lock(holder)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(staged.exists())
+        self.assertFalse(debug.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -63,5 +63,10 @@ fi
 echo "Removing old log files..."
 # remove all logs older than 7 days from both archive (offloaded logs) and log dir (debug logs)
 find "${archive_dir}" -type f -mtime +7 -name '*' -execdir rm -v -f -- {} \;   
-# storm_outbox holds TaskPackets not yet acknowledged over Iridium, so it stays on the bot
-find "${log_dir}" -path '*/storm_outbox' -prune -o -type f -mtime +7 -name '*' -execdir rm -v -f -- {} \;   
+# storm_outbox holds TaskPackets not yet acknowledged over Iridium, so it stays on the bot,
+# and staging stays whole while a hub is copying it
+keep_dirs=(-path '*/storm_outbox')
+if (( archive_result == lock_busy_exit_code )); then
+  keep_dirs+=(-o -path "${staging_dir%/}")
+fi
+find "${log_dir}" \( "${keep_dirs[@]}" \) -prune -o -type f -mtime +7 -name '*' -execdir rm -v -f -- {} \;
