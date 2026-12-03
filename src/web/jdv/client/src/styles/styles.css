@@ -191,6 +191,91 @@ button {
     line-height: 1;
 }
 
+.minimalBadge {
+    display: inline-block;
+    margin-left: 4pt;
+    padding: 1pt 4pt;
+    border-radius: 4pt;
+    background-color: #2f6f9f;
+    color: white;
+    font-size: smaller;
+    line-height: 1.2;
+}
+
+.logRowButton {
+    margin-left: 6pt;
+    padding: 2pt 6pt;
+}
+
+.exportDialog {
+    left: 5%;
+    right: 5%;
+    top: 5%;
+}
+
+.exportStreamList {
+    background-color: white;
+    max-height: 50vh;
+    overflow-y: auto;
+    font-size: smaller;
+}
+
+.exportStreamList table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.exportStreamList td {
+    overflow-wrap: anywhere;
+    padding: 2pt 4pt;
+}
+
+.exportStreamList td.rightJustify,
+.exportStreamList th.rightJustify {
+    white-space: nowrap;
+}
+
+.exportStreamList th {
+    position: sticky;
+    top: 0;
+    background-color: whitesmoke;
+    text-align: left;
+}
+
+.exportStreamList tbody tr {
+    cursor: pointer;
+}
+
+.exportStreamList tbody tr:hover {
+    background-color: lightblue;
+}
+
+.exportOptions {
+    align-items: center;
+    gap: 10pt;
+    white-space: nowrap;
+}
+
+.exportOptions input,
+.exportOptions select {
+    margin-left: 4pt;
+}
+
+.exportNote {
+    color: dimgray;
+    font-size: smaller;
+}
+
+.exportError,
+.exportMessage {
+    margin-top: 4pt;
+    white-space: pre-wrap;
+}
+
+.exportError {
+    color: darkred;
+}
+
 .popup {
     background-color: azure;
     border-radius: 10pt;

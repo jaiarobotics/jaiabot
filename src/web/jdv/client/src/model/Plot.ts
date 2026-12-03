@@ -7,6 +7,9 @@ export interface Plot {
     hovertext?: string[];
     path: string;
 
+    // True when none of the logs holds this path, e.g. a stream a minimal log leaves out
+    missing?: boolean;
+
     // Added later
     is_full_series?: boolean;
     downsampled_plot?: Plot;

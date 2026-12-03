@@ -335,6 +335,21 @@ export function Plots(props: PlotsProps) {
         for (let [plot_index, series] of plots.entries()) {
             const yDomainRef = plot_index === 0 ? "y domain" : `y${plot_index + 1} domain`;
 
+            if (series.missing) {
+                annotations.push({
+                    xref: "paper",
+                    yref: yDomainRef,
+                    x: 0.5,
+                    y: 0.5,
+                    text:
+                        props.chosenLogs.length > 1
+                            ? "Not in the selected logs"
+                            : "Not in this log",
+                    showarrow: false,
+                    font: { size: 16, color: "gray" },
+                });
+            }
+
             if (series._utime_.length > 0 && (showMean || showStd)) {
                 const t_start = visibleTimeRange ? visibleTimeRange[0] : Number.MIN_SAFE_INTEGER;
                 const t_end = visibleTimeRange ? visibleTimeRange[1] : Number.MAX_SAFE_INTEGER;
