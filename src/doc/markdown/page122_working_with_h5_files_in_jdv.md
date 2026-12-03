@@ -7,6 +7,7 @@
   - [Timestamps](#timestamps)
   - [Data Paths](#data-paths)
   - [Example Scripts](#example-scripts)
+- [Minimal Logs and Exports](#minimal-logs-and-exports)
 - [Sensor Data](#sensor-data)
   - [Temperature Data](#temperature-data) 
   - [Pressure Data](#pressure-data)
@@ -39,6 +40,37 @@
 
 https://github.com/jaiarobotics/jaiabot/tree/task/developer-log-analysis-tools 
 
+
+## Minimal Logs and Exports
+
+*This section written by Claude*
+
+##### Minimal logs
+While a bot is on Wi-Fi during a mission, the hub copies the bot's minimal log into `/var/log/jaiabot/bot_minimal/`. The minimal log holds a subset of the full log's streams (bot status, task packets, mission reports, commands, CTD, depth, temperature and salinity, motor, navigation and GPS, health and configuration), each kept whole. It leaves out others, such as the IMU. The full log reaches the hub's `/var/log/jaiabot/bot_offload/` only when the bot is offloaded after the mission.
+
+In the JDV log list a minimal log has a **minimal** badge. Its name is the full log's name with `_minimal` added: `bot1_fleet8_20261008T120000_minimal` belongs to the mission whose full log is `bot1_fleet8_20261008T120000`. The hub keeps the minimal log after the full log arrives, and both are listed.
+
+- **Conversion:** JDV converts each minimal log to HDF5 when it arrives, so it opens quickly. It converts it again when the log has grown, at most every 5 minutes for each log (`--minimal_conversion_interval` in seconds, on `jaiabot_data_vision.py`). A minimal log opened during a mission shows the data up to its last conversion. Full logs are converted when they are first opened.
+- **Full log:** when the hub has the mission's full log, an open minimal log has an **Open full log** button that replaces it with the full log.
+- **Missing data:** a plot of a field the minimal log does not hold says "Not in this log". Open the full log to see it.
+- **Download:** the log's name above the plots links to its HDF5 file, for a minimal log as for a full log.
+- **Errors:** if a log cannot be converted (for example it is damaged, or holds no messages yet), the log list shows "Conversion failed", with the reason on hover, and JDV explains when you try to open it.
+- **Deleting:** deleting a minimal log in JDV deletes the hub's copy only. While the bot still has the file (seven days after its last write) the next sync copies it again.
+
+##### Exporting streams
+**Export...** next to an open log downloads only the streams you choose, for example to fit a fixed data budget.
+
+1. The dialog lists every stream (group and type) in the log, with its number of entries, rate and size.
+2. Tick the streams you want. To thin out fast streams, set a **Maximum rate** in Hz: each stream then keeps at most one entry per 1/rate seconds.
+3. **Estimated size** adds up the selected streams, scaled down where the rate cap removes entries.
+4. Choose a format and **Download**:
+   - **HDF5** (`.h5`), in the same layout as JDV's own HDF5 files.
+   - **CSV**: a `.zip` with one CSV file per stream. The first columns are `_utime_`, `_strtime_` and `_scheme_`. Nested fields are named with dots (`globalFix.lat`) and use protobuf's JSON (camelCase) names, and repeated fields are written as JSON arrays.
+   - **Goby log** (`.goby`), which `goby log convert` and the other Goby tools read.
+
+The sizes are those of the data in the `.goby` log. HDF5 and CSV files are usually larger. A `.goby` extract also carries the definitions of its messages, which can be the larger part of a small extract.
+
+The hub builds an extract with Goby's `goby log summary` and `goby log convert` (Goby 3.8 or later), one at a time alongside log conversions.
 
 ## Sensor Data
 *Many of the measurements taken by the JaiaBot's environmental sensors undergo some form of post-processing in order to be useful universally. The word **"raw"** in the title of a field denotes that this field records the measurement taken directly from the sensor, before any compensation has been applied.* 
