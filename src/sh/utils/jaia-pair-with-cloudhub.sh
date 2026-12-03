@@ -217,10 +217,9 @@ if sudo systemctl is-enabled --quiet wg-quick@${WG_PROFILE}; then
     if [ "$type" = "hub" ] && systemctl is-active --quiet ${PORTAL_UNIT}; then
         sudo systemctl restart ${PORTAL_UNIT}
     fi
-    # Nor does this hub subscribe to the other hubs unless the tunnel existed when the
-    # comms manager started: without that subscription the CloudHub hears this hub but
-    # sends it nothing, so this hub's JCC never shows the CloudHub. After the portal,
-    # so the subscription it asks for on start goes to the portal that carries HUB2HUB
+    # Nor does the hub subscribe to the other hubs unless the tunnel existed when the
+    # comms manager started. If it asks before the new portal is listening, its
+    # resubscribe a minute later gets through
     if [ "$type" = "hub" ] && systemctl is-active --quiet ${COMMS_MANAGER_UNIT}; then
         sudo systemctl restart ${COMMS_MANAGER_UNIT}
     fi
