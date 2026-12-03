@@ -61,6 +61,7 @@
 #include "jaiabot/messages/link.pb.h"
 #include "jaiabot/messages/mission.pb.h"
 #include "jaiabot/utils/ip.h"
+#include "log_transfers.h"
 
 using goby::glog;
 namespace si = boost::units::si;
@@ -222,6 +223,8 @@ class HubManager : public ApplicationBase
     std::atomic<bool> offload_success_{false};
     std::atomic<bool> offload_complete_{false};
     std::atomic<uint32_t> data_offload_percentage_{0};
+
+    LogTransfers log_transfers_{cfg()};
 
     // map GPSD device name to contact ID
     struct Contact
@@ -1059,6 +1062,9 @@ void jaiabot::apps::HubManager::loop()
         }
     }
 
+    log_transfers_.poll(offload_thread_ || !bots_pending_data_offload_.empty());
+    log_transfers_.populate(latest_hub_status_);
+
     if (last_health_report_time_ + std::chrono::seconds(cfg().health_report_timeout_seconds()) <
         goby::time::SteadyClock::now())
     {
@@ -1159,6 +1165,9 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
     if (dccl_nav.has_link())
         bot_status_link_last_received_[dccl_nav.bot_id()][dccl_nav.link()] =
             goby::time::SystemClock::now<goby::time::MicroTime>();
+
+    if (!from_other_hub && dccl_nav.has_link() && dccl_nav.link() == jaiabot::protobuf::LINK_WIFI)
+        log_transfers_.heard_on_wifi(dccl_nav.bot_id());
 
     if (prev_times.count(dccl_nav.time()))
     {
