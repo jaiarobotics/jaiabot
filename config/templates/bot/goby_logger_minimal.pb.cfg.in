@@ -8,5 +8,5 @@ secondary_log {
   name: "minimal"
   log_dir: "$minimal_log_dir"
   flush_interval: 5
-  group_regex: "jaiabot::(bot_status|task_packet)(;[0-9]+)?|jaiabot::(mission_report|hub_command|metadata|ctd|mission_dive|pressure_adjusted|pressure_temperature|salinity|imu|motor_status|arduino_to_pi|desired_setpoints|linux_hardware_status|time_status|helm_ivp)|goby::middleware::frontseat::(node_status|desired_course)|goby::middleware::groups::gpsd::tpv|goby::health::report|goby::configuration"
+  group_regex: "jaiabot::(bot_status|task_packet)(;[0-9]+)?|jaiabot::(mission_report|hub_command|metadata|ctd|mission_dive|pressure_adjusted|pressure_temperature|salinity|motor_status|arduino_to_pi|desired_setpoints|linux_hardware_status|time_status|helm_ivp)|goby::middleware::frontseat::(node_status|desired_course)|goby::middleware::groups::gpsd::tpv|goby::health::report|goby::configuration"
 }
