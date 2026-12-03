@@ -1473,6 +1473,15 @@ void jaiabot::apps::HubManager::handle_command_for_hub(
                 glog.is_debug2() && glog << group("main") << "Scan for bot: " << bot_id
                                          << std::endl;
 
+                // compare as unsigned: values above INT_MAX would wrap negative as int
+                if (bot_id > static_cast<uint32_t>(jaiabot::comms::bot_id_max))
+                {
+                    glog.is_warn() && glog << group("main") << "Ignoring scan for bot id " << bot_id
+                                           << ": greater than Bot ID maximum ("
+                                           << jaiabot::comms::bot_id_max << ")" << std::endl;
+                    break;
+                }
+
                 if (bot_id)
                 {
                     glog.is_debug2() && glog << group("main")
