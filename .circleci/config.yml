@@ -612,7 +612,8 @@ jobs:
         default: ""
     machine:
       image: ubuntu-2604:current
-    resource_class: medium
+    # at warp 10 a stall of 300 ms outlasts the bots' shortest timeouts
+    resource_class: large
     steps:
       - checkout
       - run:
@@ -665,6 +666,9 @@ jobs:
               | tar xf - -C /tmp/sea-trial-sim/sim || true
             # the Goby apps' own logs, which name a failing link or driver
             docker exec jaia-sim bash -c 'tar cf - /var/log/jaiabot/hub /var/log/jaiabot/bot 2>/dev/null' \
+              | tar xf - -C /tmp/sea-trial-sim/sim || true
+            # data offload moves a bot's mission log out of its log directory
+            docker exec jaia-sim bash -c 'tar cf - /var/log/jaiabot/bot_offload /var/log/jaiabot/staging 2>/dev/null' \
               | tar xf - -C /tmp/sea-trial-sim/sim || true
             # a bot killed for memory leaves no message of its own
             docker inspect jaia-sim \
