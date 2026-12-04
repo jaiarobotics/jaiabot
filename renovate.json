@@ -2,12 +2,22 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "baseBranchPatterns": ["3.y"],
-  "enabledManagers": ["gomod", "custom.regex"],
+  "enabledManagers": ["gomod", "custom.regex", "pip_requirements"],
   "labels": ["thirdparty"],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "labels": ["thirdparty", "security"],
+    "dependencyDashboardApproval": false,
+    "prHourlyLimit": 0,
+    "prConcurrentLimit": 0
+  },
   "gomod": {
     "managerFilePatterns": ["/^src/web/thirdparty/caddy/go\\.mod$/"]
   },
   "postUpdateOptions": ["gomodTidy"],
+  "pip_requirements": {
+    "managerFilePatterns": ["/^src/python/requirements\\.txt$/"]
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -40,6 +50,17 @@
       "matchPackageNames": ["npm", "webpack", "webpack-cli", "node"],
       "groupName": "web build tools",
       "commitMessageTopic": "web build tools"
+    },
+    {
+      "matchManagers": ["pip_requirements"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Python packages",
+      "commitMessageTopic": "Python packages"
+    },
+    {
+      "matchManagers": ["pip_requirements"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
     }
   ]
 }
