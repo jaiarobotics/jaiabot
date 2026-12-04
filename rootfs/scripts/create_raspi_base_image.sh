@@ -467,7 +467,7 @@ function verify_boot_assets {
     local rc=0
 
     for f in current/vmlinuz current/initrd.img current/cmdline.txt \
-             current/state config.txt autoboot.txt; do
+             current/state config.txt autoboot.txt pieeprom.upd pieeprom.sig; do
         if [ ! -f "$boot"/"$f" ]; then
             echo "verify_boot_assets: MISSING $f" >&2
             rc=1
@@ -581,6 +581,10 @@ else
     # layout and written the real kernel assets to new/. Promote them to
     # current/ so that the very first boot has a known-good set to boot from.
     bootstrap_piboot_ab "$BOOT_PARTITION"
+
+    # Some new CM4s will not boot our cards from the SD slot until their bootloader is rewritten
+    RASPI_BOOTLOADER_DIR="$TOPLEVEL"/rootfs/raspi-firmware/bootloader
+    sudo cp "$RASPI_BOOTLOADER_DIR"/pieeprom.upd "$RASPI_BOOTLOADER_DIR"/pieeprom.sig "$BOOT_PARTITION"/
 
     # Fail the build rather than shipping an unbootable image.
     verify_boot_assets "$BOOT_PARTITION"
