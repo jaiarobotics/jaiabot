@@ -37,16 +37,21 @@ class Sensor:
         log.info(f'salinity sensor I2C address: 0x{i2c_address:02x}')
 
     def read(self):
-        # retried on every read, so a board that isn't answering at boot is picked up when it does
-        if not self._active:
-            self._device.setActiveHibernate(1)
-            self._active = True
+        try:
+            # retried on every read, so a board that isn't answering at boot is picked up when it
+            # does, and woken again after an error in case the glitch reset it
+            if not self._active:
+                self._device.setActiveHibernate(1)
+                self._active = True
 
-        if not self._device.newReadingAvailable():
-            return None
-        return SalinityData(conductivity_raw=self._device.EC(),
-                            total_dissolved_solids=self._device.TDS(),
-                            salinity_raw=self._device.salinity())
+            if not self._device.newReadingAvailable():
+                return None
+            return SalinityData(conductivity_raw=self._device.EC(),
+                                total_dissolved_solids=self._device.TDS(),
+                                salinity_raw=self._device.salinity())
+        except Exception:
+            self._active = False
+            raise
 
 
 class JaiabotDriverSalinity(SingleThreadApplication):
@@ -56,6 +61,9 @@ class JaiabotDriverSalinity(SingleThreadApplication):
 
         self._responding = True
         self._last_published = goby.time.now()
+        self._failed_reads = 0
+        # since start-up, so the log shows the error rate and not just the first error
+        self._i2c_errors = 0
         if self.cfg.simulate:
             self._sensor = SensorSimulator()
             self.interprocess().subscribe(groups.sim_environment, SimEnvironment,
@@ -67,11 +75,17 @@ class JaiabotDriverSalinity(SingleThreadApplication):
         try:
             data = self._sensor.read()
         except Exception as e:
+            self._i2c_errors += 1
+            self._failed_reads += 1
             if self._responding:
                 log.warning(f'sensor not responding: {e}')
             self._responding = False
             return
 
+        if not self._responding:
+            log.warning(f'sensor answered again after {self._failed_reads} failed read(s); '
+                        f'{self._i2c_errors} I2C errors since start-up')
+            self._failed_reads = 0
         self._responding = True
         if data is None:  # no new reading yet, which is normal between conversions
             return
