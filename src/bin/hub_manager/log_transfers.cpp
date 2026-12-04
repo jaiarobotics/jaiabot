@@ -173,14 +173,12 @@ jaiabot::apps::LogTransfers::LogTransfers(const config::HubManager& cfg)
     : cfg_(cfg),
       cloudhub_upload_enabled_(cfg.cloudhub_upload().enabled() &&
                                cfg.hub_id() != jaiabot::ip::cloudhub_id),
-      scheduler_(
-          Scheduler::Config{cfg.minimal_log_sync().enabled(),
-                            std::chrono::seconds(cfg.minimal_log_sync().interval_seconds()),
-                            std::chrono::seconds(cfg.minimal_log_sync().wifi_freshness_seconds()),
-                            cloudhub_upload_enabled_,
-                            std::chrono::seconds(cfg.cloudhub_upload().minimal_interval_seconds()),
-                            std::chrono::seconds(cfg.cloudhub_upload().offload_interval_seconds()),
-                            std::chrono::seconds(cfg.cloudhub_upload().retry_interval_seconds())})
+      scheduler_(Scheduler::Config{
+          cfg.minimal_log_sync().enabled(),
+          std::chrono::seconds(cfg.minimal_log_sync().interval_seconds()), cloudhub_upload_enabled_,
+          std::chrono::seconds(cfg.cloudhub_upload().minimal_interval_seconds()),
+          std::chrono::seconds(cfg.cloudhub_upload().offload_interval_seconds()),
+          std::chrono::seconds(cfg.cloudhub_upload().retry_interval_seconds())})
 {
     glog.add_group(glog_group, goby::util::Colors::lt_cyan);
 
@@ -189,12 +187,15 @@ jaiabot::apps::LogTransfers::LogTransfers(const config::HubManager& cfg)
                                << "Ignoring cloudhub_upload on the CloudHub itself" << std::endl;
 }
 
-void jaiabot::apps::LogTransfers::heard_on_wifi(int bot_id)
+void jaiabot::apps::LogTransfers::add_bot(int bot_id) { scheduler_.add_bot(bot_id); }
+
+std::set<int> jaiabot::apps::LogTransfers::syncs_due() const
 {
-    scheduler_.heard_on_wifi(bot_id, Scheduler::Clock::now());
+    return scheduler_.syncs_due(Scheduler::Clock::now());
 }
 
-void jaiabot::apps::LogTransfers::poll(bool full_offload_busy)
+void jaiabot::apps::LogTransfers::poll(bool full_offload_busy,
+                                       const std::function<bool(int)>& reachable)
 {
     const auto now = Scheduler::Clock::now();
 
@@ -248,7 +249,7 @@ void jaiabot::apps::LogTransfers::poll(bool full_offload_busy)
         }
     }
 
-    if (auto transfer = scheduler_.next(now, full_offload_busy))
+    if (auto transfer = scheduler_.next(now, full_offload_busy, reachable))
     {
         std::string cmd;
         try

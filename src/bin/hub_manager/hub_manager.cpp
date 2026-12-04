@@ -51,6 +51,7 @@
 #include "jaiabot/groups.h"
 #include "jaiabot/health/health.h"
 #include "jaiabot/hub/active_mission_plans.h"
+#include "jaiabot/hub/bot_reachability.h"
 #include "jaiabot/hub/command_comms_result.h"
 #include "jaiabot/hub/latest_status_times.h"
 #include "jaiabot/hub/mission_name.h"
@@ -63,6 +64,7 @@
 #include "jaiabot/messages/mission.pb.h"
 #include "jaiabot/utils/ip.h"
 #include "log_transfers.h"
+#include "reach_checks.h"
 
 using goby::glog;
 namespace si = boost::units::si;
@@ -125,6 +127,10 @@ class HubManager : public ApplicationBase
     }
 
     void start_dataoffload(int bot_id);
+    bool offload_busy(int bot_id) const;
+    void start_reach_checks();
+    void handle_reach_results();
+    void populate_reached_bots();
 
     template <const goby::middleware::Group& hub2hub_group, typename Message>
     void publish_to_other_hubs(Message* message)
@@ -215,9 +221,7 @@ class HubManager : public ApplicationBase
                                                   boost::units::si::seconds};
 
     // data offload
-    jaiabot::data_offload::PullTrigger offload_trigger_{
-        cfg().hub_id(), std::chrono::seconds(cfg().data_offload_wifi_freshness_seconds()),
-        std::chrono::seconds(60)};
+    jaiabot::data_offload::PullTrigger offload_trigger_{cfg().hub_id(), std::chrono::seconds(60)};
     std::deque<int> bots_pending_data_offload_;
     std::unique_ptr<std::thread> offload_thread_;
     int current_offload_bot_id_{0};
@@ -229,6 +233,17 @@ class HubManager : public ApplicationBase
     std::atomic<uint32_t> data_offload_percentage_{0};
 
     LogTransfers log_transfers_{cfg()};
+
+    jaiabot::hub::BotReachability reach_{
+        [this]()
+        {
+            jaiabot::hub::BotReachability::Config reach_cfg;
+            reach_cfg.freshness = std::chrono::seconds(cfg().reach_freshness_seconds());
+            reach_cfg.always_reachable = cfg().use_localhost_for_data_offload();
+            return reach_cfg;
+        }()};
+    static constexpr int ssh_port_{22};
+    ReachChecks reach_checks_{ssh_port_, std::chrono::seconds(1)};
 
     // map GPSD device name to contact ID
     struct Contact
@@ -1026,6 +1041,8 @@ void jaiabot::apps::HubManager::loop()
 
     latest_hub_status_.set_time_with_units(goby::time::SystemClock::now<goby::time::MicroTime>());
 
+    handle_reach_results();
+
     // Start the next offload before reporting, so the queue isn't missing from a status between bots
     if (!offload_thread_ && !bots_pending_data_offload_.empty())
     {
@@ -1076,8 +1093,13 @@ void jaiabot::apps::HubManager::loop()
         }
     }
 
-    log_transfers_.poll(offload_thread_ || !bots_pending_data_offload_.empty());
+    const auto steady_now = std::chrono::steady_clock::now();
+    log_transfers_.poll(offload_thread_ || !bots_pending_data_offload_.empty(),
+                        [this, steady_now](int bot_id)
+                        { return reach_.reachable(bot_id, steady_now); });
     log_transfers_.populate(latest_hub_status_);
+    start_reach_checks();
+    populate_reached_bots();
 
     if (last_health_report_time_ + std::chrono::seconds(cfg().health_report_timeout_seconds()) <
         goby::time::SteadyClock::now())
@@ -1099,9 +1121,9 @@ void jaiabot::apps::HubManager::loop()
     latest_hub_status_.clear_active_link();
     for (auto link : active_links_) { latest_hub_status_.add_active_link(link); }
 
-    latest_hub_status_.clear_bot_offload_waiting_for_wifi();
-    for (int bot_id : offload_trigger_.waiting_for_wifi())
-        latest_hub_status_.add_bot_offload_waiting_for_wifi(bot_id);
+    latest_hub_status_.clear_bot_offload_waiting_to_reach();
+    for (int bot_id : offload_trigger_.waiting_to_reach())
+        latest_hub_status_.add_bot_offload_waiting_to_reach(bot_id);
     latest_hub_status_.clear_bot_offload_waiting_for_other_hub();
     std::set<int> waiting_for_other_hub = offload_trigger_.waiting_for_other_hub();
     if (offload_thread_ && offload_waiting_for_other_hub_)
@@ -1190,10 +1212,12 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
         bot_status_link_last_received_[dccl_nav.bot_id()][dccl_nav.link()] =
             goby::time::SystemClock::now<goby::time::MicroTime>();
 
+    reach_.add_bot(dccl_nav.bot_id());
+    log_transfers_.add_bot(dccl_nav.bot_id());
     if (!from_other_hub && dccl_nav.has_link() && dccl_nav.link() == protobuf::LINK_WIFI)
     {
-        log_transfers_.heard_on_wifi(dccl_nav.bot_id());
-        offload_trigger_.heard_on_wifi(dccl_nav.bot_id(), std::chrono::steady_clock::now());
+        reach_.check_soon(dccl_nav.bot_id());
+        start_reach_checks();
     }
 
     if (prev_times.count(dccl_nav.time()))
@@ -1273,16 +1297,17 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
     // pull the bot's logs only if it lists this hub as a commanding hub still to copy them
     {
         const int bot_id = dccl_nav.bot_id();
-        const bool busy = (offload_thread_ && current_offload_bot_id_ == bot_id) ||
-                          std::count(bots_pending_data_offload_.begin(),
-                                     bots_pending_data_offload_.end(), bot_id);
+        const auto now = std::chrono::steady_clock::now();
         if (offload_trigger_.on_status(bot_id, dccl_nav.data_offload_hub(),
-                                       cfg().use_localhost_for_data_offload(), busy,
-                                       std::chrono::steady_clock::now()))
+                                       reach_.reachable(bot_id, now), offload_busy(bot_id), now))
         {
             glog.is_debug1() && glog << group("main") << "Queuing offload for bot " << bot_id
                                      << std::endl;
             bots_pending_data_offload_.push_back(bot_id);
+        }
+        else if (offload_trigger_.waiting_to_reach().count(bot_id))
+        {
+            start_reach_checks();
         }
     }
 
@@ -1698,6 +1723,77 @@ void jaiabot::apps::HubManager::handle_hardware_status(
     const jaiabot::protobuf::LinuxHardwareStatus& linux_hardware_status)
 {
     *latest_hub_status_.mutable_linux_hardware_status() = linux_hardware_status;
+}
+
+bool jaiabot::apps::HubManager::offload_busy(int bot_id) const
+{
+    return (offload_thread_ && current_offload_bot_id_ == bot_id) ||
+           std::count(bots_pending_data_offload_.begin(), bots_pending_data_offload_.end(), bot_id);
+}
+
+void jaiabot::apps::HubManager::start_reach_checks()
+{
+    std::set<int> work_waiting = log_transfers_.syncs_due();
+    work_waiting.insert(offload_trigger_.waiting_to_reach().begin(),
+                        offload_trigger_.waiting_to_reach().end());
+
+    const auto now = std::chrono::steady_clock::now();
+    for (int bot_id : reach_.start_checks(now, work_waiting))
+    {
+        try
+        {
+            reach_checks_.start(bot_id,
+                                jaiabot::ip::addr(cfg().fleet_id(), jaiabot::ip::Network::wlan,
+                                                  jaiabot::ip::NodeType::bot, bot_id));
+        }
+        catch (const std::exception& e)
+        {
+            glog.is_debug1() && glog << group("main") << "Cannot check whether bot " << bot_id
+                                     << " can be reached: " << e.what() << std::endl;
+            reach_.finished(bot_id, false, now);
+        }
+    }
+}
+
+void jaiabot::apps::HubManager::handle_reach_results()
+{
+    const auto now = std::chrono::steady_clock::now();
+    for (const auto& result : reach_checks_.take_results())
+    {
+        glog.is_debug2() && glog << group("main") << "Bot " << result.bot_id
+                                 << (result.reached ? " can" : " cannot") << " be reached"
+                                 << std::endl;
+        reach_.finished(result.bot_id, result.reached, now);
+        if (result.reached &&
+            offload_trigger_.on_reachable(result.bot_id, offload_busy(result.bot_id)))
+        {
+            glog.is_debug1() && glog << group("main") << "Queuing offload for bot " << result.bot_id
+                                     << std::endl;
+            bots_pending_data_offload_.push_back(result.bot_id);
+        }
+    }
+}
+
+void jaiabot::apps::HubManager::populate_reached_bots()
+{
+    using Seconds = std::chrono::seconds;
+    constexpr Seconds max_age{86400};
+    constexpr int max_bots{40};
+
+    std::vector<std::pair<Seconds, int>> by_age;
+    for (const auto& [bot_id, age] : reach_.last_reached(std::chrono::steady_clock::now()))
+        by_age.emplace_back(std::min(std::chrono::duration_cast<Seconds>(age), max_age), bot_id);
+    std::sort(by_age.begin(), by_age.end());
+    if (by_age.size() > max_bots)
+        by_age.resize(max_bots);
+
+    latest_hub_status_.clear_reached_bot();
+    for (const auto& [age, bot_id] : by_age)
+    {
+        auto* reached = latest_hub_status_.add_reached_bot();
+        reached->set_bot_id(bot_id);
+        reached->set_last_reached_age(age.count());
+    }
 }
 
 void jaiabot::apps::HubManager::start_dataoffload(int bot_id)

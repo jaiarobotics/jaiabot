@@ -86,8 +86,9 @@ message HubManager
     optional string ctd_offload_script = 36;
     // each attempt waits this long for another hub's copy from the same bot to finish, then tries again
     optional int32 data_offload_lock_wait_seconds = 120 [default = 30];
-    // a full offload starts only if this hub heard the bot on Wi-Fi within this time
-    optional int32 data_offload_wifi_freshness_seconds = 121 [default = 10];
+    // this hub can reach a bot (for a full offload or a minimal log sync) for this long after it
+    // last connected to the bot's SSH port on the fleet's wireless network
+    optional int32 reach_freshness_seconds = 121 [default = 10];
 
     required string hub_gpsd_device = 40;  // gpsd device for hub itself
 
@@ -137,12 +138,10 @@ message HubManager
         optional string script = 2 [default = "jaiahub-minimal-sync.sh"];
         // a bot is synced again once this long has passed since its last try
         optional int32 interval_seconds = 3 [default = 60];
-        // a bot is synced only if this hub heard it directly over Wi-Fi this recently
-        optional int32 wifi_freshness_seconds = 4 [default = 10];
         // rsync --bwlimit: 1024-byte units per second
-        optional int32 bandwidth_limit_kib_per_second = 5 [default = 250];
+        optional int32 bandwidth_limit_kib_per_second = 4 [default = 250];
         // longest a single sync may run; a longer one carries on at the next try
-        optional int32 time_limit_seconds = 6 [default = 120];
+        optional int32 time_limit_seconds = 5 [default = 120];
     }
     optional MinimalLogSync minimal_log_sync = 102;
 

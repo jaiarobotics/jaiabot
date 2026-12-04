@@ -2,16 +2,18 @@
 #define JAIABOT_SRC_LIB_HUB_LOG_TRANSFER_SCHEDULER_H
 
 #include <chrono>
+#include <functional>
 #include <map>
 #include <optional>
+#include <set>
 
 namespace jaiabot
 {
 namespace hub
 {
-/// \brief Decides which of the hub's background log transfers runs next: syncing a bot's minimal
-/// log over Wi-Fi, and forwarding the hub's minimal and full logs to the CloudHub. One runs at a
-/// time, and none while a full offload runs or is queued.
+/// \brief Decides which of the hub's background log transfers runs next: syncing the minimal log of
+/// a bot this hub can reach, and forwarding the hub's minimal and full logs to the CloudHub. One
+/// runs at a time, and none while a full offload runs or is queued.
 class LogTransferScheduler
 {
   public:
@@ -21,7 +23,6 @@ class LogTransferScheduler
     {
         bool minimal_sync_enabled{true};
         Clock::duration sync_interval{std::chrono::seconds(60)};
-        Clock::duration wifi_freshness{std::chrono::seconds(10)};
 
         bool cloudhub_upload_enabled{false};
         Clock::duration cloudhub_minimal_interval{std::chrono::seconds(300)};
@@ -58,12 +59,24 @@ class LogTransferScheduler
     {
     }
 
-    /// \brief This hub heard a status from the bot itself over Wi-Fi
-    void heard_on_wifi(int bot_id, Clock::time_point now) { last_heard_on_wifi_[bot_id] = now; }
+    void add_bot(int bot_id) { bots_.insert(bot_id); }
+
+    /// \brief Bots whose minimal sync is due, whether or not this hub can reach them
+    std::set<int> syncs_due(Clock::time_point now) const
+    {
+        std::set<int> due;
+        if (cfg_.minimal_sync_enabled)
+            for (int bot_id : bots_)
+                if (sync_due(bot_id, now))
+                    due.insert(bot_id);
+        return due;
+    }
 
     /// \brief The next transfer to start, if any; the caller must then start it and report it to
     /// finished()
-    std::optional<Transfer> next(Clock::time_point now, bool full_offload_busy)
+    /// \param reachable whether this hub can reach a bot now
+    std::optional<Transfer> next(Clock::time_point now, bool full_offload_busy,
+                                 const std::function<bool(int)>& reachable)
     {
         update_full_offload(full_offload_busy);
         if (cfg_.cloudhub_upload_enabled && now >= next_cloudhub_offload_check_)
@@ -75,7 +88,7 @@ class LogTransferScheduler
         if (running_ || full_offload_busy)
             return std::nullopt;
 
-        if (auto bot_id = next_sync_bot(now))
+        if (auto bot_id = next_sync_bot(now, reachable))
         {
             last_sync_attempt_[*bot_id] = now;
             last_sync_bot_id_ = *bot_id;
@@ -157,24 +170,21 @@ class LogTransferScheduler
 
     bool sync_due(int bot_id, Clock::time_point now) const
     {
-        auto heard = last_heard_on_wifi_.find(bot_id);
-        if (heard == last_heard_on_wifi_.end() || now - heard->second > cfg_.wifi_freshness)
-            return false;
-
         auto attempt = last_sync_attempt_.find(bot_id);
         return attempt == last_sync_attempt_.end() || now - attempt->second >= cfg_.sync_interval;
     }
 
     // bots in turn: the first due after the one synced last, wrapping round
-    std::optional<int> next_sync_bot(Clock::time_point now) const
+    std::optional<int> next_sync_bot(Clock::time_point now,
+                                     const std::function<bool(int)>& reachable) const
     {
         if (!cfg_.minimal_sync_enabled)
             return std::nullopt;
 
         std::optional<int> first_due;
-        for (const auto& [bot_id, heard] : last_heard_on_wifi_)
+        for (int bot_id : bots_)
         {
-            if (!sync_due(bot_id, now))
+            if (!sync_due(bot_id, now) || !reachable(bot_id))
                 continue;
             if (last_sync_bot_id_ && bot_id > *last_sync_bot_id_)
                 return bot_id;
@@ -188,7 +198,7 @@ class LogTransferScheduler
     std::optional<Transfer> running_;
     bool full_offload_busy_{false};
 
-    std::map<int, Clock::time_point> last_heard_on_wifi_;
+    std::set<int> bots_;
     std::map<int, Clock::time_point> last_sync_attempt_;
     std::map<int, Clock::time_point> last_sync_success_;
     std::optional<int> last_sync_bot_id_;

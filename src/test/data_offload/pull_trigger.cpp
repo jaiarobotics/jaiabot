@@ -15,8 +15,6 @@ constexpr int other_hub = 2;
 constexpr int bot = 3;
 constexpr bool busy = true;
 constexpr bool idle = false;
-constexpr bool always_reachable = true;
-constexpr bool over_wifi_only = false;
 
 Hubs hubs(std::initializer_list<std::pair<int, protobuf::DataOffloadHub::Result>> entries)
 {
@@ -35,10 +33,11 @@ const auto succeeded = protobuf::DataOffloadHub::SUCCEEDED;
 
 struct Fixture
 {
-    PullTrigger trigger{this_hub, 10s, 60s};
+    PullTrigger trigger{this_hub, 60s};
     PullTrigger::Clock::time_point now{PullTrigger::Clock::now()};
+    bool reachable{false};
 
-    bool status(const Hubs& field, bool is_busy = idle, bool reachable = over_wifi_only)
+    bool status(const Hubs& field, bool is_busy = idle)
     {
         return trigger.on_status(bot, field, reachable, is_busy, now);
     }
@@ -46,73 +45,84 @@ struct Fixture
 
 BOOST_FIXTURE_TEST_SUITE(pull_trigger_tests, Fixture)
 
-BOOST_AUTO_TEST_CASE(pulls_when_the_bot_lists_this_hub_as_pending_and_is_on_wifi)
+BOOST_AUTO_TEST_CASE(pulls_when_the_bot_lists_this_hub_as_pending_and_is_reachable)
 {
-    trigger.heard_on_wifi(bot, now);
+    reachable = true;
     BOOST_CHECK(status(hubs({{this_hub, pending}})));
 }
 
 BOOST_AUTO_TEST_CASE(a_hub_that_did_not_command_does_nothing)
 {
-    trigger.heard_on_wifi(bot, now);
+    reachable = true;
     BOOST_CHECK(!status(hubs({})));
     BOOST_CHECK(!status(hubs({{other_hub, pending}})));
-    BOOST_CHECK(trigger.waiting_for_wifi().empty());
+    BOOST_CHECK(trigger.waiting_to_reach().empty());
 }
 
 BOOST_AUTO_TEST_CASE(a_hub_that_has_reported_does_nothing)
 {
-    trigger.heard_on_wifi(bot, now);
+    reachable = true;
     BOOST_CHECK(!status(hubs({{this_hub, succeeded}, {other_hub, pending}})));
 }
 
-BOOST_AUTO_TEST_CASE(waits_for_wifi_when_heard_only_by_other_links_or_relayed)
+BOOST_AUTO_TEST_CASE(waits_until_it_can_reach_the_bot)
 {
     BOOST_CHECK(!status(hubs({{this_hub, pending}})));
-    BOOST_CHECK(trigger.waiting_for_wifi().count(bot));
+    BOOST_CHECK(trigger.waiting_to_reach().count(bot));
 
     now += 5s;
-    trigger.heard_on_wifi(bot, now);
+    reachable = true;
     BOOST_CHECK(status(hubs({{this_hub, pending}})));
-    BOOST_CHECK(trigger.waiting_for_wifi().empty());
+    BOOST_CHECK(trigger.waiting_to_reach().empty());
 }
 
-BOOST_AUTO_TEST_CASE(wifi_heard_too_long_ago_does_not_count)
+BOOST_AUTO_TEST_CASE(reaching_a_waiting_bot_pulls_without_waiting_for_its_next_status)
 {
-    trigger.heard_on_wifi(bot, now);
-    now += 11s;
     BOOST_CHECK(!status(hubs({{this_hub, pending}})));
-    BOOST_CHECK(trigger.waiting_for_wifi().count(bot));
+    BOOST_CHECK(!trigger.on_reachable(bot, busy));
+    BOOST_CHECK(trigger.on_reachable(bot, idle));
+    BOOST_CHECK(trigger.waiting_to_reach().empty());
+
+    // once only
+    BOOST_CHECK(!trigger.on_reachable(bot, idle));
 }
 
-BOOST_AUTO_TEST_CASE(simulation_on_one_machine_needs_no_wifi)
+BOOST_AUTO_TEST_CASE(reaching_a_bot_that_is_not_waiting_does_nothing)
 {
-    BOOST_CHECK(status(hubs({{this_hub, pending}}), idle, always_reachable));
+    BOOST_CHECK(!trigger.on_reachable(bot, idle));
+    BOOST_CHECK(!status(hubs({{other_hub, pending}})));
+    BOOST_CHECK(!trigger.on_reachable(bot, idle));
+}
+
+BOOST_AUTO_TEST_CASE(a_bot_that_stops_listing_this_hub_is_no_longer_waiting)
+{
+    BOOST_CHECK(!status(hubs({{this_hub, pending}})));
+    BOOST_CHECK(!status(hubs({{this_hub, succeeded}})));
+    BOOST_CHECK(trigger.waiting_to_reach().empty());
+    BOOST_CHECK(!trigger.on_reachable(bot, idle));
 }
 
 BOOST_AUTO_TEST_CASE(does_not_queue_twice)
 {
-    trigger.heard_on_wifi(bot, now);
+    reachable = true;
     BOOST_CHECK(!status(hubs({{this_hub, pending}}), busy));
 }
 
 BOOST_AUTO_TEST_CASE(waits_for_the_bot_to_take_its_result_before_pulling_again)
 {
-    trigger.heard_on_wifi(bot, now);
+    reachable = true;
     trigger.reported(bot, now);
     now += 5s;
-    trigger.heard_on_wifi(bot, now);
     BOOST_CHECK(!status(hubs({{this_hub, pending}})));
 
     // the result was lost: pull again, which sends a new one
     now += 60s;
-    trigger.heard_on_wifi(bot, now);
     BOOST_CHECK(status(hubs({{this_hub, pending}})));
 }
 
 BOOST_AUTO_TEST_CASE(a_retry_after_the_bot_took_the_result_pulls_at_once)
 {
-    trigger.heard_on_wifi(bot, now);
+    reachable = true;
     trigger.reported(bot, now);
     now += 1s;
     BOOST_CHECK(!status(hubs({{this_hub, protobuf::DataOffloadHub::FAILED}})));
@@ -124,7 +134,7 @@ BOOST_AUTO_TEST_CASE(waiting_for_another_hub_lasts_until_this_hub_reports_or_is_
 {
     trigger.lock_busy(bot);
     BOOST_CHECK(trigger.waiting_for_other_hub().count(bot));
-    trigger.heard_on_wifi(bot, now);
+    reachable = true;
     BOOST_CHECK(status(hubs({{this_hub, pending}})));
     BOOST_CHECK(trigger.waiting_for_other_hub().count(bot));
 

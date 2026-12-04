@@ -24,8 +24,10 @@
 #define JAIABOT_SRC_BIN_HUB_MANAGER_LOG_TRANSFERS_H
 
 #include <atomic>
+#include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <thread>
 
@@ -71,17 +73,19 @@ class ScriptRunner
     Outcome outcome_;
 };
 
-/// \brief The hub's background log transfers: each bot's minimal log over Wi-Fi, and the hub's logs
-/// on to the CloudHub
+/// \brief The hub's background log transfers: the minimal log of each bot this hub can reach, and
+/// the hub's logs on to the CloudHub
 class LogTransfers
 {
   public:
     explicit LogTransfers(const config::HubManager& cfg);
 
-    void heard_on_wifi(int bot_id);
+    void add_bot(int bot_id);
+    /// \brief Bots whose minimal sync is due, whether or not this hub can reach them
+    std::set<int> syncs_due() const;
     /// \brief Called every loop: reaps a finished transfer, stops one a full offload is waiting
     /// for, and starts the next
-    void poll(bool full_offload_busy);
+    void poll(bool full_offload_busy, const std::function<bool(int)>& reachable);
     void populate(protobuf::HubStatus& status) const;
 
   private:
