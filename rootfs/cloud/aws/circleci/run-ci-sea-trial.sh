@@ -47,9 +47,10 @@ rsync -a -e "ssh -o StrictHostKeyChecking=no" \
     "${repo_root}/scripts/test/e2e/" "jaia@${CLOUDHUB}:/tmp/e2e/"
 
 # the CloudHub's ssh config keys the VirtualFleet identity off the VPN address range, so
-# the offload check has to address each hub by address. The offloaded logs stay on the
-# VirtualHub that pulled them, and every VirtualHub hears the bots and offloads them, so
-# the check reads each one's directory over ssh.
+# the offload check has to address each hub by address. The CloudHub hands each bot's
+# offload to the VirtualHub that most recently reached it, so the check reads each one's
+# directory over ssh, and places a file in each that every VirtualHub's catch-up upload
+# must bring to the CloudHub's own bot_offload.
 OFFLOAD_HOSTS=""
 for (( hub_id = 1; hub_id <= HUBS; hub_id++ )); do
     hub_addr=$(ssh -o StrictHostKeyChecking=no "jaia@${CLOUDHUB}" \
@@ -79,4 +80,5 @@ ssh -o StrictHostKeyChecking=no "jaia@${CLOUDHUB}" \
        --reset-hub-missions '${CLOUDHUB_ID}=${RESET_CLOUDHUB}' \
       ${OFFLOAD_HOSTS} \
        --offload-dir /var/log/jaiabot/bot_offload \
+       --cloudhub-offload-dir /var/log/jaiabot/bot_offload \
        --output-dir ${OUTPUT_DIR}"

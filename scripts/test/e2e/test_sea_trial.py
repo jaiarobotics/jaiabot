@@ -382,6 +382,55 @@ class SeaTrialAgainstFakeHub(unittest.TestCase):
         names = [f['name'] for f in summary['tiers'][checks.OFFLOAD]['failures']]
         self.assertEqual(names, ['bot 1 offloaded its data'])
 
+    def run_cloudhub_trial(self, uploads=True):
+        offload_dir, cloudhub_dir = tempfile.mkdtemp(), tempfile.mkdtemp()
+        hub = fake_hub.FakeHub(bots=2, dives_to_run=10, offload_dir=offload_dir,
+                               cloudhub_offload_dir=cloudhub_dir if uploads else None)
+        _, summary, _ = self.run_trial(hub, extra=[
+            '--offload-dir', offload_dir, '--cloudhub-offload-dir', cloudhub_dir,
+            '--cloudhub-upload-timeout', '1'])
+        return summary, offload_dir, cloudhub_dir
+
+    def test_the_offloaded_logs_and_the_placed_file_reach_the_cloudhub(self):
+        summary, offload_dir, cloudhub_dir = self.run_cloudhub_trial()
+        self.assertEqual(summary['tiers'][checks.OFFLOAD]['failed'], 0,
+                         summary['tiers'][checks.OFFLOAD])
+        # three for each bot, then each bot's logs and the one placed file on the CloudHub
+        self.assertEqual(summary['tiers'][checks.OFFLOAD]['total'], 2 * 3 + 3)
+        markers = [n for n in os.listdir(offload_dir) if n.startswith(sea_trial.MARKER_PREFIX)]
+        self.assertEqual(len(markers), 1)
+        self.assertIn(markers[0], os.listdir(cloudhub_dir))
+
+    def test_logs_and_files_that_never_reach_the_cloudhub_fail_the_offload_tier(self):
+        summary, _, _ = self.run_cloudhub_trial(uploads=False)
+        self.assertEqual(summary['first_failing_tier'], checks.OFFLOAD)
+        names = sorted(f['name'] for f in summary['tiers'][checks.OFFLOAD]['failures'])
+        self.assertEqual(names[:2], ["bot 1's offloaded logs reached the CloudHub",
+                                     "bot 2's offloaded logs reached the CloudHub"])
+        self.assertEqual(len(names), 3)
+        self.assertTrue(names[2].startswith('the file placed in '), names)
+
+    def test_a_marker_is_placed_in_each_hub_s_offload_directory_over_ssh(self):
+        trial = self.offline_trial('--offload-dir', '/var/log/jaiabot/bot_offload',
+                                   '--offload-host', 'jaia@hub1', '--offload-host', 'jaia@hub2',
+                                   '--cloudhub-offload-dir', tempfile.mkdtemp())
+        placed = subprocess.CompletedProcess([], 0, stdout='', stderr='')
+        with unittest.mock.patch.object(sea_trial.subprocess, 'run',
+                                        return_value=placed) as run:
+            trial.place_markers()
+        hosts = [call[0][0][3] for call in run.call_args_list]
+        self.assertEqual(hosts, ['jaia@hub1', 'jaia@hub2'])
+        self.assertTrue(all('/var/log/jaiabot/bot_offload/' + sea_trial.MARKER_PREFIX
+                            in call[0][0][4] for call in run.call_args_list))
+        self.assertEqual([where for where, _ in trial.markers],
+                         ['jaia@hub1:/var/log/jaiabot/bot_offload',
+                          'jaia@hub2:/var/log/jaiabot/bot_offload'])
+        self.assertEqual(len({name for _, name in trial.markers}), 2)
+
+    def test_the_cloudhub_check_needs_the_hubs_offload_directory(self):
+        with self.assertRaises(SystemExit):
+            sea_trial.parse_args(['--cloudhub-offload-dir', '/tmp'])
+
     def offline_trial(self, *extra):
         args = sea_trial.parse_args(['--hub-url', 'http://hub', *extra])
         trial = sea_trial.SeaTrial(sea_trial.api.HubApi('http://hub'), args)

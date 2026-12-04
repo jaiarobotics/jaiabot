@@ -7,6 +7,7 @@ import copy
 import json
 import http.server
 import os
+import shutil
 import threading
 
 from jaia_e2e import checks
@@ -89,9 +90,11 @@ class FakeBot:
 class FakeHub:
     def __init__(self, bots=2, dives_to_run=10, lat=41.6618, lon=-71.2731,
                  depth_error=0.0, idle_until_activated=False, offload_dir=None,
-                 pages=None, hub_id=1):
+                 pages=None, hub_id=1, cloudhub_offload_dir=None):
         self.hub_id = hub_id
         self.offload_dir = offload_dir
+        # the CloudHub catch-up: at the offload, the hub sends its whole offload directory here
+        self.cloudhub_offload_dir = cloudhub_offload_dir
         self.pages = dict(WEB_APPS if pages is None else pages)
         self.bots = {i: FakeBot(i, lat, lon - 0.01 * i, [], dives_to_run, depth_error,
                                 idle_until_activated)
@@ -275,6 +278,10 @@ class FakeHub:
                                     f'bot{bot.bot_id}_fleet9_20240101T000000.goby')
                 with open(path, 'wb') as f:
                     f.write(b'log')
+                if self.cloudhub_offload_dir:
+                    for name in os.listdir(self.offload_dir):
+                        shutil.copy2(os.path.join(self.offload_dir, name),
+                                     self.cloudhub_offload_dir)
 
 
 class FakePeerHub(FakeHub):
