@@ -154,7 +154,7 @@ class OfflineLayerManager {
      */
     private async donwloadTile(tile: TileDescriptior) {
         const existingTile = await fetch(
-            `/maps/${tile.layerTitle}/${tile.zoom}/${tile.x}/${tile.y}`,
+            `/maps/${encodeURIComponent(tile.layerTitle)}/${tile.zoom}/${tile.x}/${tile.y}`,
             { method: "HEAD" },
         );
         if (!existingTile.ok) {
@@ -187,7 +187,7 @@ class OfflineLayerManager {
                     },
                     visible: false,
                     source: new XYZ({
-                        url: `/maps/${tileSet.name}/{z}/{x}/{y}`,
+                        url: `/maps/${encodeURIComponent(tileSet.name)}/{z}/{x}/{y}`,
                     }),
                 });
                 this.layers.push(layer);

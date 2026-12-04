@@ -23,6 +23,7 @@ from .objects import *
 from .jaia_h5 import JaiaH5FileSet
 from .moos_messages import *
 import pyjaia.jaialog_store.log_conversion as log_conversion
+from pyjaia.log_names import InvalidLogName, validate_log_name
 
 
 def itemsmatching(file: h5py.File, regular_expression: re.Pattern):
@@ -68,6 +69,8 @@ TASK_PACKET_RE = re.compile(r'jaiabot::task_packet.*;([0-9]+)')
 # Data fetch functions
 
 UTIME_PATH = 'goby::health::report/goby.middleware.protobuf.VehicleHealth/_utime_'
+
+LOG_FILE_PATTERNS = ['bot*_fleet*_????????T??????.goby', 'bot*_fleet*_????????T??????.h5']
 
 
 @dataclass
@@ -148,10 +151,7 @@ class JaialogStore:
         log_file_dict: dict[str, LogDescription] = {}
         '''maps the log names onto their description, so we don't duplicate'''
 
-        goby_and_h5_path_strings = glob.glob(self.LOG_DIR + '/bot*_fleet*_????????T??????.goby') + \
-            glob.glob(self.LOG_DIR + '/bot*_fleet*_????????T??????.h5')
-
-        for file_path_string in goby_and_h5_path_strings:
+        for file_path_string in self._logFilePaths():
             file_path = Path(file_path_string)
             filename = file_path.stem
 
@@ -189,8 +189,17 @@ class JaialogStore:
         return results
 
 
+    def _logFilePaths(self) -> List[str]:
+        '''Paths of the .goby and .h5 files of the logs in LOG_DIR'''
+        return [path for pattern in LOG_FILE_PATTERNS for path in glob.glob(f'{glob.escape(self.LOG_DIR)}/{pattern}')]
+
+
+    def _pathForLog(self, logName: str, suffix: str) -> str:
+        return f'{self.LOG_DIR}/{validate_log_name(logName)}{suffix}'
+
+
     def fullPathForLog(self, logName: str):
-        return f'{self.LOG_DIR}/{logName}.h5'
+        return self._pathForLog(logName, '.h5')
 
 
     def openLog(self, logName: str):
@@ -214,7 +223,7 @@ class JaialogStore:
         done = True
 
         for log_name in log_names:
-            h5_path = Path(f'{self.LOG_DIR}/{log_name}.h5')
+            h5_path = Path(self.fullPathForLog(log_name))
 
             if not h5_path.exists():
                 self.log_conversion_manager.addLogName(log_name)
@@ -227,14 +236,14 @@ class JaialogStore:
 
     def getFields(self, log_names: List[str], root_path=None):
         '''Get a list of the fields below a root path in a set of logs'''
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_names]
+        h5_paths = [self.fullPathForLog(name) for name in log_names]
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
         return h5_files.fields(root_path=root_path)
 
 
     def getAllSeriesDescriptors(self, log_names: List[str]):
         '''Get a list of all series descriptors in a set of logs'''
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_names]
+        h5_paths = [self.fullPathForLog(name) for name in log_names]
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
         return h5_files.getAllSeriesDescriptors()
 
@@ -253,7 +262,7 @@ class JaialogStore:
         if log_names is None or paths is None:
             return []
 
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_names]
+        h5_paths = [self.fullPathForLog(name) for name in log_names]
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
 
         return h5_files.getSeries(paths)
@@ -270,7 +279,7 @@ class JaialogStore:
         if log_names is None or path is None:
             return []
 
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_names]
+        h5_paths = [self.fullPathForLog(name) for name in log_names]
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
 
         return h5_files.getObjects(path)
@@ -278,7 +287,7 @@ class JaialogStore:
 
     def getMap(self, log_names: List[str]):
         # Open all our logs
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_names]
+        h5_paths = [self.fullPathForLog(name) for name in log_names]
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
         return h5_files.map()
 
@@ -320,20 +329,20 @@ class JaialogStore:
 
 
     def getCommands(self, log_filenames: List[str]):
-        h5_paths = [f'{self.LOG_DIR}/{fn}.h5' for fn in log_filenames]
+        h5_paths = [self.fullPathForLog(fn) for fn in log_filenames]
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
 
         return h5_files.commands()
 
 
     def getActiveGoals(self, log_filenames: List[str]):
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_filenames]
+        h5_paths = [self.fullPathForLog(name) for name in log_filenames]
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
         return h5_files.activeGoals()
 
 
     def getTaskPacketsJSON(self, log_filenames: List[str]):
-        h5_paths = [f'{self.LOG_DIR}/{name}.h5' for name in log_filenames]
+        h5_paths = [self.fullPathForLog(name) for name in log_filenames]
         h5_files = JaiaH5FileSet(h5_paths, shouldConvertGoby=True)
         return h5_files.taskPackets()
 
@@ -357,12 +366,12 @@ class JaialogStore:
 
         # Convert h5 to ubx if needed
         for logName in logNames:
-            subprocess.run(['jaia-ubx-extractor', f'{self.LOG_DIR}/{logName}.h5'], check=True)
-            Path(f'{self.LOG_DIR}/{logName}.ubx').touch() # If there's no ubx data, make sure there's a file there
+            subprocess.run(['jaia-ubx-extractor', self.fullPathForLog(logName)], check=True)
+            Path(self._pathForLog(logName, '.ubx')).touch() # If there's no ubx data, make sure there's a file there
 
         # If there's only one log, return the ubx file directly.  If there are multiple logs, zip them up and return the zip file.
         if len(logNames) == 1:
-            with open(f'{self.LOG_DIR}/{logNames[0]}.ubx', 'br') as f:
+            with open(self._pathForLog(logNames[0], '.ubx'), 'br') as f:
                 content = f.read()
 
             return FileDownload(filename=f'{logNames[0]}.ubx', content=content, mimetype='application/octet-stream')
@@ -371,7 +380,7 @@ class JaialogStore:
             zip_filename = f'{self.LOG_DIR}/ubx_files.zip'
             with zipfile.ZipFile(zip_filename, 'w') as zip_file:
                 for logName in logNames:
-                    zip_file.write(f'{self.LOG_DIR}/{logName}.ubx', arcname=f'{logName}.ubx')
+                    zip_file.write(self._pathForLog(logName, '.ubx'), arcname=f'{logName}.ubx')
 
             with open(zip_filename, 'br') as f:
                 content = f.read()
@@ -381,9 +390,19 @@ class JaialogStore:
             return FileDownload(filename='ubx_files.zip', content=content, mimetype='application/zip')
 
 
+    def getMOOSMessages(self, logNames: List[str], t_start: int=None, t_end: int=None) -> str:
+        '''Gets the MOOSMessages between t_start and t_end from the logs, in CSV format'''
+        return get_moos_messages([self.fullPathForLog(logName) for logName in logNames], t_start, t_end)
+
+
     def deleteLog(self, logName: str):
+        '''Deletes every file of a log, raising FileNotFoundError if there is no such log'''
+        validate_log_name(logName)
+        if logName not in {Path(path).stem for path in self._logFilePaths()}:
+            raise FileNotFoundError(f'No log named {logName!r}')
+
         print(f'Deleting {self.LOG_DIR}/{logName}.*')
-        for path in glob.glob(f'{self.LOG_DIR}/{logName}.*'):
+        for path in glob.glob(glob.escape(f'{self.LOG_DIR}/{logName}') + '.*'):
             logging.warning(f'Deleting {path}')
             os.remove(path)
 

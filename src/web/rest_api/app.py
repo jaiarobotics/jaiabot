@@ -6,7 +6,7 @@
 
 import argparse
 from flask import Flask, request, jsonify, abort
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import HTTPException, UnsupportedMediaType
 import jaiabot.messages.rest_api_pb2
 import jaiabot.messages.option_extensions_pb2
 import google.protobuf.json_format
@@ -17,6 +17,7 @@ import os
 import logging
 import threading
 import pyjaia.monkey_patches.protobuf
+from pyjaia.rest_api_methods import allowed_over_get
 
 from common.api_exception import APIException
 import common.target as target
@@ -130,6 +131,13 @@ def jaia_api_long(version, action, target_str):
         if not action in valid_actions.keys():
             raise APIException(jaiabot.messages.rest_api_pb2.API_ERROR__INVALID_ACTION, "Action '" + action + "' is invalid. Valid actions are: " + ", ".join(str(a) for a in valid_actions.keys()))
 
+        if request.method == 'POST':
+            # Browsers send a form or text/plain POST cross-origin without asking, but not a JSON one
+            if not request.is_json:
+                raise UnsupportedMediaType("POST data must be JSON (Content-Type: application/json)")
+        else:  # GET, or HEAD which Flask routes with it
+            check_allowed_over_get(version, action)
+
         jaia_request.target.CopyFrom(target.parse(target_str))
 
         action_field_desc = valid_actions[action]
@@ -154,8 +162,9 @@ def jaia_api_long(version, action, target_str):
                     google.protobuf.json_format.ParseDict(json_request, jaia_request_action)
                 except google.protobuf.json_format.Error as e:
                     raise APIException(jaiabot.messages.rest_api_pb2.API_ERROR__COULD_NOT_PARSE_API_REQUEST_JSON, "Failed to parse POST JSON as a '" + jaia_request_action.DESCRIPTOR.full_name + "' Protobuf message: " + str(e))
-            elif request.method == 'GET':
+            else:
                 jaia_request_action.CopyFrom(parse_get_args(jaia_request_action, action_field_desc))
+                check_allowed_over_get(version, action, (field.name for field, _ in jaia_request_action.ListFields()))
 
         check_initialized(jaia_request)
 
@@ -177,6 +186,11 @@ def jaia_api_long(version, action, target_str):
         set_internal_error(jaia_response, jaia_request, e)
 
     return finalize_response(jaia_response, jaia_request)
+
+
+def check_allowed_over_get(version, action, fields_set=()):
+    if not allowed_over_get(action, fields_set):
+        raise APIException(jaiabot.messages.rest_api_pb2.API_ERROR__ACTION_REQUIRES_JSON_POST_DATA, "GET only serves queries. This '" + action + "' request can change the hub's state, so POST it as JSON to /jaia/v" + str(version) + "/" + action + "/<target> or as a full APIRequest to /jaia/v" + str(version))
 
 
 def parse_get_args(jaia_request_action, action_field_desc):
