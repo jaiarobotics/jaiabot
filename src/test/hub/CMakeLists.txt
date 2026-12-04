@@ -11,3 +11,6 @@ add_test(NAME jaiabot_test_hub_latest_status_times COMMAND jaiabot_test_hub_late
 
 add_executable(jaiabot_test_hub_log_transfer_scheduler log_transfer_scheduler.cpp)
 add_test(NAME jaiabot_test_hub_log_transfer_scheduler COMMAND jaiabot_test_hub_log_transfer_scheduler)
+
+add_executable(jaiabot_test_hub_bot_reachability bot_reachability.cpp)
+add_test(NAME jaiabot_test_hub_bot_reachability COMMAND jaiabot_test_hub_bot_reachability)
