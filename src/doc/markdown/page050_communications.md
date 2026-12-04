@@ -330,7 +330,7 @@ The minimal log grows by about 14 MB per mission hour, about 4 KiB/s. The defaul
 
 A hub can also upload its logs to the fleet's CloudHub over the CloudHub VPN, using its own SSH key, which the CloudHub trusts as every node of the fleet does. This is off by default. Once turned on, the hub uploads by itself whenever the CloudHub can be reached, retrying every `retry_interval_seconds` while it cannot:
 
-1. Minimal logs, after each minimal sync (no more often than `minimal_interval_seconds`), to the CloudHub's `/var/log/jaiabot/bot_minimal/`. As on the hub, `rsync --append-verify` sends only what is new, and a longer copy from another hub is never replaced by a shorter one.
+1. Minimal logs, after each minimal sync (no more often than `minimal_interval_seconds`), to the CloudHub's `/var/log/jaiabot/bot_minimal/`. `rsync --append` sends only what is new, and a longer copy from another hub is never replaced by a shorter one. The CloudHub moves them on to its data bucket once they stop growing; see [Minimal logs on the CloudHub](page042_log_offload.md#minimal-logs-on-the-cloudhub).
 2. Then, at low priority, everything in `bot_offload/` (the full logs and other files from full offloads, and CTD profiles), after each full offload and every `offload_interval_seconds`, to the CloudHub's `/var/log/jaiabot/bot_offload/` (its data bucket). An interrupted file waits on the CloudHub's disk, hidden from the CloudHub's JDV, and resumes from where it stopped on the next upload. `.h5` conversions are not uploaded, as the CloudHub makes its own.
 
 The same log from two hubs has the same name and size, so the CloudHub keeps one copy. Uploads share the hub's one transfer at a time with the minimal syncs, which go first, and never run during a full offload. Each upload is limited to `time_limit_seconds` and carries on at the next chance, so a long upload does not hold up the minimal syncs for long. The CloudHub's own hub manager never uploads.
@@ -371,7 +371,7 @@ A file that does not parse stops `jaiabot_hub_manager` from starting, so check t
 | `retry_interval_seconds` | 120 | Wait after a failed upload |
 | `minimal_interval_seconds` | 300 | Shortest time between minimal log uploads |
 | `offload_interval_seconds` | 3600 | How often `bot_offload/` is checked for files to upload, besides after each full offload |
-| `cloudhub_minimal_dir` | `/var/log/jaiabot/bot_minimal` | Where minimal logs go on the CloudHub |
+| `cloudhub_minimal_dir` | `/var/log/jaiabot/bot_minimal` | Where minimal logs go on the CloudHub, which moves them on to S3 |
 | `cloudhub_offload_dir` | `/var/log/jaiabot/bot_offload` | Where full logs go on the CloudHub |
 
 In simulation, the sync copies from the simulated bot's log directory on the same machine, as the full offload does (`use_localhost_for_data_offload`).

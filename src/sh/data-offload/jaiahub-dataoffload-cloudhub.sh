@@ -60,8 +60,9 @@ rsync_options=(-rt --no-perms --chmod=D755,F644 -z --zl=1 --bwlimit="${bandwidth
 
 if [[ "${mode}" == "minimal" ]]; then
     # Minimal logs grow, and every hub's copy of one is a prefix of the bot's, so a longer copy
-    # from any hub is never replaced by a shorter one
-    rsync_options+=(--append-verify)
+    # from any hub is never replaced by a shorter one. Not --append-verify: once the CloudHub
+    # has moved a log to S3, its copy here is a sparse placeholder that would fail the check.
+    rsync_options+=(--append)
 else
     # bot_offload on a CloudHub is an S3 mount, so unfinished files wait on the CloudHub's own
     # disk, out of sight until whole. Each hub has its own, as two hubs may send the same file.

@@ -29,8 +29,9 @@ All paths are under the log directory, `jaia_log_dir`: `/var/log/jaiabot` on a r
 | Hub | `bot_minimal/` | Minimal logs from every bot this hub has reached over the fleet WiFi |
 | Hub | `cloudhub_catch_up_hub<hub id>.txt` | What this hub still owes the CloudHub of a catch-up; absent when nothing is owed |
 | Hub | `hub/<hub id>/` | The hub's own logs (not part of the offload) |
-| CloudHub | `bot_minimal/` | Minimal logs uploaded by the hubs' catch-ups and by hubs that have the CloudHub upload turned on (local disk) |
+| CloudHub | `bot_minimal/` | Where hubs upload minimal logs (local disk): new data until it moves to S3, then a placeholder for each log that takes no space |
 | CloudHub | `bot_offload/` | Full logs and every other file of the hubs' `bot_offload/`, uploaded the same way (the fleet's S3 data bucket) |
+| CloudHub | `bot_offload/bot_minimal/` | Minimal logs, moved there from `bot_minimal/` (the same S3 bucket, under `bot_minimal/`) |
 | CloudHub | `.cloudhub_upload/hub<hub id>/` | Each hub's unfinished uploads to `bot_offload/`, out of sight until whole; removed once 7 days old |
 
 ## The life of a log
@@ -99,7 +100,18 @@ Every field hub that receives the CloudHub's offload command over hub-to-hub, wh
 
 Each field hub reports its catch-up in `HubStatus.cloudhub_catch_up`, which reaches the CloudHub with the hub's status: `state` (`QUEUED`, `MEASURING`, `UPLOADING`, `DONE`, or `FAILED` while it waits to retry), `megabytes_left` as last measured (whole files counted, so a growing minimal log counts in full), `megabytes_sent` since the CloudHub asked, and `failure_reason`. It is absent on a hub that has had no catch-up since its hub manager started.
 
-The CloudHub's copy is in its own `bot_minimal/` (local disk) and `bot_offload/` (the fleet's S3 data bucket), where the CloudHub's JDV reads it. The bot is not involved: it leaves DataOffload and archives its logs as soon as the chosen hub has them, as for any offload.
+The CloudHub's copy ends up in the fleet's S3 data bucket: full logs in `bot_offload/`, minimal logs in `bot_offload/bot_minimal/` (see [Minimal logs on the CloudHub](#minimal-logs-on-the-cloudhub)), where the CloudHub's JDV reads them. The bot is not involved: it leaves DataOffload and archives its logs as soon as the chosen hub has them, as for any offload.
+
+### Minimal logs on the CloudHub
+
+*This section written by Claude*
+
+Hubs upload minimal logs to the CloudHub's own disk, `bot_minimal/`, appending to each log as it grows. The CloudHub's disk must not fill up, and the S3 mount (s3fs) rewrites a whole file whenever it changes, so the logs don't grow in S3 directly. Instead, `jaiabot_cloudhub_minimal_to_s3` (`jaia-cloudhub-minimal-to-s3.sh`, a service that runs only on the CloudHub) checks `bot_minimal/` every 5 minutes. A log that no hub has written to for 10 minutes is moved to S3:
+
+1. Whatever the log has beyond the end of its S3 copy is added to that copy in `bot_offload/bot_minimal/`, through a hidden temporary file so JDV never sees half a log.
+2. The log in `bot_minimal/` becomes a placeholder: a sparse file of the same size, which takes no space on disk. When the log grows again, `rsync --append` on the hub sees the placeholder's size and sends only what S3 lacks.
+
+A shorter copy never replaces a longer one in S3. Nothing moves while the bucket isn't mounted. The first time it runs, the service makes a placeholder for every minimal log already in S3, so after a CloudHub is rebuilt on the same bucket the hubs don't send them again. On the CloudHub's disk, minimal logs take only the space of what arrived in the last 10 to 15 minutes.
 
 ## When files are deleted
 
@@ -116,7 +128,8 @@ The CloudHub's copy is in its own `bot_minimal/` (local disk) and `bot_offload/`
 | `storm_outbox/` | Never deleted by the offload |
 | Hub `bot_offload/`, `bot_minimal/` | Never deleted automatically |
 | Hub `bot_offload/.rsync-partial/` | Removed when a later copy finishes the file; a partial not touched for 24 h is removed at the hub's next full offload |
-| CloudHub `bot_offload/`, `bot_minimal/` | Never deleted automatically |
+| CloudHub `bot_offload/` (S3), including `bot_offload/bot_minimal/` | Never deleted automatically |
+| CloudHub `bot_minimal/` | Each log's data is removed once it has moved to S3, about 10 to 15 minutes after the last upload to it; a placeholder that takes no space stays |
 | CloudHub `.cloudhub_upload/hub<hub id>/` | Unfinished uploads not touched for 7 days are removed at that hub's next upload |
 
 A bot that never completes an offload never runs an archive step, so it keeps everything, including old minimal logs, until one succeeds.
@@ -161,7 +174,7 @@ Fixed in the scripts: the 7-day retention (`jaiabot-postdataoffload.sh`); in `ja
 
 ## Troubleshooting
 
-**Where is this log?** On the bot, look in `bot/<bot id>/` (not yet offloaded), `staging/` (waiting for a hub) and `archive/` (copied to at least one hub). On a hub, full logs are in `bot_offload/` and minimal logs in `bot_minimal/`. The file name carries the bot, the fleet and the time the log started; a minimal log and its full log share the time.
+**Where is this log?** On the bot, look in `bot/<bot id>/` (not yet offloaded), `staging/` (waiting for a hub) and `archive/` (copied to at least one hub). On a hub, full logs are in `bot_offload/` and minimal logs in `bot_minimal/`. On the CloudHub, both are in S3: full logs in `bot_offload/`, minimal logs in `bot_offload/bot_minimal/` (a minimal log uploaded in the last few minutes may still be only in `bot_minimal/`). The file name carries the bot, the fleet and the time the log started; a minimal log and its full log share the time.
 
 **The bot stays in DataOffload.** No commanding hub has copied the logs yet. Look at the bot's `data_offload_hub` (in the REST API's bot status, or the hub manager's debug log) to see which hubs it is waiting for, then at those hubs' `HubStatus`: `bot_offload_waiting_to_reach` means the hub can't open a connection to the bot's SSH port over the fleet WiFi (look for the bot in its `reached_bot` and at `last_reached_age`; check that the hub is on the fleet WiFi and that `ssh` to the bot's address works from it); `bot_offload_waiting_for_other_hub` means another hub is copying. The hub manager's log shows `Queuing offload for bot N` and the script's output.
 

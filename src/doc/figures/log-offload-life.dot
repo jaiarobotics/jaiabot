@@ -27,7 +27,8 @@ digraph log_life {
         node [fillcolor="#f4f0e6", color="#8a7a4a"];
         handoff [label="hub manager:\nRECOVERED from its operator"];
         cloudoff [label="bot_offload/\nfull logs (S3 data bucket)"];
-        cloudmin [label="bot_minimal/\nminimal logs (local disk)"];
+        cloudmin [label="bot_minimal/\nminimal logs arriving (local disk)"];
+        cloudmins3 [label="bot_offload/bot_minimal/\nminimal logs (S3 data bucket)"];
     }
 
     full -> staging [label="1. a hub sends RECOVERED\n(or RETRY_DATA_OFFLOAD):\nlog closed and moved\n(jaiabot-predataoffload.sh)"];
@@ -43,6 +44,7 @@ digraph log_life {
     hubmin -> cloudmin [label="catch-up", color="#8a7a4a", fontcolor="#6a5a2a"];
     offload -> cloudoff [xlabel="background upload\n(optional, off by default)", style=dotted];
     hubmin -> cloudmin [xlabel="background upload\n(optional, off by default)", style=dotted];
+    cloudmin -> cloudmins3 [label="once no hub has written\nto it for 10 min; only a\nspace-free placeholder stays\n(jaia-cloudhub-minimal-to-s3.sh)", color="#8a7a4a", fontcolor="#6a5a2a"];
 
     { rank=same; full; minimal; other; }
     { rank=same; handoff; cloudoff; cloudmin; }

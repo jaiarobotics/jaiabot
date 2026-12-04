@@ -1,0 +1,13 @@
+[Unit]
+Description=$description
+After=remote-fs.target
+
+[Service]
+User=$user
+Group=$group
+ExecStart=$jaiabot_bin_dir/$exe --loop $interval_seconds $staging_dir $s3_dir $s3_mount $idle_seconds
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

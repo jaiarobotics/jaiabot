@@ -21,6 +21,7 @@ SOURCE_DIR = pathlib.Path(__file__).resolve().parents[3]
 HUB_SCRIPT = SOURCE_DIR / "src" / "sh" / "data-offload" / "jaiahub-dataoffload.sh"
 POST_SCRIPT = SOURCE_DIR / "src" / "sh" / "data-offload" / "jaiabot-postdataoffload.sh"
 CLOUDHUB_SCRIPT = SOURCE_DIR / "src" / "sh" / "data-offload" / "jaiahub-dataoffload-cloudhub.sh"
+TO_S3_SCRIPT = SOURCE_DIR / "src" / "sh" / "data-offload" / "jaia-cloudhub-minimal-to-s3.sh"
 
 LOCK_BUSY = 75
 WAITING = "jaia-offload: waiting for another hub"
@@ -339,6 +340,112 @@ class CloudHubUploadScriptTest(unittest.TestCase):
             rc, out = self.run_script(*options, env=env)
             self.assertEqual(rc, self.CLOUDHUB_UNREACHABLE, out)
             self.assertNotIn(self.BYTES_MARKER, out)
+
+
+class CloudHubMinimalToS3Test(unittest.TestCase):
+    """jaia-cloudhub-minimal-to-s3.sh, with S3 a local directory and hubs uploading through the
+    stub ssh. "/" stands in for the S3 mount, as it is always a mount point."""
+
+    BYTES_MARKER = "jaia-cloudhub: bytes to send:"
+    NAME = "bot1_fleet1_20261204T010203_minimal.goby"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = pathlib.Path(self.tmp.name)
+        self.hub_minimal = root / "hub" / "bot_minimal"
+        self.hub_minimal.mkdir(parents=True)
+        self.staging = root / "cloudhub" / "bot_minimal"
+        self.staging.mkdir(parents=True)
+        self.s3 = root / "s3" / "bot_minimal"
+        self.log = os.urandom(300000)
+        stubs = root / "stubs"
+        stubs.mkdir()
+        write_executable(stubs / "ssh", STUB_SSH)
+        self.env = dict(os.environ)
+        self.env["PATH"] = f"{stubs}:{self.env['PATH']}"
+        self.root = root
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def hub_has(self, size):
+        (self.hub_minimal / self.NAME).write_bytes(self.log[:size])
+
+    def upload(self, *options):
+        done = subprocess.run(
+            ["bash", str(CLOUDHUB_SCRIPT), *options, "minimal", str(self.hub_minimal),
+             "192.0.2.1", str(self.staging), "1", "10000", "60"],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return done.stdout
+
+    def measured(self):
+        out = self.upload("--measure")
+        return int([l for l in out.splitlines() if l.startswith(self.BYTES_MARKER)][0]
+                   [len(self.BYTES_MARKER):])
+
+    def move(self, idle_seconds=0, mount="/"):
+        done = subprocess.run(
+            ["bash", str(TO_S3_SCRIPT), str(self.staging), str(self.s3), mount, str(idle_seconds)],
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return done.stdout
+
+    def assert_placeholder(self, size):
+        staged = self.staging / self.NAME
+        self.assertEqual(staged.stat().st_size, size)
+        self.assertEqual(staged.stat().st_blocks, 0)
+
+    def test_an_idle_log_moves_to_s3_and_leaves_a_placeholder(self):
+        self.hub_has(100000)
+        self.upload()
+        self.move()
+        self.assertEqual((self.s3 / self.NAME).read_bytes(), self.log[:100000])
+        self.assertEqual((self.s3 / self.NAME).stat().st_mtime,
+                         (self.hub_minimal / self.NAME).stat().st_mtime)
+        self.assert_placeholder(100000)
+        self.assertEqual(self.measured(), 0)
+
+    def test_a_log_still_being_written_stays_on_disk(self):
+        self.hub_has(100000)
+        self.upload()
+        self.move(idle_seconds=3600)
+        self.assertFalse((self.s3 / self.NAME).exists())
+        self.assertEqual((self.staging / self.NAME).read_bytes(), self.log[:100000])
+
+    def test_a_grown_log_sends_and_moves_only_what_s3_lacks(self):
+        self.hub_has(100000)
+        self.upload()
+        self.move()
+        self.hub_has(300000)
+        self.assertIn("Literal data: 200,000 bytes", self.upload())
+        self.move()
+        self.assertEqual((self.s3 / self.NAME).read_bytes(), self.log)
+        self.assert_placeholder(300000)
+
+    def test_a_shorter_copy_never_replaces_a_longer_one_in_s3(self):
+        self.s3.mkdir(parents=True)
+        (self.s3 / self.NAME).write_bytes(self.log)
+        (self.staging / self.NAME).write_bytes(self.log[:100000])
+        self.move()
+        self.assertEqual((self.s3 / self.NAME).read_bytes(), self.log)
+        self.assert_placeholder(300000)
+
+    def test_logs_already_in_s3_are_not_sent_again(self):
+        self.s3.mkdir(parents=True)
+        (self.s3 / self.NAME).write_bytes(self.log[:200000])
+        self.move()
+        self.assert_placeholder(200000)
+        self.hub_has(200000)
+        self.assertEqual(self.measured(), 0)
+
+    def test_nothing_moves_while_s3_is_not_mounted(self):
+        self.hub_has(100000)
+        self.upload()
+        out = self.move(mount=str(self.root))
+        self.assertIn("is not mounted", out)
+        self.assertFalse(self.s3.exists())
+        self.assertEqual((self.staging / self.NAME).read_bytes(), self.log[:100000])
 
 
 if __name__ == "__main__":
