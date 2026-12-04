@@ -214,6 +214,97 @@ class PortalHearingSeveralHubsTest(unittest.TestCase):
         self.assertEqual([m.command_for_hub.hub_id for m in sent_messages()], [self.OWN_HUB_ID])
 
 
+class CloudHubOffloadTest(unittest.TestCase):
+    """On the CloudHub, an offload command goes only to the CloudHub's own hub manager, which hands
+    it to the field hub that most recently reached the bot; a bot no field hub has reached is
+    refused."""
+
+    CLOUDHUB_ID = 30
+    CLOUDHUB_ENDPOINT = 30
+    REACHED_BOT_ID = 2
+
+    def setUp(self):
+        forget_everything()
+        common.shared_data.to_portal_queue[self.CLOUDHUB_ENDPOINT] = Queue()
+        self.hear_hub_reaching(self.CLOUDHUB_ID, [UNHEARD_BOT_ID])
+        self.hear_hub_reaching(1, [self.REACHED_BOT_ID])
+        self.hear_hub_reaching(3, [])
+        hear_portal(self.CLOUDHUB_ID, self.CLOUDHUB_ENDPOINT)
+
+    def hear_hub_reaching(self, hub_id, bot_ids, endpoint=CLOUDHUB_ENDPOINT):
+        status = HubStatus(hub_id=hub_id)
+        for bot_id in bot_ids:
+            status.reached_bot.add(bot_id=bot_id, last_reached_age=5)
+        common.shared_data.data.process_portal_to_client_message(
+            endpoint, PortalToClientMessage(hub_status=status))
+
+    def offload(self, *bot_ids, command_type=Command.RECOVERED):
+        return send(APIRequest(target=APIRequest.Nodes(bots=list(bot_ids)),
+                               command=Command(bot_id=0, time=0, type=command_type)))
+
+    def test_an_offload_goes_once_through_the_cloudhub_s_portal(self):
+        for command_type in (Command.RECOVERED, Command.RETRY_DATA_OFFLOAD):
+            response = self.offload(self.REACHED_BOT_ID, command_type=command_type)
+
+            self.assertTrue(response.command_result.command_sent)
+            self.assertFalse(response.command_result.HasField('details'))
+            self.assertEqual([m.command.bot_id for m in sent_messages(self.CLOUDHUB_ENDPOINT)],
+                             [self.REACHED_BOT_ID])
+
+    def test_an_offload_for_a_bot_no_field_hub_has_reached_is_refused(self):
+        with self.assertRaises(APIException) as raised:
+            self.offload(UNHEARD_BOT_ID)
+
+        self.assertEqual(raised.exception.code, rest_api.API_ERROR__INVALID_TARGET)
+        self.assertEqual(raised.exception.details, f'no hub can reach bot {UNHEARD_BOT_ID}')
+        self.assertEqual(sent_messages(self.CLOUDHUB_ENDPOINT), [])
+
+    def test_only_the_bots_no_field_hub_has_reached_are_refused(self):
+        response = self.offload(self.REACHED_BOT_ID, UNHEARD_BOT_ID)
+
+        self.assertTrue(response.command_result.command_sent)
+        self.assertEqual(response.command_result.details, f'no hub can reach bot {UNHEARD_BOT_ID}')
+        self.assertEqual(list(response.target.bots), [self.REACHED_BOT_ID])
+        self.assertEqual([m.command.bot_id for m in sent_messages(self.CLOUDHUB_ENDPOINT)],
+                         [self.REACHED_BOT_ID])
+
+    def test_other_commands_are_not_refused(self):
+        response = send(bot_command(APIRequest.Nodes(bots=[UNHEARD_BOT_ID])))
+
+        self.assertTrue(response.command_result.command_sent)
+        self.assertEqual([m.command.bot_id for m in sent_messages(self.CLOUDHUB_ENDPOINT)],
+                         [UNHEARD_BOT_ID])
+
+    def test_a_field_hub_s_own_portal_gets_no_offload_command(self):
+        # a REST API connected to a field hub's portal as well as the CloudHub's
+        self.hear_hub_reaching(1, [self.REACHED_BOT_ID], endpoint=ENDPOINT)
+        hear_portal(1, ENDPOINT)
+
+        self.offload(self.REACHED_BOT_ID)
+        self.assertEqual([m.command.bot_id for m in sent_messages(self.CLOUDHUB_ENDPOINT)],
+                         [self.REACHED_BOT_ID])
+        self.assertEqual(sent_messages(ENDPOINT), [])
+
+        send(bot_command(APIRequest.Nodes(bots=[self.REACHED_BOT_ID])))
+        self.assertEqual(len(sent_messages(self.CLOUDHUB_ENDPOINT)), 1)
+        self.assertEqual(len(sent_messages(ENDPOINT)), 1)
+
+
+class FieldHubOffloadTest(unittest.TestCase):
+    def setUp(self):
+        forget_everything()
+        hear_hub()
+        hear_portal()
+        hear_hub(30)
+
+    def test_a_field_hub_sends_an_offload_whatever_has_been_reached(self):
+        response = send(APIRequest(target=APIRequest.Nodes(bots=[UNHEARD_BOT_ID]),
+                                   command=Command(bot_id=0, time=0, type=Command.RECOVERED)))
+
+        self.assertTrue(response.command_result.command_sent)
+        self.assertEqual([m.command.bot_id for m in sent_messages()], [UNHEARD_BOT_ID])
+
+
 class MissionNameTest(unittest.TestCase):
     def setUp(self):
         forget_everything()

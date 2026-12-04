@@ -62,6 +62,23 @@ def send_client_to_portal_message(endpoint, msg):
     common.shared_data.get_queue(endpoint).put(msg)
 
 
+# jaiabot::ip::cloudhub_id
+CLOUDHUB_ID = 30
+OFFLOAD_COMMAND_TYPES = {Command.RECOVERED, Command.RETRY_DATA_OFFLOAD}
+
+
+def bots_no_field_hub_has_reached(bots):
+    """The bots that no hub but the CloudHub lists in its reached_bot, so none could pull their logs.
+
+    WARNING:
+        This function is not thread safe and should only be called within a `with common.shared_data.data_lock:` block.
+    """
+    reached = {reached_bot.bot_id
+               for hub_id, hub_status in common.shared_data.data.hubs.items() if hub_id != CLOUDHUB_ID
+               for reached_bot in hub_status.reached_bot}
+    return [bot_id for bot_id in bots if bot_id not in reached]
+
+
 MISSION_NAME_MAX_BYTES = Hub2HubCommand.DESCRIPTOR.fields_by_name['mission_name'].GetOptions().Extensions[
     dccl.option_extensions_pb2.field].max_length
 
@@ -238,6 +255,10 @@ def missions(jaia_request: APIRequest) -> APIResponse:
     return jaia_response
 
 
+def no_hub_can_reach(bots):
+    return '; '.join(f'no hub can reach bot {bot_id}' for bot_id in bots)
+
+
 def command(jaia_request: APIRequest) -> APIResponse:
     jaia_response = APIResponse()
 
@@ -263,13 +284,25 @@ def command(jaia_request: APIRequest) -> APIResponse:
         if command.plan.HasField('mission_name'):
             command.plan.mission_name = fit_mission_name(command.plan.mission_name)
 
+        endpoints = common.shared_data.data.endpoints_for_hubs(hubs)
+
+        refused = []
+        cloudhub_endpoint = common.shared_data.data.portal_endpoints.get(CLOUDHUB_ID)
+        if command.type in OFFLOAD_COMMAND_TYPES and cloudhub_endpoint in endpoints:
+            # The CloudHub hands each bot's offload to one field hub. A field hub sent the command
+            # directly would also have the bot wait for it.
+            endpoints = {cloudhub_endpoint}
+            refused = bots_no_field_hub_has_reached(bots)
+            bots = [bot_id for bot_id in bots if bot_id not in refused]
+            if refused and not bots:
+                raise APIException(rest_api.API_ERROR__INVALID_TARGET, no_hub_can_reach(refused))
+
         for bot_id in bots:
             jaia_response.target.bots.append(bot_id)
 
         for hub_id in hubs:
             jaia_response.target.hubs.append(hub_id)
 
-        endpoints = common.shared_data.data.endpoints_for_hubs(hubs)
         for endpoint in endpoints:
             for bot_id in bots:
                 command.bot_id = bot_id
@@ -280,6 +313,8 @@ def command(jaia_request: APIRequest) -> APIResponse:
                 send_client_to_portal_message(endpoint, client_to_portal_msg)
 
         jaia_response.command_result.command_sent = (len(endpoints) > 0 and len(bots) > 0)
+        if refused:
+            jaia_response.command_result.details = no_hub_can_reach(refused)
 
         if jaia_response.command_result.command_sent:
             take_control_for_requesting_client()

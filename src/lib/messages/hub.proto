@@ -147,6 +147,48 @@ message HubStatus
             (jaia.field).rest_api.presence = GUARANTEED
         ];
     }
-    // every bot this hub has reached since its hub manager started, the most recent 40 at most
-    repeated ReachedBot reached_bot = 122 [(dccl.field).max_repeat = 40];
+    // every bot this hub has reached since its hub manager started, the most recent 30 at most
+    repeated ReachedBot reached_bot = 122 [(dccl.field).max_repeat = 30];
+
+    // the upload to the CloudHub of everything this hub has that the CloudHub lacks, which an
+    // offload command from the CloudHub's operator asks for; absent until one does
+    message CloudHubCatchUp
+    {
+        enum State
+        {
+            NONE = 0;
+            QUEUED = 1;
+            MEASURING = 2;
+            UPLOADING = 3;
+            DONE = 4;
+            FAILED = 5;  // waiting to try again
+        }
+        required State state = 1 [(jaia.field).rest_api.presence = GUARANTEED];
+        // still to send, as last measured (10^6 bytes; a larger backlog is sent as the max)
+        optional uint32 megabytes_left = 2 [(dccl.field) = { min: 0 max: 1000000 }];
+        // sent since the catch-up was requested
+        optional uint32 megabytes_sent = 3 [(dccl.field) = { min: 0 max: 1000000 }];
+        optional string failure_reason = 4 [(dccl.field).max_length = 32];
+    }
+    optional CloudHubCatchUp cloudhub_catch_up = 123;
+
+    // the CloudHub only: the hub it handed its operator's latest offload command for each bot to
+    message CloudHubHandOff
+    {
+        required uint32 bot_id = 1 [
+            (dccl.field) = { min: 0 max: 255 },
+            (jaia.field).rest_api.presence = GUARANTEED
+        ];
+        // absent when the command was refused, as no field hub had reached the bot
+        optional uint32 hub_id = 2 [(dccl.field) = { min: 0 max: 30 }];
+        required uint64 time = 3 [
+            (dccl.field) = {
+                codec: "dccl.time"
+                units { prefix: "micro" derived_dimensions: "time" }
+            },
+            (jaia.field).rest_api.presence = GUARANTEED
+        ];
+    }
+    repeated CloudHubHandOff cloudhub_hand_off = 124
+        [(dccl.field) = { omit: true max_repeat: 255 }];
 }

@@ -12,8 +12,9 @@ namespace jaiabot
 namespace hub
 {
 /// \brief Decides which of the hub's background log transfers runs next: syncing the minimal log of
-/// a bot this hub can reach, and forwarding the hub's minimal and full logs to the CloudHub. One
-/// runs at a time, and none while a full offload runs or is queued.
+/// a bot this hub can reach, the catch-up upload the CloudHub asked for, and forwarding the hub's
+/// minimal and full logs to the CloudHub. One runs at a time, in that order of priority, and none
+/// while a full offload runs or is queued.
 class LogTransferScheduler
 {
   public:
@@ -33,6 +34,7 @@ class LogTransferScheduler
     enum class Kind
     {
         MINIMAL_SYNC,
+        CLOUDHUB_CATCH_UP,
         CLOUDHUB_MINIMAL,
         CLOUDHUB_OFFLOAD
     };
@@ -60,6 +62,10 @@ class LogTransferScheduler
     }
 
     void add_bot(int bot_id) { bots_.insert(bot_id); }
+
+    /// \brief Whether a step of the CloudHub catch-up is waiting to run, whether or not the
+    /// CloudHub upload is enabled
+    void set_catch_up_ready(bool ready) { catch_up_ready_ = ready; }
 
     /// \brief Bots whose minimal sync is due, whether or not this hub can reach them
     std::set<int> syncs_due(Clock::time_point now) const
@@ -95,7 +101,13 @@ class LogTransferScheduler
             return start({Kind::MINIMAL_SYNC, *bot_id});
         }
 
-        if (!cfg_.cloudhub_upload_enabled || now < cloudhub_retry_after_)
+        if (now < cloudhub_retry_after_)
+            return std::nullopt;
+
+        if (catch_up_ready_)
+            return start({Kind::CLOUDHUB_CATCH_UP});
+
+        if (!cfg_.cloudhub_upload_enabled)
             return std::nullopt;
 
         if (cloudhub_minimal_pending_ &&
@@ -142,6 +154,8 @@ class LogTransferScheduler
                 if (result == Result::SUCCESS)
                     cloudhub_offload_pending_ = false;
                 break;
+
+            case Kind::CLOUDHUB_CATCH_UP: break;
         }
 
         if (transfer.kind != Kind::MINIMAL_SYNC && result == Result::FAILURE)
@@ -203,6 +217,7 @@ class LogTransferScheduler
     std::map<int, Clock::time_point> last_sync_success_;
     std::optional<int> last_sync_bot_id_;
 
+    bool catch_up_ready_{false};
     bool cloudhub_minimal_pending_;
     bool cloudhub_offload_pending_;
     std::optional<Clock::time_point> last_cloudhub_minimal_start_;

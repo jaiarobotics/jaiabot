@@ -127,6 +127,7 @@ log_minimal_dir: "$hub_log_minimal_dir"
 bot_log_dir: "$bot_log_dir"
 $minimal_log_sync
 $cloudhub_upload
+cloudhub_catch_up_state_file: "$cloudhub_catch_up_state_file"
 
 $vfleet_shutdown_times
 

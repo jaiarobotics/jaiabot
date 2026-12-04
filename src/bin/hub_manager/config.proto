@@ -165,4 +165,7 @@ message HubManager
             [default = "/var/log/jaiabot/bot_offload"];
     }
     optional CloudHubUpload cloudhub_upload = 103;
+    // what this hub still owes the CloudHub of a catch-up it asked for, kept across restarts
+    optional string cloudhub_catch_up_state_file = 104
+        [default = "/var/log/jaiabot/cloudhub_catch_up.txt"];
 }

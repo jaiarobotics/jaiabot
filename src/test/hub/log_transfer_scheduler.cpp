@@ -326,5 +326,64 @@ BOOST_AUTO_TEST_CASE(full_logs_are_checked_for_upload_every_offload_interval)
     BOOST_CHECK(transfer->kind == Kind::CLOUDHUB_OFFLOAD);
 }
 
+BOOST_AUTO_TEST_CASE(the_catch_up_runs_with_the_cloudhub_upload_off)
+{
+    TestScheduler scheduler({}, t0);
+    BOOST_REQUIRE(!scheduler.next(t0, no_full_offload));
+    scheduler.set_catch_up_ready(true);
+    auto transfer = scheduler.next(t0, no_full_offload);
+    BOOST_REQUIRE(transfer);
+    BOOST_CHECK(transfer->kind == Kind::CLOUDHUB_CATCH_UP);
+}
+
+BOOST_AUTO_TEST_CASE(the_catch_up_goes_after_minimal_syncs_and_before_cloudhub_uploads)
+{
+    TestScheduler scheduler(with_cloudhub(), t0);
+    scheduler.reached(1);
+    scheduler.set_catch_up_ready(true);
+
+    for (auto kind : {Kind::MINIMAL_SYNC, Kind::CLOUDHUB_CATCH_UP, Kind::CLOUDHUB_CATCH_UP})
+    {
+        auto transfer = scheduler.next(t0, no_full_offload);
+        BOOST_REQUIRE(transfer);
+        BOOST_CHECK(transfer->kind == kind);
+        scheduler.finished(Result::SUCCESS, t0);
+    }
+
+    scheduler.set_catch_up_ready(false);
+    auto transfer = scheduler.next(t0, no_full_offload);
+    BOOST_REQUIRE(transfer);
+    BOOST_CHECK(transfer->kind == Kind::CLOUDHUB_MINIMAL);
+}
+
+BOOST_AUTO_TEST_CASE(a_full_offload_goes_before_the_catch_up_and_interrupts_it)
+{
+    TestScheduler scheduler({}, t0);
+    scheduler.set_catch_up_ready(true);
+    BOOST_CHECK(!scheduler.next(t0, full_offload_busy));
+
+    BOOST_REQUIRE(scheduler.next(t0 + seconds(1), no_full_offload));
+    BOOST_CHECK(scheduler.should_interrupt(full_offload_busy));
+    scheduler.finished(Result::INCOMPLETE, t0 + seconds(2));
+
+    BOOST_CHECK(!scheduler.next(t0 + seconds(2), full_offload_busy));
+    auto transfer = scheduler.next(t0 + seconds(3), no_full_offload);
+    BOOST_REQUIRE(transfer);
+    BOOST_CHECK(transfer->kind == Kind::CLOUDHUB_CATCH_UP);
+}
+
+BOOST_AUTO_TEST_CASE(a_failed_catch_up_is_retried_after_the_retry_interval)
+{
+    TestScheduler scheduler({}, t0);
+    scheduler.set_catch_up_ready(true);
+    BOOST_REQUIRE(scheduler.next(t0, no_full_offload));
+    scheduler.finished(Result::FAILURE, t0);
+
+    BOOST_CHECK(!scheduler.next(t0 + seconds(119), no_full_offload));
+    auto transfer = scheduler.next(t0 + seconds(120), no_full_offload);
+    BOOST_REQUIRE(transfer);
+    BOOST_CHECK(transfer->kind == Kind::CLOUDHUB_CATCH_UP);
+}
+
 } // namespace hub
 } // namespace jaiabot

@@ -27,13 +27,16 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <sys/types.h>
 
 #include "config.pb.h"
+#include "jaiabot/hub/cloudhub_catch_up.h"
 #include "jaiabot/hub/log_transfer_scheduler.h"
 #include "jaiabot/messages/hub.pb.h"
 
@@ -73,14 +76,26 @@ class ScriptRunner
     Outcome outcome_;
 };
 
-/// \brief The hub's background log transfers: the minimal log of each bot this hub can reach, and
-/// the hub's logs on to the CloudHub
+/// \brief Every file under dir, by path relative to it, leaving out hidden files and directories
+hub::DirListing list_files(const std::string& dir);
+
+/// \brief The hub's background log transfers: the minimal log of each bot this hub can reach, the
+/// catch-up the CloudHub asks for, and the hub's logs on to the CloudHub
 class LogTransfers
 {
   public:
     explicit LogTransfers(const config::HubManager& cfg);
 
     void add_bot(int bot_id);
+
+    /// \brief The CloudHub's operator asked for the bot's offload
+    /// \param chosen_here the CloudHub handed the offload to this hub
+    void catch_up_requested(int bot_id, bool chosen_here);
+    /// \param delivered the files of the offload directory the pull created or changed
+    void catch_up_pull_finished(int bot_id, bool succeeded,
+                                const std::vector<std::string>& delivered);
+    void catch_up_pull_not_pending(int bot_id);
+
     /// \brief Bots whose minimal sync is due, whether or not this hub can reach them
     std::set<int> syncs_due() const;
     /// \brief Called every loop: reaps a finished transfer, stops one a full offload is waiting
@@ -91,12 +106,23 @@ class LogTransfers
   private:
     std::string command(const hub::LogTransferScheduler::Transfer& transfer) const;
     std::string cloudhub_command(const std::string& mode, const std::string& hub_dir,
-                                 const std::string& cloudhub_dir) const;
+                                 const std::string& cloudhub_dir,
+                                 const std::string& options = "") const;
+    std::string catch_up_command(const hub::CloudHubCatchUp::Step& step) const;
+    hub::LogTransferScheduler::Result catch_up_finished(const ScriptRunner::Outcome& outcome,
+                                                        hub::LogTransferScheduler::Result result);
+    void load_catch_up();
+    void save_catch_up();
 
     const config::HubManager& cfg_;
     bool cloudhub_upload_enabled_;
+    bool catch_up_enabled_;
     hub::LogTransferScheduler scheduler_;
     ScriptRunner runner_;
+
+    hub::CloudHubCatchUp catch_up_;
+    std::optional<hub::CloudHubCatchUp::Step> catch_up_step_;
+    std::string saved_catch_up_;
 
     std::map<int, std::uint64_t> last_sync_success_time_;
     std::map<hub::LogTransferScheduler::Kind, std::uint64_t> last_cloudhub_success_time_;
