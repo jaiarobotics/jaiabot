@@ -33,9 +33,10 @@ DIVE_SPACING_US = 180 * 1_000_000
 
 class FakeBot:
     def __init__(self, bot_id, lat, lon, goals, dives_to_run, depth_error=0.0,
-                 idle_until_activated=False):
+                 idle_until_activated=False, first_dive_in_place=False):
         self.bot_id = bot_id
         self.depth_error = depth_error
+        self.first_dive_in_place = first_dive_in_place
         self.lat, self.lon = lat, lon
         self.goals = goals
         self.dives_to_run = dives_to_run
@@ -54,15 +55,20 @@ class FakeBot:
         self.last_state = checks.RECOVERY_STOPPED
         if depth is None:
             self.underway.extend(['IN_MISSION__UNDERWAY__MOVEMENT__TRANSIT'] * len(goals))
-        for _ in range(self.dives_to_run if depth is not None else 0):
+        for i in range(self.dives_to_run if depth is not None else 0):
             self.underway.extend(['IN_MISSION__UNDERWAY__MOVEMENT__TRANSIT'])
             start_time = MISSION_START_US + len(self.packets) * DIVE_SPACING_US
             self.underway.extend(checks.DIVE_STATES)
             achieved = depth - self.depth_error
+            if i == 0 and self.first_dive_in_place:
+                lat, lon = self.lat, self.lon
+            else:
+                lat, lon = goals[i % len(goals)] if goals else (self.lat, self.lon)
             self.packets.append({
                 'bot_id': self.bot_id, 'type': 'DIVE', 'start_time': start_time,
                 'dive': {'depth_achieved': achieved, 'dive_rate': 0.5,
                          'reached_min_depth': True,
+                         'start_location': {'lat': lat, 'lon': lon},
                          'measurement': [{'mean_depth': d, 'mean_temperature': 12.0,
                                           'mean_salinity': 32.0}
                                          for d in (achieved / 3, achieved * 2 / 3, achieved)]},
@@ -89,12 +95,12 @@ class FakeBot:
 class FakeHub:
     def __init__(self, bots=2, dives_to_run=10, lat=41.6618, lon=-71.2731,
                  depth_error=0.0, idle_until_activated=False, offload_dir=None,
-                 pages=None, hub_id=1):
+                 pages=None, hub_id=1, first_dive_in_place=False):
         self.hub_id = hub_id
         self.offload_dir = offload_dir
         self.pages = dict(WEB_APPS if pages is None else pages)
         self.bots = {i: FakeBot(i, lat, lon - 0.01 * i, [], dives_to_run, depth_error,
-                                idle_until_activated)
+                                idle_until_activated, first_dive_in_place)
                      for i in range(1, bots + 1)}
         self.hub_location = None
         self.commands = []

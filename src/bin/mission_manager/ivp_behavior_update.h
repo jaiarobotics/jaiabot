@@ -53,6 +53,8 @@ create_transit_update(const GeographicCoordinate& location,
     transit.set_y_with_units(xy.y);
     transit.set_speed_with_units(speed);
     transit.set_slip_radius(slip_radius);
+    transit.mutable_datum()->set_lat_with_units(geodesy.origin_geo().lat);
+    transit.mutable_datum()->set_lon_with_units(geodesy.origin_geo().lon);
 
     glog.is_verbose() && glog << group("movement")
                               << "Sending update to pHelmIvP: " << update.ShortDebugString()

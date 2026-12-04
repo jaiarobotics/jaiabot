@@ -194,14 +194,6 @@ jaiabot::apps::SimulatorTranslation::SimulatorTranslation(
 
     if (sim_cfg_.node_type() == jaiabot::protobuf::BOT)
     {
-        interprocess().subscribe<goby::middleware::groups::datum_update>(
-            [this](const goby::middleware::protobuf::DatumUpdate& datum_update)
-            {
-                geodesy_.reset(new goby::util::UTMGeodesy({datum_update.datum().lat_with_units(),
-                                                           datum_update.datum().lon_with_units()}));
-                moos().comms().Notify("USM_RESET", "x=0, y=0, speed=0, heading=0, depth=0");
-            });
-
         std::vector<std::string> nav_buffer_params(
             {"X", "Y", "DEPTH", "SPEED", "ROLL", "PITCH", "HEADING", "HEADING_OVER_GROUND"});
         for (const auto& var : nav_buffer_params) moos().add_buffer("NAV_" + var);
