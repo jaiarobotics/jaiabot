@@ -20,6 +20,7 @@ import unittest
 SOURCE_DIR = pathlib.Path(__file__).resolve().parents[3]
 HUB_SCRIPT = SOURCE_DIR / "src" / "sh" / "data-offload" / "jaiahub-dataoffload.sh"
 POST_SCRIPT = SOURCE_DIR / "src" / "sh" / "data-offload" / "jaiabot-postdataoffload.sh"
+CLOUDHUB_SCRIPT = SOURCE_DIR / "src" / "sh" / "data-offload" / "jaiahub-dataoffload-cloudhub.sh"
 
 LOCK_BUSY = 75
 WAITING = "jaia-offload: waiting for another hub"
@@ -257,6 +258,87 @@ class DataOffloadScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(staged.exists())
         self.assertFalse(debug.exists())
+
+
+class CloudHubUploadScriptTest(unittest.TestCase):
+    """jaiahub-dataoffload-cloudhub.sh, with the CloudHub a local directory behind the stub ssh."""
+
+    CLOUDHUB_UNREACHABLE = 69
+    BYTES_MARKER = "jaia-cloudhub: bytes to send:"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = pathlib.Path(self.tmp.name)
+        self.hub_offload = root / "hub" / "bot_offload"
+        self.cloudhub_offload = root / "cloudhub" / "bot_offload"
+        (self.hub_offload / "ctd_archive").mkdir(parents=True)
+        self.files = {"bot1_fleet1_a.goby": 3000, "bot2_fleet1_b.goby": 2000,
+                      "ctd_archive/bot1_c.unb": 500}
+        for name, size in self.files.items():
+            (self.hub_offload / name).write_bytes(os.urandom(size))
+        # never uploaded
+        (self.hub_offload / "bot1_fleet1_a.h5").write_bytes(os.urandom(700))
+        (self.hub_offload / ".rsync-partial").mkdir()
+        (self.hub_offload / ".rsync-partial" / "bot1_fleet1_d.goby").write_bytes(os.urandom(900))
+
+        stubs = root / "stubs"
+        stubs.mkdir()
+        write_executable(stubs / "ssh", STUB_SSH)
+        self.env = dict(os.environ)
+        self.env["PATH"] = f"{stubs}:{self.env['PATH']}"
+        self.root = root
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_script(self, *options, env=None):
+        done = subprocess.run(
+            ["bash", str(CLOUDHUB_SCRIPT), *options, "offload", str(self.hub_offload),
+             "192.0.2.1", str(self.cloudhub_offload), "1", "10000", "60"],
+            env=env or self.env, capture_output=True, text=True, timeout=60)
+        return done.returncode, done.stdout + done.stderr
+
+    def measured(self, *options):
+        rc, out = self.run_script("--measure", *options)
+        self.assertEqual(rc, 0, out)
+        lines = [line for line in out.splitlines() if line.startswith(self.BYTES_MARKER)]
+        self.assertEqual(len(lines), 1, out)
+        return int(lines[0][len(self.BYTES_MARKER):])
+
+    def uploaded(self):
+        return sorted(str(path.relative_to(self.cloudhub_offload))
+                      for path in self.cloudhub_offload.rglob("*") if path.is_file())
+
+    def test_measuring_counts_what_an_upload_would_send_and_sends_nothing(self):
+        self.assertEqual(self.measured(), sum(self.files.values()))
+        self.assertEqual(self.uploaded(), [])
+
+    def test_an_upload_sends_everything_but_hidden_and_hdf5_files(self):
+        rc, out = self.run_script()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.uploaded(), sorted(self.files))
+        self.assertEqual(self.measured(), 0)
+
+    def test_files_from_sends_only_the_files_listed(self):
+        listed = self.root / "files"
+        listed.write_text("ctd_archive/bot1_c.unb\nbot1_fleet1_a.goby\nremoved_since.goby\n")
+        self.assertEqual(self.measured("--files-from", str(listed)), 3500)
+
+        rc, out = self.run_script("--files-from", str(listed))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.uploaded(), ["bot1_fleet1_a.goby", "ctd_archive/bot1_c.unb"])
+        self.assertEqual(self.measured(), 2000)
+
+    def test_an_unreachable_cloudhub_has_its_own_exit_code(self):
+        failing = self.root / "failing"
+        failing.mkdir()
+        write_executable(failing / "ssh", "#!/bin/bash\nexit 255\n")
+        env = dict(self.env)
+        env["PATH"] = f"{failing}:{env['PATH']}"
+        for options in ((), ("--measure",)):
+            rc, out = self.run_script(*options, env=env)
+            self.assertEqual(rc, self.CLOUDHUB_UNREACHABLE, out)
+            self.assertNotIn(self.BYTES_MARKER, out)
 
 
 if __name__ == "__main__":
