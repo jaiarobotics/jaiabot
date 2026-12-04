@@ -19,11 +19,11 @@ package jaiabot.protobuf;
 message Command
 {
     /*
-    Actual maximum size of message: 196 bytes / 1568 bits
+    Actual maximum size of message: 248 bytes / 1984 bits
         dccl.id head...........................8
         user head..............................0
-        body................................1556
-        padding to full byte...................4
+        body................................1970
+        padding to full byte...................6
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {
