@@ -53,8 +53,9 @@ if [[ "${host}" == *:* ]]; then
     host="[${host}]"
 fi
 
-# HDF5 files are conversions the CloudHub makes for itself
-rsync_options=(-rt --perms --chmod=D755,F644 -z --zl=1 --bwlimit="${bandwidth_limit}" --timeout=30 --stats
+# HDF5 files are conversions the CloudHub makes for itself. --chmod with --no-perms sets only new
+# files' modes; --perms would chmod the root-owned S3 mount too, which fails (exit 23).
+rsync_options=(-rt --no-perms --chmod=D755,F644 -z --zl=1 --bwlimit="${bandwidth_limit}" --timeout=30 --stats
                --exclude='.*' --exclude='*.h5')
 
 if [[ "${mode}" == "minimal" ]]; then
