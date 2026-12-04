@@ -1,5 +1,6 @@
 import logging
 import os
+import shutil
 import subprocess
 import threading
 import time
@@ -22,13 +23,18 @@ SOURCE_SIZE_ATTR = 'jaia_source_goby_size'
 # One goby log convert at a time in this process, so a conversion never competes with another for the hub's CPU
 conversion_lock = threading.Lock()
 
+# Where a conversion is written before it replaces the HDF5 file (default: beside it). A CloudHub's logs
+# are in S3, where it may not rename or delete, so it converts on its own disk and copies the result in.
+scratch_dir: Optional[Path] = None
+
 
 class ConversionError(Exception):
     pass
 
 
 def temp_h5_path(h5_path: Path):
-    return h5_path.with_name(h5_path.name + '.part')
+    directory = scratch_dir if scratch_dir is not None else h5_path.parent
+    return Path(directory, h5_path.name + '.part')
 
 
 def output_tail(output: str, lines=5):
@@ -78,7 +84,10 @@ def convert_goby_to_h5(goby_path: Union[str, Path], h5_path: Union[str, Path], c
             except OSError as e:
                 raise ConversionError(f'goby log convert wrote an unreadable HDF5 file for {goby_path.name}: {e}')
 
-            os.replace(temp_path, h5_path)
+            try:
+                shutil.move(temp_path, h5_path)
+            except OSError as e:
+                raise ConversionError(f'Could not write {h5_path}: {e}')
         finally:
             temp_path.unlink(missing_ok=True)
 

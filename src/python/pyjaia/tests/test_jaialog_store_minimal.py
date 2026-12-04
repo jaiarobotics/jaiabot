@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import h5py
@@ -265,6 +266,67 @@ def test_convert_if_needed_reports_failure_then_retries(store, monkeypatch):
     assert store.getLogs().logs[0].conversionError == 'no entries'
     assert store.convertIfNeeded([FULL]) == {'done': False, 'errors': {FULL: 'no entries'}}
     assert store.convertIfNeeded([FULL]) == {'done': False, 'errors': {}}
+
+
+STUB_GOBY = '''import sys, h5py
+out = sys.argv[sys.argv.index('--output_file') + 1]
+with h5py.File(out, 'w') as f:
+    f.create_group('goby::health::report')
+'''
+
+
+@pytest.fixture
+def stub_goby(tmp_path, monkeypatch):
+    stub = tmp_path / 'goby'
+    stub.write_text(f'#!{sys.executable}\n' + STUB_GOBY)
+    stub.chmod(0o755)
+    monkeypatch.setattr(log_conversion, 'GOBY', str(stub))
+
+
+def test_a_cloudhub_converts_on_its_own_disk_and_never_renames_or_deletes_in_s3(tmp_path, stub_goby, monkeypatch):
+    s3 = tmp_path / 's3'
+    store = JaialogStore(s3 / 'bot_offload', s3 / 'bot_offload' / 'bot_minimal', scratch_dir=tmp_path / 'local')
+    (tmp_path / 'local').mkdir()
+
+    # as s3fs on a CloudHub, whose role has no s3:DeleteObject
+    real_rename, real_unlink = os.rename, os.unlink
+
+    def rename(src, dst, *args, **kwargs):
+        if str(s3) in str(src):
+            raise PermissionError(1, 'Operation not permitted', str(src))
+        if str(s3) in str(dst):
+            raise OSError(18, 'Invalid cross-device link', str(dst))
+        return real_rename(src, dst, *args, **kwargs)
+
+    def unlink(path, *args, **kwargs):
+        if str(s3) in str(path):
+            raise PermissionError(1, 'Operation not permitted', str(path))
+        return real_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, 'rename', rename)
+    monkeypatch.setattr(os, 'replace', rename)
+    monkeypatch.setattr(os, 'unlink', unlink)
+
+    for log in (FULL, MINIMAL):
+        goby_path, h5_path = store.pathsForLog(log)
+        grow(goby_path)
+        assert log_conversion.convert_goby_to_h5(goby_path, h5_path) == goby_path.stat().st_size
+        assert log_conversion.read_source_size(h5_path) == goby_path.stat().st_size
+        assert sorted(p.name for p in h5_path.parent.iterdir() if p.is_file()) == [goby_path.name, h5_path.name]
+    assert list((tmp_path / 'local').iterdir()) == []
+
+
+def test_a_conversion_that_cannot_be_written_is_a_conversion_error(store, stub_goby, monkeypatch):
+    goby_path, h5_path = store.pathsForLog(MINIMAL)
+    grow(goby_path)
+
+    def refuse(src, dst):
+        raise PermissionError(1, 'Operation not permitted', str(dst))
+
+    monkeypatch.setattr(log_conversion.shutil, 'move', refuse)
+    with pytest.raises(ConversionError, match='Could not write'):
+        log_conversion.convert_goby_to_h5(goby_path, h5_path)
+    assert not log_conversion.temp_h5_path(h5_path).exists()
 
 
 def test_convert_if_needed_missing_log(store):

@@ -139,10 +139,16 @@ class JaialogStore:
 
     def __init__(self, log_dir: Union[str, Path]='/var/log/jaiabot/bot_offload/',
                  minimal_log_dir: Union[str, Path, None]=None,
-                 minimal_conversion_interval: float=log_conversion.DEFAULT_MINIMAL_CONVERSION_INTERVAL) -> None:
+                 minimal_conversion_interval: float=log_conversion.DEFAULT_MINIMAL_CONVERSION_INTERVAL,
+                 scratch_dir: Union[str, Path, None]=None) -> None:
 
         self.LOG_DIR = os.path.expanduser(str(log_dir))
         os.makedirs(self.LOG_DIR, exist_ok=True)
+
+        # on a CloudHub, log_dir is S3 and its parent the CloudHub's own disk
+        if scratch_dir is None:
+            scratch_dir = Path(self.LOG_DIR).parent
+        log_conversion.scratch_dir = Path(os.path.expanduser(str(scratch_dir)))
 
         self.MINIMAL_LOG_DIR = None
         if minimal_log_dir is not None:
