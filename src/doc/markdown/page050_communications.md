@@ -18,6 +18,10 @@ Not all fleets will have all communications links. The minimum for a functioning
 
 Depending on the fleet hardware configuration and deployment needs, one or more of these links can be enabled to be used simultaneously for operational communications (BotStatus, Command, etc.). For data offload, only the WIFI link is used.
 
+*This section written by Claude*
+
+Data offload and the minimal log sync copy files with `rsync` over SSH to the bot's address on the fleet WiFi network, whatever the fleet's `jaia_comms_mode` is: an XBee-only fleet offloads and syncs as well as one with the WiFi link. The WiFi link (`LINK_WIFI`) only speeds up the start of a copy (see [Log offload and retention](page042_log_offload.md#reaching-a-bot)).
+
 Bot to Hub communications (and vice-versa) is based on the [intervehicle layer](https://goby.software/3.0/md_doc210_transporter.html#autotoc_md57) of the Goby3 middleware. This is a publish/subscribe model, with explicit messages sent to initiate actual communications over the radio link  (subscription forwarding).
 
 Each physical radio is interfaced with using a driver implemented from `goby::acomms::ModemDriverBase`:
@@ -304,7 +308,7 @@ The fleet WiFi firewall rules allow this; the rules for any other network do not
 
 *This section written by Claude*
 
-Besides the full offload at the end of a mission, each hub copies every bot's minimal log (see [Logging](page040_logging.md)) over the fleet WiFi by itself, whenever it hears the bot there, and can pass its logs on to the fleet's CloudHub. Where each copy lives and when it is deleted is described in [Log offload and retention](page042_log_offload.md).
+Besides the full offload at the end of a mission, each hub copies every bot's minimal log (see [Logging](page040_logging.md)) over the fleet WiFi by itself, whenever it can reach the bot there, and can pass its logs on to the fleet's CloudHub. Where each copy lives and when it is deleted is described in [Log offload and retention](page042_log_offload.md).
 
 ### Minimal log sync
 
@@ -312,11 +316,11 @@ Besides the full offload at the end of a mission, each hub copies every bot's mi
 
 A bot is synced when all of these hold:
 
-- this hub heard a status from the bot itself over WiFi within the last `wifi_freshness_seconds` (a status relayed by another hub does not count);
+- this hub can reach the bot: a connection to the bot's SSH port on the fleet WiFi succeeded within the last `reach_freshness_seconds` (a field of `jaiabot_hub_manager`'s configuration, outside `minimal_log_sync`; see [Reaching a bot](page042_log_offload.md#reaching-a-bot));
 - no full offload is running or queued on this hub;
 - its last sync started at least `interval_seconds` ago.
 
-One sync runs at a time, taking the bots in turn. A full offload always goes first: a sync does not start while one is running or queued, and a running sync is stopped when one is queued (the next sync carries on from where it stopped). Any hub that hears a bot directly syncs it, so each such hub ends up with its own copy.
+One sync runs at a time, taking the bots in turn. A full offload always goes first: a sync does not start while one is running or queued, and a running sync is stopped when one is queued (the next sync carries on from where it stopped). Any hub that can reach a bot syncs it, so each such hub ends up with its own copy. This works whatever the fleet's `jaia_comms_mode` is; where the WiFi link (`LINK_WIFI`) is configured, a status heard over it only makes the hub check the bot at once.
 
 The minimal log grows by about 14 MB per mission hour, about 4 KiB/s. The default bandwidth limit of 250 KiB/s is about 2 Mbit/s: a small share of the fleet WiFi, left for statuses and commands, that still catches up an hour's backlog in about a minute. A sync that reaches its time limit stops and carries on at the bot's next turn, so a hub meeting a bot with days of logs does not hold up the other bots.
 
@@ -350,7 +354,6 @@ A file that does not parse stops `jaiabot_hub_manager` from starting, so check t
 |---|---|---|
 | `enabled` | `true` | Sync bots' minimal logs |
 | `interval_seconds` | 60 | Time from one sync of a bot to the next |
-| `wifi_freshness_seconds` | 10 | How recently this hub must have heard the bot over WiFi |
 | `bandwidth_limit_kib_per_second` | 250 | `rsync --bwlimit` |
 | `time_limit_seconds` | 120 | Longest a single sync runs |
 
