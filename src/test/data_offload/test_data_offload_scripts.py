@@ -14,6 +14,7 @@ import signal
 import stat
 import subprocess
 import tempfile
+import textwrap
 import time
 import unittest
 
@@ -384,10 +385,10 @@ class CloudHubMinimalToS3Test(unittest.TestCase):
         return int([l for l in out.splitlines() if l.startswith(self.BYTES_MARKER)][0]
                    [len(self.BYTES_MARKER):])
 
-    def move(self, idle_seconds=0, mount="/"):
+    def move(self, idle_seconds=0, mount="/", env=None):
         done = subprocess.run(
             ["bash", str(TO_S3_SCRIPT), str(self.staging), str(self.s3), mount, str(idle_seconds)],
-            capture_output=True, text=True, timeout=60)
+            env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         return done.stdout
 
@@ -438,6 +439,48 @@ class CloudHubMinimalToS3Test(unittest.TestCase):
         self.assert_placeholder(200000)
         self.hub_has(200000)
         self.assertEqual(self.measured(), 0)
+
+    def test_nothing_in_s3_is_renamed_or_deleted(self):
+        # as on the CloudHub, whose role has no s3:DeleteObject, which an s3fs rename needs too
+        refusing = self.root / "refusing"
+        refusing.mkdir()
+        for tool in ("mv", "rm"):
+            write_executable(refusing / tool, textwrap.dedent(f"""\
+                #!/bin/bash
+                for arg in "$@"; do
+                    if [[ "$arg" == {self.s3}/* ]]; then
+                        echo "{tool}: $arg: Operation not permitted" >&2
+                        exit 1
+                    fi
+                done
+                exec /usr/bin/{tool} "$@"
+                """))
+        env = dict(os.environ)
+        env["PATH"] = f"{refusing}:{env['PATH']}"
+        self.hub_has(100000)
+        self.upload()
+        self.move(env=env)
+        self.hub_has(300000)
+        self.upload()
+        out = self.move(env=env)
+        self.assertNotIn("Operation not permitted", out)
+        self.assertEqual(sorted(p.name for p in self.s3.iterdir()), [self.NAME])
+        self.assertEqual((self.s3 / self.NAME).read_bytes(), self.log)
+        self.assert_placeholder(300000)
+
+    def test_a_cut_short_upload_is_finished_from_the_copy_kept_here(self):
+        self.hub_has(100000)
+        self.upload()
+        self.move()
+        self.hub_has(300000)
+        self.upload()
+        # an earlier pass built the whole copy, but S3 got only part of it
+        (self.staging / ".s3_work" / self.NAME).write_bytes(self.log)
+        (self.s3 / self.NAME).write_bytes(self.log[:150000])
+        self.move()
+        self.assertEqual((self.s3 / self.NAME).read_bytes(), self.log)
+        self.assertFalse((self.staging / ".s3_work" / self.NAME).exists())
+        self.assert_placeholder(300000)
 
     def test_nothing_moves_while_s3_is_not_mounted(self):
         self.hub_has(100000)

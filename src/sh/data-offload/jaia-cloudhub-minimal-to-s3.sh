@@ -52,7 +52,7 @@ reconcile() {
 }
 
 move_to_s3() {
-    local file="$1" name before size s3_size now merged
+    local file="$1" name before size s3_size now pending pending_size base known target built
     name="$(basename "${file}")"
     before="$(stat -c '%s %Z' "${file}")" || return 0
     size="${before% *}"
@@ -62,28 +62,40 @@ move_to_s3() {
     s3_size=0
     [[ -f "${s3_dir}/${name}" ]] && s3_size="$(stat -c %s "${s3_dir}/${name}")"
 
-    if (( size > s3_size )); then
-        # the staging file holds real data from s3_size on; before that it may be a placeholder
-        merged="${work_dir}/${name}"
+    # The CloudHub may not delete or rename in S3, so a copy goes straight to its final name,
+    # and is kept here until S3 holds all of it: a cut-short upload leaves S3 a shorter copy.
+    pending="${work_dir}/${name}"
+    pending_size=0
+    [[ -f "${pending}" ]] && pending_size="$(stat -c %s "${pending}")"
+    base="${s3_dir}/${name}" known="${s3_size}"
+    if (( pending_size > s3_size )); then
+        base="${pending}" known="${pending_size}"
+    fi
+
+    if (( size > known || known > s3_size )); then
+        # the staging file holds real data from the last copy S3 held whole on; before that it
+        # may be a placeholder
+        target=$(( size > known ? size : known ))
+        built="${work_dir}/.${name}.build"
         {
-            if (( s3_size > 0 )); then head -c "${s3_size}" "${s3_dir}/${name}"; fi
-            tail -c +"$(( s3_size + 1 ))" "${file}"
-        } > "${merged}" || { rm -f "${merged}"; return 1; }
-        if [[ "$(stat -c %s "${merged}")" != "${size}" ]]; then
-            echo "Not moving ${name}: built ${size} bytes but got $(stat -c %s "${merged}")"
-            rm -f "${merged}"
+            if (( known > 0 )); then head -c "${known}" "${base}"; fi
+            if (( size > known )); then tail -c +"$(( known + 1 ))" "${file}"; fi
+        } > "${built}" || { rm -f "${built}"; return 1; }
+        if [[ "$(stat -c %s "${built}")" != "${target}" ]]; then
+            echo "Not moving ${name}: built ${target} bytes but got $(stat -c %s "${built}")"
+            rm -f "${built}"
             return 1
         fi
-        touch -r "${file}" "${merged}"
-        if ! cp --preserve=timestamps "${merged}" "${s3_dir}/.${name}.tmp" ||
-            ! mv -f "${s3_dir}/.${name}.tmp" "${s3_dir}/${name}"; then
-            echo "Could not write ${name} to ${s3_dir}"
-            rm -f "${merged}" "${s3_dir}/.${name}.tmp"
+        touch -r "${file}" "${built}"
+        mv -f "${built}" "${pending}" || return 1
+        if ! cp --preserve=timestamps "${pending}" "${s3_dir}/${name}" ||
+            [[ "$(stat -c %s "${s3_dir}/${name}")" != "${target}" ]]; then
+            echo "Could not write ${name} to ${s3_dir}; trying again next pass"
             return 1
         fi
-        rm -f "${merged}"
-        echo "Moved ${name} to S3: ${s3_size} -> ${size} bytes"
-        s3_size="${size}"
+        rm -f "${pending}"
+        echo "Moved ${name} to S3: ${s3_size} -> ${target} bytes"
+        s3_size="${target}"
     fi
 
     # a hub appended while this ran: leave it for the next pass

@@ -108,7 +108,7 @@ The CloudHub's copy ends up in the fleet's S3 data bucket: full logs in `bot_off
 
 Hubs upload minimal logs to the CloudHub's own disk, `bot_minimal/`, appending to each log as it grows. The CloudHub's disk must not fill up, and the S3 mount (s3fs) rewrites a whole file whenever it changes, so the logs don't grow in S3 directly. Instead, `jaiabot_cloudhub_minimal_to_s3` (`jaia-cloudhub-minimal-to-s3.sh`, a service that runs only on the CloudHub) checks `bot_minimal/` every 5 minutes. A log that no hub has written to for 10 minutes is moved to S3:
 
-1. Whatever the log has beyond the end of its S3 copy is added to that copy in `bot_offload/bot_minimal/`, through a hidden temporary file so JDV never sees half a log.
+1. Whatever the log has beyond the end of its S3 copy is added to that copy in `bot_offload/bot_minimal/`. s3fs uploads the whole copy when the file is closed, so JDV never sees half a log. The CloudHub may not delete or rename anything in S3, so the copy is written in place, and kept on the CloudHub's disk until S3 holds all of it.
 2. The log in `bot_minimal/` becomes a placeholder: a sparse file of the same size, which takes no space on disk. When the log grows again, `rsync --append` on the hub sees the placeholder's size and sends only what S3 lacks.
 
 A shorter copy never replaces a longer one in S3. Nothing moves while the bucket isn't mounted. The first time it runs, the service makes a placeholder for every minimal log already in S3, so after a CloudHub is rebuilt on the same bucket the hubs don't send them again. On the CloudHub's disk, minimal logs take only the space of what arrived in the last 10 to 15 minutes.
