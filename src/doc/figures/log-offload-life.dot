@@ -22,7 +22,13 @@ digraph log_life {
         hubmin [label="bot_minimal/\nminimal logs"];
     }
 
-    cloud [label="CloudHub\n(optional, off by default)", fillcolor="#f4f0e6", color="#8a7a4a"];
+    subgraph cluster_cloud {
+        label="CloudHub  (/var/log/jaiabot)"; style="rounded"; color="#8a7a4a";
+        node [fillcolor="#f4f0e6", color="#8a7a4a"];
+        handoff [label="hub manager:\nRECOVERED from its operator"];
+        cloudoff [label="bot_offload/\nfull logs (S3 data bucket)"];
+        cloudmin [label="bot_minimal/\nminimal logs (local disk)"];
+    }
 
     full -> staging [label="1. a hub sends RECOVERED\n(or RETRY_DATA_OFFLOAD):\nlog closed and moved\n(jaiabot-predataoffload.sh)"];
     staging -> partial [label="2. each commanding hub in turn,\nholding the lock on the bot\n(jaiahub-dataoffload.sh)", style=dashed];
@@ -30,10 +36,14 @@ digraph log_life {
     staging -> archive [label="3. every commanding hub reported,\nor the bot is activated, and\nat least one hub succeeded\n(jaiabot-postdataoffload.sh)"];
     archive -> gone [label="4. at a later archive step,\nonce 7 days old"];
     other -> gone [label="at an archive step,\nonce 7 days old"];
-    minimal -> hubmin [label="whenever a hub hears\nthe bot on Wi-Fi\n(rsync --append-verify)", style=dashed];
+    minimal -> hubmin [label="whenever a hub can\nreach the bot\n(rsync --append-verify)", style=dashed];
     minimal -> gone [label="at an archive step, once 7 days\nold, copied or not"];
-    hubmin -> cloud [style=dotted];
-    offload -> cloud [style=dotted];
+    handoff -> partial [label="handed to the hub that most recently\nreached the bot, which commands it\nand pulls (steps 1 and 2)", constraint=false, color="#8a7a4a", fontcolor="#6a5a2a"];
+    offload -> cloudoff [label="catch-up, from every hub the CloudHub reaches:\nthe logs the chosen hub pulled first, then the rest", color="#8a7a4a", fontcolor="#6a5a2a"];
+    hubmin -> cloudmin [label="catch-up", color="#8a7a4a", fontcolor="#6a5a2a"];
+    offload -> cloudoff [xlabel="background upload\n(optional, off by default)", style=dotted];
+    hubmin -> cloudmin [xlabel="background upload\n(optional, off by default)", style=dotted];
 
     { rank=same; full; minimal; other; }
+    { rank=same; handoff; cloudoff; cloudmin; }
 }

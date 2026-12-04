@@ -337,6 +337,10 @@ The same log from two hubs has the same name and size, so the CloudHub keeps one
 
 `HubStatus` reports, in `cloudhub_upload`, when the last upload of each kind finished.
 
+*This section written by Claude*
+
+An offload commanded from the CloudHub has every field hub that receives it upload, once, whatever of its `bot_minimal/` and `bot_offload/` the CloudHub lacks, with these same settings, even when `enabled` is `false`. This catch-up goes after the minimal syncs and before the uploads above; see [Offload from the CloudHub](page042_log_offload.md#offload-from-the-cloudhub).
+
 ### Settings
 
 These are fields of `jaiabot_hub_manager`'s configuration. To change them on a hub, put the fields in `/etc/jaiabot/minimal_log_sync.pb.cfg` or `/etc/jaiabot/cloudhub_upload.pb.cfg` (without the enclosing braces) and restart `jaiabot_hub_manager`. For example, to turn on the CloudHub upload:
