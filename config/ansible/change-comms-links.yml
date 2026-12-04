@@ -21,6 +21,8 @@
         question: "jaiabot-embedded/comms_links"
         value: "{{ comms_link }}"
         vtype: "multiselect"
+      # The result reports the package's other answers too, the DCCL password among them
+      no_log: true
 
     - name: Reconfigure package
       command: /usr/bin/jaia-debconf.sh reconfigure

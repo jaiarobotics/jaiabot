@@ -618,6 +618,7 @@ jaiabot_apps = [
      'description': 'Goby Liaison PreLaunch GUI for JaiaBot',
      'template': 'liaison-prelaunch.service.in',
      'extra_service': 'Environment=GOBY_LIAISON_PLUGINS=libjaiabot_liaison_prelaunch.so.1',
+     'ansible_log_dir': args.log_dir + '/ansible',
      'runs_on': [Type.HUB]},
     {'exe': 'jaiabot_data_vision',
      'description': 'jaiabot_data_vision visualize log data',

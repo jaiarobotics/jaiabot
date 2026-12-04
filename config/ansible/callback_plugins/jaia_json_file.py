@@ -68,7 +68,10 @@ class CallbackModule(CallbackBase):
         """Write JSON data to the log file."""
         try:
             log_file = self.get_option('json_file') or "/var/log/ansible.json" 
-            with open(log_file, "w") as f:
+            fd = os.open(log_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o640)
+            # fchmod as well, since O_CREAT's mode does not apply to a file left by an older run
+            os.fchmod(fd, 0o640)
+            with os.fdopen(fd, "w") as f:
                 json.dump(data, f, cls=AnsibleJSONEncoder, indent=4, sort_keys=True)
         except Exception as e:
             self._display.warning(f"Could not write JSON output to log file: {e}")
