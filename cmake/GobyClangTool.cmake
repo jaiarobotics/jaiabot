@@ -21,13 +21,22 @@ function(GOBY_EXPORT_INTERFACE TARGET YML_OUT_DIR YML)
     endif()
   endforeach()  
   
+  # a Python application's interthread never reaches its C++, so goby_add_python_app() describes it in a manifest
+  get_target_property(INTERTHREAD_MANIFEST ${TARGET} GOBY_INTERTHREAD_MANIFEST)
+  set(INTERTHREAD_MANIFEST_ARGS)
+  if(INTERTHREAD_MANIFEST)
+    set(INTERTHREAD_MANIFEST_ARGS -interthread-manifest ${INTERTHREAD_MANIFEST})
+  else()
+    set(INTERTHREAD_MANIFEST)
+  endif()
+
   set(${YML} "${YML_OUT_DIR}/${TARGET}_interface.yml")
   add_custom_command(
     OUTPUT "${YML_OUT_DIR}/${TARGET}_interface.yml"
     COMMAND goby_clang_tool
-    ARGS -gen -target ${TARGET} -outdir ${YML_OUT_DIR} -p ${CMAKE_BINARY_DIR} ${ABS_TARGET_SOURCES} --extra-arg=-Wno-return-type-c-linkage
+    ARGS -gen -target ${TARGET} -outdir ${YML_OUT_DIR} ${INTERTHREAD_MANIFEST_ARGS} -p ${CMAKE_BINARY_DIR} ${ABS_TARGET_SOURCES} --extra-arg=-Wno-return-type-c-linkage
     COMMENT "Running goby_clang_tool on ${TARGET}"
-    DEPENDS ${ABS_TARGET_SOURCES} ${TARGET}
+    DEPENDS ${ABS_TARGET_SOURCES} ${TARGET} ${INTERTHREAD_MANIFEST}
     VERBATIM)
 
   set_source_files_properties(${${YML}} PROPERTIES GENERATED TRUE)
@@ -88,11 +97,17 @@ function(GOBY_VISUALIZE_INTERFACES TARGET_OUT YML_DIR DEPLOYMENT_YAML IMAGE_OUT 
 endfunction()
 
 
-macro(generate_interfaces target) 
-  goby_export_interface(${target} ${YML_OUT_DIR} ${target}_YML_OUT)
-  add_custom_target(${target}_interface ALL DEPENDS ${${target}_YML_OUT})
-  set(project_goby_interfaces "${project_goby_interfaces};${target}_interface;${target}" CACHE INTERNAL "Goby Interface YMLS")
-endmacro()
+# usage: generate_interfaces(TARGET target_name)
+# the signature goby_add_app() and goby_add_python_app() call when export_goby_interfaces is set
+function(generate_interfaces)
+  cmake_parse_arguments(args "" "TARGET" "" ${ARGN})
+  if(NOT args_TARGET)
+    message(FATAL_ERROR "generate_interfaces: TARGET is required")
+  endif()
+  goby_export_interface(${args_TARGET} ${YML_OUT_DIR} YML_OUT)
+  add_custom_target(${args_TARGET}_interface ALL DEPENDS ${YML_OUT})
+  set(project_goby_interfaces "${project_goby_interfaces};${args_TARGET}_interface;${args_TARGET}" CACHE INTERNAL "Goby Interface YMLS")
+endfunction()
     
 macro(generate_interfaces_figure INTERFACE_YML YML_OUT_DIR OUTPUT_IMAGE PARAMETERS) 
   get_filename_component(INTERFACE_YML_NAME_WE ${INTERFACE_YML} NAME_WE)
