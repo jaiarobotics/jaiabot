@@ -112,7 +112,8 @@ versions globally. Changing them means changing that file and re-running the set
 The `jaia_version_nodejs` and `jaia_version_npm` pins in that same file set the Node and npm
 versions `setup-tools-build.sh` installs through nvm. `build.sh` only sources nvm, so it keeps
 using whatever version is already aliased — changing those pins means re-running the setup
-script.
+script, or just its Node step: `scripts/build/setup-tools-build.sh node_toolchain`. CI runs that
+step in every job that builds the web UI, so a PR that changes a pin builds with it.
 
 #### Install scripts
 
