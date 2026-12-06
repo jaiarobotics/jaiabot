@@ -1,3 +1,5 @@
+#include <cmath>
+
 #include <goby/zeromq/application/multi_thread.h>
 
 #include "jaiabot_gateway_plugin.h"
@@ -156,4 +158,44 @@ void jaiabot::moos::IvPHelmTranslation::publish_bhv_update(
 
         case protobuf::IvPBehaviorUpdate::BEHAVIOR_NOT_SET: break;
     }
+}
+
+bool jaiabot::moos::IvPHelmTranslation::helm_nav_in_datum(double nav_x, double nav_y)
+{
+    if (datum_geodesy_ && latest_fix_)
+    {
+        auto expected = datum_geodesy_->convert(*latest_fix_);
+        double offset = std::hypot(nav_x - expected.x.value(), nav_y - expected.y.value());
+        if (offset <= helm_nav_tolerance_m_)
+            return true;
+
+        glog.is_debug1() && glog << "Holding IvPBehaviorUpdate: NAV_X/NAV_Y (" << nav_x << ", "
+                                 << nav_y << ") are " << offset
+                                 << " m from the bot in the new datum" << std::endl;
+    }
+
+    if (goby::time::SteadyClock::now() - datum_update_time_ > max_datum_wait_)
+    {
+        glog.is_warn() && glog << "NAV_X/NAV_Y not seen in the new datum after "
+                               << max_datum_wait_.count()
+                               << " s; sending the held IvPBehaviorUpdate anyway" << std::endl;
+        return true;
+    }
+    return false;
+}
+
+void jaiabot::moos::IvPHelmTranslation::change_datum(
+    const goby::util::UTMGeodesy::LatLonPoint& datum)
+{
+    if (datum_geodesy_)
+    {
+        const auto& current = datum_geodesy_->origin_geo();
+        if (std::abs((current.lat - datum.lat).value()) < 1e-9 &&
+            std::abs((current.lon - datum.lon).value()) < 1e-9)
+            return;
+    }
+
+    pending_datum_update_ = true;
+    datum_update_time_ = goby::time::SteadyClock::now();
+    datum_geodesy_.reset(new goby::util::UTMGeodesy(datum));
 }

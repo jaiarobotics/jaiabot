@@ -316,12 +316,25 @@ def relay_only_offload_checks(observations, hub_id):
 
 
 def content_checks(packets_by_bot, expected_bots, expected_dives, commanded_depth,
-                   depth_tolerance_m, commanded_drift_time, drift_tolerance_s):
+                   depth_tolerance_m, commanded_drift_time, drift_tolerance_s,
+                   goals_by_bot=None, position_tolerance_m=None):
     checks = []
     for bot_id in expected_bots:
         dives = [p for p in packets_by_bot.get(bot_id, []) if p.get('type') == 'DIVE']
         checks.append(Check(CONTENT, f'bot {bot_id} sent {expected_dives} dive task packets',
                             len(dives) >= expected_dives, f'{len(dives)} packets'))
+
+        goals = (goals_by_bot or {}).get(bot_id)
+        if goals and position_tolerance_m is not None:
+            located = [p for p in dives if p.get('dive', {}).get('start_location')]
+            astray = [p for p in located
+                      if min(mission.distance_m(_latlon(p['dive']['start_location']), goal)
+                             for goal in goals) > position_tolerance_m]
+            checks.append(Check(CONTENT, f'bot {bot_id} dived at its goals', not astray,
+                                f'{len(astray)} of {len(located)} started more than '
+                                f'{position_tolerance_m} m from every goal' if astray
+                                else f'all {len(located)} within {position_tolerance_m} m '
+                                     f'of a goal'))
 
         shallow = [p for p in dives
                    if abs(p.get('dive', {}).get('depth_achieved', 0) - commanded_depth)
@@ -357,6 +370,10 @@ def content_checks(packets_by_bot, expected_bots, expected_dives, commanded_dept
                                 f'{len(mistimed)} of {len(drifts)} outside {commanded_drift_time}'
                                 f'±{drift_tolerance_s} s' if mistimed else 'all within tolerance'))
     return checks
+
+
+def _latlon(location):
+    return (location['lat'], location['lon'])
 
 
 def _monotonic_depths(packet):

@@ -259,6 +259,18 @@ class SeaTrialAgainstFakeHub(unittest.TestCase):
         names = [f['name'] for f in summary['tiers'][checks.CONTENT]['failures']]
         self.assertIn('bot 1 dives reached the commanded depth', names)
 
+    def test_a_first_dive_where_the_bot_started_fails_only_the_content_tier(self):
+        # SW-1554: the first goal read as reached at once, so the bot dived where it was
+        code, summary, _ = self.run_trial(
+            fake_hub.FakeHub(bots=1, dives_to_run=10, first_dive_in_place=True))
+        self.assertEqual(code, 1)
+        self.assertEqual(summary['first_failing_tier'], checks.CONTENT)
+        for tier in (checks.LIVENESS, checks.EXECUTION, checks.OFFLOAD):
+            self.assertEqual(summary['tiers'][tier]['failed'], 0, tier)
+        failures = summary['tiers'][checks.CONTENT]['failures']
+        self.assertEqual([f['name'] for f in failures], ['bot 1 dived at its goals'])
+        self.assertIn('1 of 10', failures[0]['detail'])
+
     def test_a_bots_packets_count_on_whichever_hub_holds_them(self):
         # In CI a bot's offload can land on hub 2 alone, so hub 1, the --hub-url one,
         # never holds that bot's packets. The content tier must still find them on hub 2.
