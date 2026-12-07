@@ -7,4 +7,14 @@ if [ "$1" = "purge" -a -e /usr/share/debconf/confmodule ]; then
     db_purge
 fi
 
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    RASPI_FW_DIR=/usr/lib/linux-firmware-raspi
+    for fw in start4.elf fixup4.dat; do
+        if [ "$(dpkg-divert --listpackage "$RASPI_FW_DIR/$fw")" = "jaiabot-embedded" ]; then
+            rm -f "$RASPI_FW_DIR/$fw"
+            dpkg-divert --package jaiabot-embedded --remove --rename --divert "$RASPI_FW_DIR/$fw.distrib" "$RASPI_FW_DIR/$fw"
+        fi
+    done
+fi
+
 exit 0
