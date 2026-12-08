@@ -28,6 +28,7 @@ curl -X POST http://localhost:9092/jaia/v1 \
 - 📝 **Retrieve metadata** - Fetch hub metadata (versions, configuration, etc.)
 - 📦 **Get task packets** - Pull historical task data for analysis
 - 🎮 **Send commands** - Control bots (start, stop, etc.) and hubs
+- 🗺️ **Plan surveys** - Turn a lane survey into a ready-to-send mission plan for each bot
 
 ## Directory Layout
 
@@ -48,10 +49,17 @@ rest_api/
 │   ├── target.py            # Parses "b1,b2" or "all" targets
 │   └── ...
 │
+├── survey_planner/           # Plans lane surveys for the survey_plan action
+│   ├── planner.py           # Lays out the lanes and splits them among the bots
+│   ├── geodesy.py           # The turf.js functions the JCC survey planner uses, ported
+│   └── limits.py            # Mission limits read from the DCCL options
+│
 └── test/                     # Tests
     ├── test.sh              # 🧪 Run all tests
     ├── short_api_test.py    # Tests JSON POST format
-    └── long_api_test.py     # Tests URL-based format
+    ├── long_api_test.py     # Tests URL-based format
+    ├── test_survey_planner.py    # Survey planner unit tests (no server needed)
+    └── survey_planner_fixtures/  # JCC survey plans the planner must match
 ```
 
 **For most development, you'll only touch:**
@@ -130,27 +138,27 @@ with a login:
 
 2. **Put it in one group.** The group decides how much of the API it reaches:
 
-   | Group | Reaches |
-   |---|---|
-   | `rest_api_read` | `status`, `metadata`, `task_packets`, `missions` |
-   | `rest_api_all` | everything under `/jaia` |
+    | Group           | Reaches                                          |
+    | --------------- | ------------------------------------------------ |
+    | `rest_api_read` | `status`, `metadata`, `task_packets`, `missions` |
+    | `rest_api_all`  | everything under `/jaia`                         |
 
 3. **Log in once and keep the session cookie.** Both groups are matched with a
    `one_factor` policy, so the password alone is enough — no TOTP, no WebAuthn —
    which is what makes unattended access possible at all:
 
-   ```bash
-   curl -c jar.txt -X POST https://auth.<base_uri>/api/firstfactor \
-     -H 'Content-Type: application/json' \
-     -d '{"username": "reporting-client", "password": "..."}'
+    ```bash
+    curl -c jar.txt -X POST https://auth.<base_uri>/api/firstfactor \
+      -H 'Content-Type: application/json' \
+      -d '{"username": "reporting-client", "password": "..."}'
 
-   curl -b jar.txt "https://run.<base_uri>/jaia/v1/status/all"
-   ```
+    curl -b jar.txt "https://run.<base_uri>/jaia/v1/status/all"
+    ```
 
-   The cookie is issued for `<base_uri>`, so the one obtained from `auth.<base_uri>`
-   is sent to `run.<base_uri>` as well. It expires, and Authelia answers an expired
-   session with a redirect to the portal rather than a 401 — so a long-running client
-   should treat an HTML response where it expected JSON as "log in again".
+    The cookie is issued for `<base_uri>`, so the one obtained from `auth.<base_uri>`
+    is sent to `run.<base_uri>` as well. It expires, and Authelia answers an expired
+    session with a redirect to the portal rather than a 401 — so a long-running client
+    should treat an HTML response where it expected JSON as "log in again".
 
 One factor buys less than a person gets, deliberately. Every other rule on
 `run.<base_uri>` — JCC, JCU, JDV — requires `two_factor`, so a client holding only a
@@ -194,6 +202,17 @@ cd test
 - Check that responses match expected format
 - Test error cases (missing fields, invalid data, etc.)
 - Verify all endpoints work correctly
+
+**Unit tests (no server needed):**
+
+The survey planner has unit tests that run without a server. From the repository root, after `./build.sh`:
+
+```bash
+PYTHONPATH=build/amd64/share/jaiabot/python/pyjaiaprotobuf/src:src/web/rest_api \
+  python3 -m unittest discover -s src/web/rest_api/test -p "test_survey_planner*.py"
+```
+
+CI runs them through CTest as `jaiabot_test_rest_api_survey_planner`.
 
 ## Adding a New Endpoint
 
@@ -532,6 +551,110 @@ curl "http://localhost:9092/jaia/v1/status/all?bot=1"
 - `h1,h2` - Specific hubs (use h prefix with hub IDs)
 - `b1,b2,h1` - Mix of bots and hubs
 
+## Planning a Survey
+
+The `survey_plan` action plans a lane survey the way the JCC survey planner does and returns one mission plan per bot. It doesn't send anything: send each plan to its bot with the `command` action.
+
+```bash
+curl -X POST http://localhost:9092/jaia/v1 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "target": {"all": true},
+    "survey_plan": {
+      "mission_start": {"lat": 41.6612, "lon": -71.2735},
+      "mission_end": {"lat": 41.6610, "lon": -71.2738},
+      "lanes": {
+        "centerline_start": {"lat": 41.6615, "lon": -71.2730},
+        "centerline_end": {"lat": 41.6624, "lon": -71.2730},
+        "num_lanes": 2, "lane_spacing": 20, "point_spacing": 25
+      },
+      "survey_task": {"type": "SURFACE_DRIFT", "surface_drift": {"drift_time": 10}},
+      "speeds": {"transit": 2, "stationkeep_outer": 1}
+    }
+  }'
+```
+
+The response has `survey_plan_result.bot_plans`, one `{bot_id, plan}` per bot. To run a plan, send it to its bot as a `MISSION_PLAN` command:
+
+```bash
+curl -X POST http://localhost:9092/jaia/v1/command/b1 \
+  -H "Content-Type: application/json" \
+  -d '{"type": "MISSION_PLAN", "plan": <the plan>}'
+```
+
+Here `<the plan>` is the `plan` from bot 1's entry in `bot_plans`.
+
+On a CloudHub, only the `rest_api_all` group reaches `survey_plan`.
+
+### Which bots get a mission
+
+- Listed bots (`"bots": [1, 2]` or `/survey_plan/b1,b2`) are planned for whether or not they have reported.
+- `all` plans for every bot whose status arrived in the last 30 s, as the JCC does when it assigns a survey. If none has, the request fails with `API_ERROR__INVALID_TARGET`.
+- The response's `target.bots` lists the bots planned for, in ascending ID order.
+- Each bot gets a run of adjacent lanes, the lowest bot ID the lanes nearest the mission start. When the lanes don't divide evenly, the first bots take one lane more. With more bots than lanes, the bots left over are listed in `idle_bot_ids`.
+
+### Required fields and defaults
+
+Units are meters, seconds, meters per second and degrees.
+
+| Field                                        | Required | If not set                                    |
+| -------------------------------------------- | -------- | --------------------------------------------- |
+| `mission_start`, `mission_end`               | yes      |                                               |
+| `lanes` (all five fields)                    | yes      |                                               |
+| `survey_task`                                | yes      |                                               |
+| `speeds.transit`, `speeds.stationkeep_outer` | yes      |                                               |
+| `start_task`                                 | no       | no task at the mission start                  |
+| `end_task`                                   | no       | `survey_task` at the last point of every lane |
+| `safety_return`                              | no       | no safety return                              |
+| `repeats`                                    | no       | 1                                             |
+| `mission_name`                               | no       | empty                                         |
+
+Every parameter a task's type uses must be set, in `survey_task`, `start_task` and `end_task` alike:
+
+| Task type          | Parameters that must be set                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `DIVE`             | `dive.max_depth`, `dive.depth_interval`, `dive.hold_time`, `surface_drift.drift_time`                                    |
+| `SURFACE_DRIFT`    | `surface_drift.drift_time`                                                                                               |
+| `CONSTANT_HEADING` | `constant_heading.constant_heading`, `constant_heading.constant_heading_time`, `constant_heading.constant_heading_speed` |
+| `STATION_KEEP`     | `station_keep.station_keep_time`                                                                                         |
+| `NONE`             | none                                                                                                                     |
+
+`start_pam` and `dive.bottom_dive` are optional. Parameters of other task types are dropped from the plans. For a dive without stops, set `dive.depth_interval` to `dive.max_depth`; values below 0.1 m are refused.
+
+### Limits
+
+A plan over a limit is refused, not cut down to fit as the JCC does:
+
+- **80 waypoints per bot**, counting the mission start and end. A lane gets a point every `point_spacing` from its start, short of its end; a bot's lanes share one mission start and end. Use a wider point spacing, a shorter centerline or more bots.
+- **7 lanes per bot.** Target more bots or plan fewer lanes.
+
+Both fail with `API_ERROR__PLAN_EXCEEDS_LIMIT`, naming the bot or the lane count. These fail with `API_ERROR__INVALID_PARAMETER`:
+
+- a value outside the bounds the radio messages allow, such as `repeats` outside 1 to 100;
+- a `mission_name` over 64 bytes of UTF-8;
+- no `lanes`, a `num_lanes` of 0, a `point_spacing` of 0, a `lane_spacing` of 0 with more than one lane, or a centerline that starts and ends at the same point;
+- a missing speed or task parameter.
+
+A missing field the proto marks `required` fails earlier, with `API_ERROR__REQUEST_NOT_INITIALIZED`.
+
+### What it doesn't do
+
+- **Exclusion zones are not considered.** Keeping the lanes clear of them is up to the client.
+- **Lanes across the antimeridian** get their longitudes wrapped into -180 to 180.
+
+### Matching the JCC
+
+`test/test_survey_planner.py` checks the planner against survey plans made by the JCC's own planner, in `test/survey_planner_fixtures/`. The Jest test `src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts` makes them by stepping the JCC planner through the states an operator goes through, and fails if its output differs from the committed files.
+
+After a deliberate change to the JCC survey planner, regenerate the fixtures:
+
+```bash
+cd src/web
+REGENERATE_SURVEY_FIXTURES=1 npm test -- survey-plan-fixtures
+```
+
+Check that the fixture diff shows the change you meant, then port it to `survey_planner/` until `test_survey_planner.py` passes again.
+
 ## How It Works (Under the Hood)
 
 **Threading Model:**
@@ -578,6 +701,8 @@ The API returns these error codes (defined in `rest_api.proto`):
 | `API_ERROR__INVALID_TARGET`                   | Invalid bot/hub ID              |
 | `API_ERROR__NOT_IMPLEMENTED`                  | Action exists but not coded yet |
 | `API_ERROR__INTERNAL_ERROR`                   | Unexpected fault in the API     |
+| `API_ERROR__INVALID_PARAMETER`                | A value can't be used           |
+| `API_ERROR__PLAN_EXCEEDS_LIMIT`               | A planned mission is too big    |
 
 ## Troubleshooting
 
