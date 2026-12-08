@@ -92,7 +92,8 @@
             "segments": [
                 {
                     "start_goal_index": 0,
-                    "speed": 2
+                    "speed": 2,
+                    "lane_start_goal_indices": [1]
                 }
             ]
         },
@@ -151,7 +152,8 @@
             "segments": [
                 {
                     "start_goal_index": 0,
-                    "speed": 2
+                    "speed": 2,
+                    "lane_start_goal_indices": [1]
                 }
             ]
         }
