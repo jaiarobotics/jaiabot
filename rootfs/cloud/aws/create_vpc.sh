@@ -492,7 +492,7 @@ while SERVER_WIREGUARD_PUBKEY=$(ssh "${SSH_OPTS[@]}" jaia@${PUBLIC_IPV4_ADDRESS}
     sleep 5
 done
 
-echo ">>>>>> Server Wireguard Pubkey: ${SERVER_WIREGUARD_PUBKEY}"
+printf ">>>>>> Server Wireguard Pubkey: %q\n" "${SERVER_WIREGUARD_PUBKEY}"
 
 CLOUDHUB_SSH_PUBKEY=${TMPDIR}/hub${CLOUDHUB_ID}_fleet${FLEET_ID}.pub
 deadline=$((SECONDS + WAIT_TIMEOUT_SECONDS))
