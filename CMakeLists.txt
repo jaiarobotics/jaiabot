@@ -113,6 +113,7 @@ endif()
 
 option(build_web "Build web ui code (requires npm)" ON)
 option(build_jdv "Build jdv ui code (requires npm)" ON)
+option(build_udp_to_shm "Fetch and build AOS's udp_to_shm for AOS PAM bots (requires network access)" ON)
 option(build_python_venv "Build the Python venv used by the dev/sim scripts (requires python3-venv)" ON)
 
 
