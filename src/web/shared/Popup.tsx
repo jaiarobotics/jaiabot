@@ -2,6 +2,7 @@ import { Overlay } from "ol";
 import Map from "ol/Map";
 import Feature from "ol/Feature";
 import OlMapBrowserEvent from "ol/MapBrowserEvent";
+import { SafeHtml } from "./Html";
 
 /*
 Add an html element as a popup to the OpenLayers feature
@@ -45,10 +46,10 @@ export function addPopup(map: Map, feature: Feature, popupElement: HTMLElement) 
     });
 }
 
-export function addPopupHTML(map: Map, feature: Feature, popupHTML: string) {
+export function addPopupHTML(map: Map, feature: Feature, popupHTML: SafeHtml) {
     var popupElement = document.createElement("div") as HTMLDivElement;
     popupElement.classList.add("popup");
-    popupElement.innerHTML = popupHTML;
+    popupElement.innerHTML = popupHTML.html;
 
     addPopup(map, feature, popupElement);
 }
