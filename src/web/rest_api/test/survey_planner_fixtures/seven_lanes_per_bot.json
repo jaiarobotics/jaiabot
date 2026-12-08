@@ -29,6 +29,10 @@
             "station_keep": {
                 "station_keep_time": 10
             }
+        },
+        "speeds": {
+            "transit": 2,
+            "stationkeep_outer": 2
         }
     },
     "plans": [

@@ -22,6 +22,7 @@ import {
     MissionPlan,
     MissionTask,
     MissionTask_TaskType,
+    Speeds,
 } from "@proto/jaiabot/messages/mission";
 import { SurveyPlanRequest } from "@proto/jaiabot/messages/rest_api";
 
@@ -69,6 +70,8 @@ const DIVE: MissionTask = {
     surface_drift: { drift_time: 15 },
 };
 
+const SPEEDS: Speeds = { transit: DEFAULT_SPEED, stationkeep_outer: DEFAULT_SPEED };
+
 const SAFETY_RETURN: BottomDepthSafetyParams = {
     constant_heading: 215,
     constant_heading_time: 30,
@@ -92,6 +95,7 @@ const CASES: SurveyCase[] = [
                 point_spacing: 25,
             },
             survey_task: DIVE,
+            speeds: SPEEDS,
         },
     },
     {
@@ -145,6 +149,7 @@ const CASES: SurveyCase[] = [
             },
             survey_task: { ...DIVE, start_pam: true },
             safety_return: SAFETY_RETURN,
+            speeds: SPEEDS,
         },
     },
     {
@@ -164,6 +169,7 @@ const CASES: SurveyCase[] = [
                 type: MissionTask_TaskType.STATION_KEEP,
                 station_keep: { station_keep_time: 10 },
             },
+            speeds: SPEEDS,
         },
     },
     {
@@ -182,6 +188,7 @@ const CASES: SurveyCase[] = [
                 point_spacing: 10,
             },
             survey_task: DIVE,
+            speeds: SPEEDS,
         },
     },
     {
@@ -200,6 +207,7 @@ const CASES: SurveyCase[] = [
             },
             survey_task: { type: MissionTask_TaskType.NONE },
             safety_return: SAFETY_RETURN,
+            speeds: SPEEDS,
         },
     },
     {
@@ -217,6 +225,7 @@ const CASES: SurveyCase[] = [
                 point_spacing: 10,
             },
             survey_task: DIVE,
+            speeds: SPEEDS,
         },
     },
 ];
@@ -314,9 +323,7 @@ function planSurvey(surveyCase: SurveyCase): MissionPlan[] {
         configureSafetyReturn(request.safety_return);
     }
 
-    missionSet.setMissionSpeeds(
-        request.speeds ?? { transit: DEFAULT_SPEED, stationkeep_outer: DEFAULT_SPEED },
-    );
+    missionSet.setMissionSpeeds(request.speeds!);
     changeState(GridPlanningStates.APPROVED);
 
     return [...missionSet.getMissions().values()]

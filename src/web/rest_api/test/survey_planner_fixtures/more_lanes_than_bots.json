@@ -41,6 +41,10 @@
             "constant_heading_time": 30,
             "constant_heading_speed": 2,
             "safety_depth": 4
+        },
+        "speeds": {
+            "transit": 2,
+            "stationkeep_outer": 2
         }
     },
     "plans": [
