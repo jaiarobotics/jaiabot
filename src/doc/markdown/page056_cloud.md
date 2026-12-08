@@ -299,7 +299,11 @@ it a peer (`desktop1`) of the CloudHub's VPNs, installs `wg_jaia_ch<fleet>`, and
 `cloudhub-fleet<fleet>` to its `/etc/hosts`. It is off by default because the peer stays
 on the CloudHub for as long as it runs, which is a standing way in that a customer's
 CloudHub should not ship with. In `vpc.conf` the same switches are `ENABLE_CLIENT_VPN`
-and `UPDATE_CLIENT_ETC_HOSTS`.
+and `UPDATE_CLIENT_ETC_HOSTS`. The tunnel's config holds that machine's private key and
+is installed owned by root with mode 0600. Its peer key is the CloudHub's Wireguard public
+key, read over SSH before the CloudHub's host key is known: if the answer is anything but
+exactly one key, the tunnel is not installed and the run ends with an error, after the
+CloudHub itself has been created.
 
 Once connected to the appropriate VPN and hosts are configured in `/etc/hosts`, one can open a web-browser as usual to JCC, etc.
 
