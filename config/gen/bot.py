@@ -51,6 +51,8 @@ jaia_arduino_dev_location=common.bot.arduino_dev_location(jaia_arduino_type)
 if "jaia_pam_connection_type" in os.environ:
     jaia_pam_connection_type=os.environ['jaia_pam_connection_type']
 
+jaia_pam_type = os.environ.get('jaia_pam_type', 'dbv')
+
 jaia_data_offload_ignore_type="NONE"
 
 if "jaia_data_offload_ignore_type" in os.environ:
@@ -369,7 +371,8 @@ elif common.app == 'jaiabot_driver_pam':
                                      interprocess_block = interprocess_common,
                                      simulate=str(is_simulation()).lower(),
                                      status_frequency=1,
-                                     connection_type=jaia_pam_connection_type))
+                                     connection_type=jaia_pam_connection_type,
+                                     pam_type=jaia_pam_type))
 elif common.app == 'jaiabot_fusion':
     print(config.template_substitute(templates_dir+'/bot/jaiabot_fusion.pb.cfg.in',
                                      app_block=app_common,

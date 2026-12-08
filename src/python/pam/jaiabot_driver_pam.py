@@ -5,7 +5,7 @@ import sys
 import goby
 from jaiabot_driver_pam_goby import SingleThreadApplication, groups
 from jaiabot.messages.pam_pb2 import PamData, PamCommand
-from pam import (EpPam, LegacyPam, PamSimulator, PamStackType, PamState,
+from pam import (AosPam, EpPam, LegacyPam, PamSimulator, PamStackType, PamState,
                  PAM_DETECT_TIMEOUT_SEC, detect_pam_stack_type)
 
 log = logging.getLogger('jaiabot_driver_pam')
@@ -16,7 +16,12 @@ class JaiabotDriverPam(SingleThreadApplication):
         super().__init__(loop_frequency_hertz=self.cfg.status_frequency)
         goby.glog.install()
 
-        self._pam = PamSimulator() if self.cfg.simulate else self._detect_pam()
+        if self.cfg.simulate:
+            self._pam = PamSimulator()
+        elif self.cfg.pam_type == 'aos':
+            self._pam = AosPam(self.cfg.aos)
+        else:
+            self._pam = self._detect_pam()
         self._responding = True
 
         self.interprocess().subscribe(groups.pam, PamCommand, self._on_command)

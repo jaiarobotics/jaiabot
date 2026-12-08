@@ -4,3 +4,4 @@ $interprocess_block
 simulate: $simulate
 status_frequency: $status_frequency
 connection_type: "$connection_type"
+pam_type: "$pam_type"

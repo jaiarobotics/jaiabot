@@ -2,6 +2,7 @@ import glob
 import logging
 import os
 import serial
+import socket
 import termios
 import time
 
@@ -54,6 +55,7 @@ class EarCommands(Enum):
 class PamStackType(Enum):
     LEGACY = 'Legacy ($REC)'
     EP = 'EP ($EAR)'
+    AOS = 'AOS ($PCFG)'
 
 # Edge Processing (EP) recorders enumerate two USB serial ports named
 # DBV_EAR_STREAM and DBV_EAR_CMD, and take $EAR,KEY[,VALUE] commands on the CMD
@@ -108,16 +110,19 @@ def detect_pam_stack_type(connection_type) -> PamStackType | None:
 
     return None
 
+def nmea_checksum(body) -> str:
+    checksum = 0
+    for c in body.encode('utf-8'):
+        checksum ^= c
+    return f"{checksum:02X}"
+
 def gpzda(with_checksum) -> str:
     """$GPZDA time message. EP recorders get the NMEA checksum, as in the EP user
     guide example; legacy recorders have always been sent a bare '*'."""
     body = datetime.utcnow().strftime("GPZDA,%H%M%S.00,%d,%m,%Y,00,00")
     if not with_checksum:
         return f"${body}*"
-    checksum = 0
-    for c in body.encode('utf-8'):
-        checksum ^= c
-    return f"${body}*{checksum:02X}"
+    return f"${body}*{nmea_checksum(body)}"
 
 class PamCommon:
     """Behavior shared by both PAM stack types. Use LegacyPam or EpPam, chosen
@@ -368,6 +373,95 @@ class EpPam(PamCommon):
             # e.g. a $RSP with no value; don't keep reporting the previous state
             self.pam_state = None
             log.warning(f"Error trying to get status! {error}")
+
+class AosPam:
+    """AOS SCARI recorder: commands as UDP lines over its USB network link. Each
+    $PCFG sets the whole configuration and is echoed back once acted upon, and a
+    repeated one changes nothing, so resending it also checks the recorder is there."""
+    PAM_STACK_TYPE = PamStackType.AOS
+
+    def __init__(self, aos_cfg):
+        log.info(f'Device: {self.PAM_STACK_TYPE.value}')
+
+        self.address = aos_cfg.address
+        self.command_port = aos_cfg.command_port
+        self.sample_rate = aos_cfg.sample_rate
+        self.sd_backup = aos_cfg.sd_backup
+
+        self.is_setup = False
+        self.pam_state = None
+        self.recording = False
+        self.sock = None
+        self._lock = Lock()
+        self._state_read_at = None
+
+    def setup(self) -> None:
+        if not self.is_setup:
+            self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self.is_setup = True
+
+    def pcfg(self, recording) -> str:
+        # The stream to the bot stays on so the audio writer and the health checks always see it
+        flags = ['usb'] + (['rec'] if recording and self.sd_backup else [])
+        body = 'PCFG,' + ','.join([str(self.sample_rate)] + flags)
+        return f"${body}*{nmea_checksum(body)}"
+
+    def sendCMD(self, line, expect_echo=False) -> bool | None:
+        """Send one command line. With expect_echo, True once the recorder echoes it back,
+        False if it doesn't in time. None if the recorder can't be reached at all."""
+        with self._lock:
+            try:
+                self.sock.sendto(f"{line}\n".encode('utf-8'), (self.address, self.command_port))
+                if not expect_echo:
+                    return True
+                deadline = time.monotonic() + REPLY_TIMEOUT_SEC
+                while (remaining := deadline - time.monotonic()) > 0:
+                    self.sock.settimeout(remaining)
+                    try:
+                        data, (sender, _) = self.sock.recvfrom(4096)
+                    except socket.timeout:
+                        break
+                    if sender != self.address:
+                        continue
+                    for reply in data.decode('utf-8', errors='replace').splitlines():
+                        log.debug(reply)
+                        if reply.strip() == line:
+                            return True
+            except OSError as error:
+                # e.g. usb0 isn't up yet because the recorder isn't connected
+                log.warning(f'Could not reach AOS recorder at {self.address}: {error}')
+                self.pam_state = None
+                return None
+
+        log.warning(f'No echo of {line}')
+        return False
+
+    def getStatus(self) -> None:
+        self.setup()
+        self._state_read_at = time.monotonic()
+        # Sent with every check, so a recorder connected after startup still gets the time
+        if self.sendCMD(gpzda(with_checksum=True)) is None:
+            return
+        if self.sendCMD(self.pcfg(self.recording), expect_echo=True):
+            self.pam_state = PamState.RUNNING.value if self.recording else PamState.READY.value
+        else:
+            self.pam_state = None
+
+    def getState(self) -> int | None:
+        if (not self.is_setup or self._state_read_at is None
+                or time.monotonic() - self._state_read_at >= STATE_REFRESH_SEC):
+            self.getStatus()
+        return self.pam_state
+
+    def startDevice(self) -> None:
+        self._setRecording(True)
+
+    def stopDevice(self) -> None:
+        self._setRecording(False)
+
+    def _setRecording(self, recording) -> None:
+        self.recording = recording
+        self.getStatus()
 
 class PamSimulator:
     def __init__(self):

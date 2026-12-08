@@ -109,6 +109,18 @@ message PamDriver
     optional double status_frequency = 10 [default = 1];
     // "uart" or "usb"
     optional string connection_type = 11 [default = "uart"];
+    // "dbv" or "aos"
+    optional string pam_type = 12 [default = "dbv"];
+
+    message AosRecorder
+    {
+        optional string address = 1 [default = "192.168.7.1"];
+        optional int32 command_port = 2 [default = 23];
+        optional int32 sample_rate = 3 [default = 31250];
+        // Also record to the recorder's own SD card, as a backup of the audio written on the bot
+        optional bool sd_backup = 4 [default = true];
+    }
+    optional AosRecorder aos = 13;
 }
 
 message PPKDriver
