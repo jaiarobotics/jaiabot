@@ -1,0 +1,23 @@
+[Unit]
+Description=$description
+BindsTo=sys-subsystem-net-devices-usb0.device
+After=sys-subsystem-net-devices-usb0.device
+
+[Service]
+User=$user
+Group=$group
+# The recorder is 192.168.7.1 on its USB network link; systemd-networkd leaves usb0 alone
+ExecStartPre=+/usr/sbin/ip addr replace 192.168.7.2/24 dev usb0
+ExecStartPre=+/usr/sbin/ip link set dev usb0 up
+# Receive processing on the same core as udp_to_shm, as AOS's setup does
+ExecStartPre=+/bin/sh -c 'echo 1 > /sys/class/net/usb0/queues/rx-0/rps_cpus'
+ExecStart=$jaiabot_bin_dir/$exe --heartbeat 192.168.7.1
+ExecStopPost=/bin/rm -f /dev/shm/acoustic_packets
+Restart=always
+RestartSec=4
+CPUAffinity=0
+LimitNICE=-20
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=sys-subsystem-net-devices-usb0.device

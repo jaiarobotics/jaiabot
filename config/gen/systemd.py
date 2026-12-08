@@ -957,7 +957,14 @@ jaia_firmware = [
      'runs_on': [Type.BOT],
      'runs_when': Mode.RUNTIME,
      'pam_type': PAM_TYPE.DBV,
-     'run_at_boot': False}
+     'run_at_boot': False},
+     {'exe': 'udp_to_shm',
+     'service': 'jaia_firm_udp_to_shm',
+     'description': 'Receive the AOS PAM recorder packets into shared memory',
+     'template': 'udp-to-shm.service.in',
+     'runs_on': [Type.BOT],
+     'runs_when': Mode.RUNTIME,
+     'pam_type': PAM_TYPE.AOS}
 ]
 
 # check if the app is run on this type (bot/hub) and at this time (runtime/simulation)
