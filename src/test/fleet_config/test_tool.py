@@ -788,6 +788,39 @@ class IridiumConfigTest(unittest.TestCase):
                                  {"bot": self.BOTS, "sbdType": "SBD_ROCKBLOCK",
                                   "rockblock": {"username": "rb-user", "password": "rb-secret"}})
 
+    @needs_render_deps
+    def test_first_boot_installs_it_for_jaia_only_and_takes_it_off_the_boot_partition(self):
+        bootdir = self.generate("hub", "1", "first_boot", "vpn_key")
+        expected = self.iridium_json(bootdir)
+        with open(os.path.join(bootdir, "jaiabot", "init", "first-boot.preseed.yml")) as f:
+            runcmd = yaml.safe_load(f)["runcmd"]
+        (cmd,) = [c for c in runcmd if "iridium.json" in c]
+
+        etc = os.path.join(self.env.dir, "etc", "jaiabot")
+        os.makedirs(etc)
+        calls = os.path.join(self.env.dir, "calls")
+        stubs = os.path.join(self.env.dir, "stubs")
+        os.makedirs(stubs)
+        for name in ("mount", "chown"):
+            with open(os.path.join(stubs, name), "w") as f:
+                f.write('#!/bin/sh\necho "{} $*" >> "{}"\n'.format(name, calls))
+            os.chmod(os.path.join(stubs, name), 0o755)
+        cmd = cmd.replace("/boot/firmware", bootdir).replace("/etc/jaiabot", etc)
+        result = subprocess.run(["sh", "-c", cmd], capture_output=True, text=True,
+                                env=dict(os.environ, PATH=stubs + os.pathsep + os.environ["PATH"]))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        installed = os.path.join(etc, "iridium.json")
+        with open(installed) as f:
+            self.assertEqual(f.read(), expected)
+        self.assertEqual(os.stat(installed).st_mode & 0o777, 0o600)
+        self.assertFalse(os.path.exists(os.path.join(bootdir, "jaiabot", "init", "iridium.json")))
+        with open(calls) as f:
+            self.assertEqual(f.read().splitlines(),
+                             ["chown jaia:jaia {}".format(installed),
+                              "mount -o remount,rw {}".format(bootdir),
+                              "mount -o remount,ro {}".format(bootdir)])
+
 
 def settings_answers(groups, chosen):
     """The answers the create flow asks for, in order, as ask_settings asks them."""

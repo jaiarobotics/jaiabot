@@ -44,8 +44,8 @@ runcmd:
   - if [ ! -e /etc/jaiabot/inventory.yml ]; then /etc/jaiabot/init/jaia-create-ansible-inventory.sh -b "{{ bots | join(",") }}" -h "{{ hubs | join(",") }}" -n "{{ "cloudhub_vpn" if this.type == "hub" and this.id == 30 else "wlan" }}" > /etc/jaiabot/inventory.yml; fi
   # Install fleetN.cfg if provided
   - if [ -e /boot/firmware/jaiabot/init/fleet{{ fleet }}.cfg ]; then cp /boot/firmware/jaiabot/init/fleet{{ fleet }}.cfg /etc/jaiabot; fi
-  # Install iridium.json if provided
-  - if [ -e /boot/firmware/jaiabot/init/iridium.json ]; then cp /boot/firmware/jaiabot/init/iridium.json /etc/jaiabot; fi
+  # Install iridium.json if provided: a hub's copy holds the RockBLOCK login, which the portal reads as jaia
+  - if [ -e /boot/firmware/jaiabot/init/iridium.json ]; then install -m 600 /boot/firmware/jaiabot/init/iridium.json /etc/jaiabot/iridium.json && chown jaia:jaia /etc/jaiabot/iridium.json && mount -o remount,rw /boot/firmware && rm /boot/firmware/jaiabot/init/iridium.json; mount -o remount,ro /boot/firmware; fi
   # Whether the CloudHub VPN starts by itself at boot
   - sudo systemctl {{ "enable" if serviceVpnEnabled and pair_with_cloudhub else "disable" }} wg-quick@wg_jaia_ch{{ fleet }}
   # Set up wlan
