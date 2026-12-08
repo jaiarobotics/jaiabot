@@ -43,8 +43,6 @@ https://github.com/jaiarobotics/jaiabot/tree/task/developer-log-analysis-tools
 
 ## Minimal Logs and Exports
 
-*This section written by Claude*
-
 ##### Minimal logs
 While a bot is on Wi-Fi during a mission, the hub copies the bot's minimal log into `/var/log/jaiabot/bot_minimal/`. The minimal log holds a subset of the full log's streams (bot status, task packets, mission reports, commands, CTD, depth, temperature and salinity, motor, navigation and GPS, health and configuration), each kept whole. It leaves out others, such as the IMU. The full log reaches the hub's `/var/log/jaiabot/bot_offload/` only when the bot is offloaded after the mission.
 

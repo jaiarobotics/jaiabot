@@ -9,8 +9,6 @@ When `goby_logger ` is run (e.g. in simulation using the `bot.launch` script gen
 
 ## Minimal log
 
-*This section written by Claude*
-
 On a bot, `goby_logger` also writes a much smaller minimal log next to the full log, in the `minimal` subdirectory of the log directory (e.g. `/var/log/jaiabot/bot/1/minimal/bot1_fleet2_20261203T120000_minimal.goby`). It starts, stops and rotates with the full log, and is flushed to disk every 5 seconds, so it can be copied while it is still open.
 
 It keeps the streams operators use: bot status, task packets, mission reports, commands, CTD, depth, temperature and salinity, motor, navigation and GPS, health reports and configuration. Each stream is kept whole, exactly as it is in the full log.

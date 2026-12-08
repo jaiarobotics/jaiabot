@@ -1,7 +1,5 @@
 # Log offload and retention
 
-*This section written by Claude*
-
 This page answers two questions without reading the scripts: where is a given log, and when will it be deleted? It covers the bot's full log, which hubs copy at the end of a mission (the full offload), and the minimal log, which hubs copy over the fleet WiFi whenever they can reach the bot (see [Logging](page040_logging.md) for what each log holds).
 
 In short:
@@ -104,8 +102,6 @@ The CloudHub's copy ends up in the fleet's S3 data bucket: full logs in `bot_off
 
 ### Minimal logs on the CloudHub
 
-*This section written by Claude*
-
 Hubs upload minimal logs to the CloudHub's own disk, `bot_minimal/`, appending to each log as it grows. The CloudHub's disk must not fill up, and the S3 mount (s3fs) rewrites a whole file whenever it changes, so the logs don't grow in S3 directly. Instead, `jaiabot_cloudhub_minimal_to_s3` (`jaia-cloudhub-minimal-to-s3.sh`, a service that runs only on the CloudHub) checks `bot_minimal/` every 5 minutes. A log that no hub has written to for 10 minutes is moved to S3:
 
 1. Whatever the log has beyond the end of its S3 copy is added to that copy in `bot_offload/bot_minimal/`. s3fs uploads the whole copy when the file is closed, so JDV never sees half a log. The CloudHub may not delete or rename anything in S3, so the copy is written in place, and kept on the CloudHub's disk until S3 holds all of it.
@@ -193,3 +189,5 @@ Fixed in the scripts: the 7-day retention (`jaiabot-postdataoffload.sh`); in `ja
 **The bot's disk is filling up.** The bot deletes old files only during an archive step, which needs a successful offload. Check for logs piling up in `staging/` and offload the bot.
 
 **The bot was activated before the hubs finished.** Logs no hub copied stay in `staging/` and go out with the next offload. A hub still waiting counts as failed.
+
+*This documentation partially produced by LLM AI*
