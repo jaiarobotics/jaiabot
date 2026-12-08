@@ -1,5 +1,14 @@
 import { Plot } from "../model/Plot";
 
+// Spreadsheets run a cell starting with one of these as a formula
+const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+const NUMBER = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
+
+function csvCell(text: string) {
+    const cell = FORMULA_PREFIX.test(text) && !NUMBER.test(text) ? `'${text}` : text;
+    return /[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
+}
+
 export function downloadCSV(plots: Plot[], tRange: number[]) {
     if (plots.length == 0) {
         console.error("No plots to download");
@@ -8,7 +17,7 @@ export function downloadCSV(plots: Plot[], tRange: number[]) {
 
     var csvText = "";
     const plotNames = plots.map((plot) => {
-        return plot.title;
+        return csvCell(plot.title);
     });
 
     // Header row

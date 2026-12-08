@@ -7,6 +7,7 @@ import base64
 # Jaia packages
 from .objects import *
 from .h5_tools import *
+from pyjaia.csv import escape_formulas
 
 
 MOOS_MESSAGE_PATH = '/jaiabot::moos/jaiabot.protobuf.MOOSMessage'
@@ -74,7 +75,7 @@ def get_moos_messages(log_filenames: List[str], t_start: int=None, t_end: int=No
 
             date = datetime.datetime.fromtimestamp(_utime_ / 1e6).isoformat('_')
 
-            csv_writer.writerow({
+            csv_writer.writerow(escape_formulas({
                 'date': date,
                 '_utime_': _utime_,
                 'key': key,
@@ -82,6 +83,6 @@ def get_moos_messages(log_filenames: List[str], t_start: int=None, t_end: int=No
                 'source': source,
                 'source_aux': source_aux,
                 'community': community
-            })
+            }))
  
     return output_string_io.getvalue()
