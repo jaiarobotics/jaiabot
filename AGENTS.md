@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents (Claude, Codex, Copilot, ...) working in this repository. Where a rule below says `<agent>`, use your own name, e.g. `Claude` or `Codex`.
+Guidance for AI coding agents working in this repository. Where a rule below says `<agent>`, use your own name.
 
 Subdirectories can have their own `AGENTS.md`. Before changing files, also read any `AGENTS.md` in the directories between them and the repository root; the nearest one takes precedence.
 
@@ -15,8 +15,8 @@ Subdirectories can have their own `AGENTS.md`. Before changing files, also read 
 ## Branches and PR titles
 
 - Never push to a release branch (`1.y`, `2.y`, `3.y`, ...). Create a branch from it and open a PR targeting it.
-- Name branches `<issue type>/<release branch>/<short-name>/<JIRA key>`, e.g. `task/3.y/mark-claude-docs/SW-2594`: the JIRA issue type in lowercase (`task`, `bug`, ...), the release branch the PR targets, a short kebab-case name, and the JIRA issue ID.
-- Title PRs the same way: `<issue type> / <release branch> / <short description> / <JIRA key>`, e.g. `task / 3.y / Mark Claude-authored sections of the Markdown docs / SW-2594`.
+- Name branches `<issue type>/<release branch>/<short-name>/<JIRA key>`, e.g. `task/3.y/update-build-docs/SW-2594`: the JIRA issue type in lowercase (`task`, `bug`, ...), the release branch the PR targets, a short kebab-case name, and the JIRA issue ID.
+- Title PRs the same way: `<issue type> / <release branch> / <short description> / <JIRA key>`, e.g. `task / 3.y / Update the build docs / SW-2594`.
 - Take the issue type and key from the JIRA issue itself, or from the current branch name if it already follows this pattern. If you can't determine them, ask; never guess or invent a JIRA key or issue type.
 
 ## JIRA issue status
@@ -64,4 +64,4 @@ your own section:
 
 ## Documentation
 
-- Prefix everything you write in `src/doc/markdown` with `*This section written by <agent>*`: directly below the heading of a new section, or on its own line above text added to an existing section.
+- When you write in a page in `src/doc/markdown`, make sure the page ends with the line `*This documentation partially produced by LLM AI*`, added once at the bottom if it isn't there already. Don't mark individual sections, and don't name any agent in the docs or code.

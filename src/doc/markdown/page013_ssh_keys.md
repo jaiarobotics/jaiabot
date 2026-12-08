@@ -35,8 +35,6 @@ For a test fleet (for example a VirtualBox fleet), `jaia admin fleet create --te
 
 ### CloudHub key
 
-*This section written by Claude*
-
 The CloudHub has no Yubikey. It generates its own key on first boot, the private half never leaves it, and the fleet config records only the public half. Every node accepts that key only from the CloudHub's address on the CloudHub VPN. See [CloudHub SSH key](page056_cloud.md#cloudhub-ssh-key).
 
 ## Temporary Yubikeys
@@ -233,3 +231,5 @@ other node, so it can never stop the CloudHub's own end and take the whole fleet
 off, and because the GUI serving it runs on that hub over the fleet WLAN, the
 link can always be restored on-site. Note that it also carries HUB2HUB, so
 cutting it costs inter-hub comms as well.
+
+*This documentation partially produced by LLM AI*
