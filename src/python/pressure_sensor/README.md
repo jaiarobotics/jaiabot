@@ -13,3 +13,10 @@ the output, subscribe to that group with `goby_liaison`, or raise the driver's o
 
 Set `simulate: true` in the configuration to take readings from `jaiabot_simulator`'s water
 column instead of hardware. See `jaiabot_driver_pressure.py --help` for all options.
+
+To test how the rest of the bot handles a bad reading in simulation, `jaiabot_pressure_inject.py`
+publishes readings straight onto `jaiabot::pressure_temperature`, bypassing the driver:
+
+   ```bash
+   jaiabot_pressure_inject.py -C '...' --pressure_raw -0.3 --count 1 --frequency 10
+   ```

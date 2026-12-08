@@ -32,3 +32,115 @@ test("Shows the task packet's start and end as month/day/year", () => {
     expect(screen.getByText("10:21 10/29/2026")).toBeInTheDocument();
     expect(screen.getByText("10:25 10/29/2026")).toBeInTheDocument();
 });
+
+test("Shows whether the dive needs review", () => {
+    const startMicros = new Date(2026, 10, 30, 9, 0).getTime() * 1_000;
+    const taskPacket = {
+        bot_id: 1,
+        start_time: startMicros,
+        end_time: startMicros + 60_000_000,
+        dive: { depth_achieved: 0.6, dive_rate: 0.2, bottom_dive: true, shallow_dive: true },
+    } as unknown as TaskPacket;
+    const taskPackets = { getTaskPacket: () => taskPacket } as unknown as TaskPackets;
+
+    render(
+        <TaskPacketPanel
+            taskPackets={taskPackets}
+            selectedTaskPacket={{ botID: 1, startTime: startMicros, type: MapFeatureTypes.DIVE }}
+        />,
+    );
+
+    expect(screen.getByText("Needs Review:").nextSibling).toHaveTextContent("Yes");
+    expect(screen.queryByText("Shallow Dive:")).not.toBeInTheDocument();
+});
+
+test("Leaves out the motor temperature, motor hot and stuck under water rows", () => {
+    const startMicros = new Date(2026, 10, 30, 9, 0).getTime() * 1_000;
+    const taskPacket = {
+        bot_id: 1,
+        start_time: startMicros,
+        end_time: startMicros + 60_000_000,
+        dive: {
+            depth_achieved: 6.6,
+            dive_rate: 0.2,
+            bottom_dive: true,
+            motor_temperature: 117.4,
+            motor_temperature_high: true,
+            still_submerged_after_retries: true,
+        },
+    } as unknown as TaskPacket;
+    const taskPackets = { getTaskPacket: () => taskPacket } as unknown as TaskPackets;
+
+    render(
+        <TaskPacketPanel
+            taskPackets={taskPackets}
+            selectedTaskPacket={{ botID: 1, startTime: startMicros, type: MapFeatureTypes.DIVE }}
+        />,
+    );
+
+    expect(screen.getByText("Needs Review:").nextSibling).toHaveTextContent("No");
+    expect(screen.queryByText("Motor Temp:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Motor Hot:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Stuck Under Water:")).not.toBeInTheDocument();
+});
+
+test("Shows the bottom type when the dive reports one", () => {
+    const startMicros = new Date(2026, 11, 2, 16, 9).getTime() * 1_000;
+    const taskPacket = {
+        bot_id: 2,
+        start_time: startMicros,
+        end_time: startMicros + 60_000_000,
+        dive: { depth_achieved: 6.79, dive_rate: 0.4, bottom_dive: true, bottom_type: "SOFT" },
+    } as unknown as TaskPacket;
+    const taskPackets = { getTaskPacket: () => taskPacket } as unknown as TaskPackets;
+
+    render(
+        <TaskPacketPanel
+            taskPackets={taskPackets}
+            selectedTaskPacket={{ botID: 2, startTime: startMicros, type: MapFeatureTypes.DIVE }}
+        />,
+    );
+
+    expect(screen.getByText("Bottom Type:").nextSibling).toHaveTextContent("SOFT");
+});
+
+test("Leaves the bottom type out when the dive has none", () => {
+    const startMicros = new Date(2026, 11, 2, 16, 8).getTime() * 1_000;
+    const taskPacket = {
+        bot_id: 2,
+        start_time: startMicros,
+        end_time: startMicros + 60_000_000,
+        dive: { depth_achieved: 4.48, dive_rate: 0.4, bottom_dive: false },
+    } as unknown as TaskPacket;
+    const taskPackets = { getTaskPacket: () => taskPacket } as unknown as TaskPackets;
+
+    render(
+        <TaskPacketPanel
+            taskPackets={taskPackets}
+            selectedTaskPacket={{ botID: 2, startTime: startMicros, type: MapFeatureTypes.DIVE }}
+        />,
+    );
+
+    expect(screen.queryByText("Bottom Type:")).not.toBeInTheDocument();
+});
+
+test("Leaves out the bottom type that bots before SW-2809 sent on dives that missed the seafloor", () => {
+    const startMicros = new Date(2026, 10, 30, 9, 0).getTime() * 1_000;
+    const taskPacket = {
+        bot_id: 2,
+        start_time: startMicros,
+        end_time: startMicros + 60_000_000,
+        dive: { depth_achieved: 8.3, dive_rate: 0.4, bottom_dive: false, bottom_type: "HARD" },
+    } as unknown as TaskPacket;
+    const taskPackets = { getTaskPacket: () => taskPacket } as unknown as TaskPackets;
+
+    render(
+        <TaskPacketPanel
+            taskPackets={taskPackets}
+            selectedTaskPacket={{ botID: 2, startTime: startMicros, type: MapFeatureTypes.DIVE }}
+        />,
+    );
+
+    expect(screen.getByText("Bottom Dive:").nextSibling).toHaveTextContent("No");
+    expect(screen.queryByText("Bottom Type:")).not.toBeInTheDocument();
+});

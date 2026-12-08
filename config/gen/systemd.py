@@ -651,7 +651,7 @@ jaiabot_apps = [
      'template': 'goby-app.service.in',
      'runs_on': [Type.BOT],
      'error_on_fail': 'ERROR__FAILED__GOBY_MOOS_GATEWAY',
-     'extra_service': 'Environment=GOBY_MOOS_GATEWAY_PLUGINS=libgoby_ivp_frontseat_moos_gateway_plugin.so.30:libjaiabot_moos_gateway_plugin.so.1',
+     'extra_service': 'Environment=GOBY_MOOS_GATEWAY_PLUGINS=libgoby_ivp_frontseat_moos_gateway_plugin.so.3.8:libjaiabot_moos_gateway_plugin.so.1',
      'extra_unit': 'BindsTo=jaiabot_moosdb.service\nAfter=jaiabot_moosdb.service',
      'wanted_by': 'jaiabot_health.service'},
     {'exe': 'jaiabot_mission_manager',

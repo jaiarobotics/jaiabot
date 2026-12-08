@@ -34,6 +34,9 @@ struct PoweredDescent
 
     PoweredDescent(typename StateBase::my_context c) : StateBase(c)
     {
+        // already started unless a resume from a pause skipped DivePrep
+        context<Dive>().start_sampling();
+
         // Start the timeout for detecting the bottom
         goby::time::SteadyClock::time_point start_timeout = goby::time::SteadyClock::now();
         // duration granularity is seconds
@@ -167,6 +170,7 @@ struct PoweredDescent
         {
             last_depth_change_time_ = now;
             last_depth_ = ev.depth;
+            bottoming_depths_.clear();
             dive_pdescent_debug.set_bot_is_diving(true);
             is_bot_diving_ = true;
         }
@@ -180,19 +184,29 @@ struct PoweredDescent
             {
                 last_depth_change_time_ = now;
                 last_depth_ = ev.depth;
+                bottoming_depths_.clear();
                 dive_pdescent_debug.set_depth_changed(true);
             }
+            bottoming_depths_.push_back(ev.depth);
 
             // assume we've hit the bottom if the depth isn't changing for bottoming timeout seconds
             if ((now - last_depth_change_time_) >
                 static_cast<decltype(now)>(cfg().bottoming_timeout_with_units()))
             {
-                context<Dive>().set_seafloor_reached(ev.depth);
+                const auto seafloor_depth = jaiabot::utils::seafloor_depth(
+                    bottoming_depths_, cfg().dive_depth_eps_with_units());
+
+                glog.is_debug1() && glog << "Seafloor depth " << seafloor_depth.value()
+                                         << " m from " << bottoming_depths_.size()
+                                         << " samples, current depth " << ev.depth.value() << " m"
+                                         << std::endl;
+
+                context<Dive>().set_seafloor_reached(seafloor_depth);
 
                 // Set depth achieved if we had a bottoming timeout AND are deeper than our current depth achieved
-                if (ev.depth > context<Dive>().dive_packet().depth_achieved_with_units())
+                if (seafloor_depth > context<Dive>().dive_packet().depth_achieved_with_units())
                 {
-                    context<Dive>().dive_packet().set_depth_achieved_with_units(ev.depth);
+                    context<Dive>().dive_packet().set_depth_achieved_with_units(seafloor_depth);
                 }
 
                 // Set the max_acceleration
@@ -257,6 +271,8 @@ struct PoweredDescent
     boost::units::quantity<boost::units::si::length> last_depth_{0};
     goby::time::MicroTime last_depth_change_time_{
         goby::time::SystemClock::now<goby::time::MicroTime>()};
+    // depths read since last_depth_change_time_
+    std::vector<boost::units::quantity<boost::units::si::length>> bottoming_depths_;
     // determines when to start using powered descent logic
     goby::time::SteadyClock::time_point detect_bottom_logic_timeout_;
     // determines when to safely timout of powered descent and transition into unpowered ascent

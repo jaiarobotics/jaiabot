@@ -94,6 +94,8 @@ STATECHART_EVENT(EvRetryDataOffload)
 STATECHART_EVENT(EvShutdown)
 STATECHART_EVENT(EvActivate)
 STATECHART_EVENT(EvDivePrepComplete)
+STATECHART_EVENT(EvMotorTemperatureChecked)
+STATECHART_EVENT(EvMotorHot)
 STATECHART_EVENT(EvDepthTargetReached)
 STATECHART_EVENT(EvDiveComplete)
 STATECHART_EVENT(EvPowerDescentSafety)
@@ -108,6 +110,7 @@ STATECHART_EVENT(EvGPSTimeout)
 STATECHART_EVENT(EvIMURestart)
 STATECHART_EVENT(EvIMURestartCompleted)
 STATECHART_EVENT(EvBottomDepthAbort)
+STATECHART_EVENT(EvStillSubmerged)
 STATECHART_EVENT(EvSleep)
 
 STATECHART_EVENT(EvLoop)
@@ -142,6 +145,14 @@ struct EvVehiclePitch : boost::statechart::event<EvVehiclePitch>
 struct EvMotorStopped : boost::statechart::event<EvMotorStopped>
 {
     bool is_motor_stopped;
+};
+
+// a motor thermistor reading taken with the motor stopped for pause_duration
+struct EvMotorTemperature : boost::statechart::event<EvMotorTemperature>
+{
+    double celsius;
+    // at an end of the thermistor table: an open or shorted thermistor or harness
+    bool fault;
 };
 
 STATECHART_EVENT(EvResumeMovement)

@@ -104,6 +104,17 @@ export default function TaskPacketPanel(props: Props) {
                         <div className="label">Bottom Dive:</div>
                         <div>{taskPacket.dive.bottom_dive ? "Yes" : "No"}</div>
                         <div className="line-break"></div>
+                        {taskPacket.dive.bottom_dive &&
+                            taskPacket.dive.bottom_type !== undefined && (
+                                <>
+                                    <div className="label">Bottom Type:</div>
+                                    <div>{taskPacket.dive.bottom_type}</div>
+                                    <div className="line-break"></div>
+                                </>
+                            )}
+                        <div className="label">Needs Review:</div>
+                        <div>{taskPacket.dive.shallow_dive ? "Yes" : "No"}</div>
+                        <div className="line-break"></div>
                         <div className="label">Start Time:</div>
                         <div>{startTime}</div>
                         <div className="line-break"></div>

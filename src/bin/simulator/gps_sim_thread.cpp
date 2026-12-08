@@ -118,8 +118,11 @@ void jaiabot::apps::GPSSimThread::handle_sim_nav(const SimNav& nav)
                           ? cfg().pdop_dropout()
                           : static_cast<double>(std::rand()) / (RAND_MAX)*cfg().pdop_rand_max();
 
-        sky.set_hdop(hdop);
-        sky.set_pdop(pdop);
+        if (nav.depth.value() <= cfg().max_sky_depth())
+        {
+            sky.set_hdop(hdop);
+            sky.set_pdop(pdop);
+        }
         glog.is_debug1() && glog << group("gps") << "sky (as goby_gps): " << sky.ShortDebugString()
                                  << std::endl;
 

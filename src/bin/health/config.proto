@@ -42,12 +42,18 @@ message LinuxHardwareConfig
     optional float ram_low_available_percentage = 20 [default = 10];
     optional float ram_critical_available_percentage = 21 [default = 1];
 
-    // load per processor
+    // CPU pressure ("some" avg60, percent); used when /proc/pressure/cpu is available
+    optional float high_cpu_pressure_percentage = 32 [default = 50];
+    optional float critical_cpu_pressure_percentage = 33 [default = 80];
+    optional string cpu_pressure_file = 34 [default = "/proc/pressure/cpu"];
+
+    // one-minute load per processor; fallback when CPU pressure is unavailable
     optional float high_load_factor = 30 [default = 0.9];
     optional float critical_load_factor = 31 [default = 5];
 
     optional string wireless_file = 40 [default = "/proc/net/wireless"];
     optional string wlan_interface = 41 [default = "wlan0"];
+    optional string net_class_dir = 42 [default = "/sys/class/net"];
 }
 
 message ChronyStatusConfig
@@ -56,8 +62,15 @@ message ChronyStatusConfig
         unit_system: "si"
     };
 
+    // system clock offset from chrony tracking
+    // (RMS offset isn't checked: it follows GPS jitter, not clock error)
     optional float high_offset_threshold = 10 [
         default = 10,
+        (dccl.field).units = { prefix: "milli" base_dimensions: "T" }
+    ];
+    // per-sample offset of the selected source; NMEA-only GPS jitters by tens of ms
+    optional float high_source_offset_threshold = 12 [
+        default = 50,
         (dccl.field).units = { prefix: "milli" base_dimensions: "T" }
     ];
     optional float high_std_dev_threshold = 11 [

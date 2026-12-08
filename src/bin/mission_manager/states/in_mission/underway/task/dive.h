@@ -46,6 +46,24 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
         dive_packet().set_depth_achieved(0);
         dive_packet().set_bottom_dive(false);
 
+        // DivePrep starts it after the motor temperature check
+        if (!motor_temperature_check_due())
+            start_sampling();
+    }
+
+    // planned dives only: a manual (RC) dive starts right away
+    bool motor_temperature_check_due()
+    {
+        return this->machine().motor_temperature_check().enabled() &&
+               !context<Task>().has_manual_task();
+    }
+
+    void start_sampling()
+    {
+        if (sampling_started_)
+            return;
+        sampling_started_ = true;
+
         glog.is_debug1() && glog << group("task") << "Dive::Dive Starting Bottom Type Sampling"
                                  << std::endl;
 
@@ -75,6 +93,8 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
         quantity<si::length> dz(context<Dive>().dive_packet().depth_achieved_with_units());
         quantity<si::velocity> vz = dz / dt;
         dive_packet().set_dive_rate_with_units(vz);
+        dive_packet().set_shallow_dive(dive_packet().bottom_dive() &&
+                                       dz < cfg().shallow_dive_depth_with_units());
 
         // ensure we don't exceed the bounds on the DCCL repeated field
         const auto max_measurement_size = dive_packet()
@@ -119,8 +139,8 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
         imu_command.set_type(IMUCommand::STOP_BOTTOM_TYPE_SAMPLING);
         this->interprocess().template publish<jaiabot::groups::imu>(imu_command);
 
-        //This logic sets the bottom type based on whether a powered ascent happens, the default is hard as set in jaia_dccl.proto
-        if (dive_packet().has_bottom_dive())
+        // A bottom dive is SOFT if the bot needed a powered ascent to break free of the seafloor, HARD otherwise
+        if (dive_packet().bottom_dive())
         {
             if (context<Dive>().has_bot_performed_powered_ascent_after_bottom())
             {
@@ -263,12 +283,40 @@ struct Dive : boost::statechart::state<Dive, Task, dive::DivePrep>, AppMethodsAc
         return bot_performed_powered_ascent_after_bottom_;
     }
 
+    // ReacquireGPS found the bot still under water and sent it back to PoweredAscent
+    unsigned still_submerged_returns() const { return still_submerged_returns_; }
+    void add_still_submerged_return() { ++still_submerged_returns_; }
+
+    // total time in PoweredAscent this dive, which caps the still-submerged returns
+    goby::time::SteadyClock::duration powered_ascent_time() const { return powered_ascent_time_; }
+    void add_powered_ascent_time(goby::time::SteadyClock::duration d) { powered_ascent_time_ += d; }
+
+    // where PoweredAscent's motor on/off throttle ramp got to, so the next PoweredAscent of
+    // this dive continues it instead of starting again
+    struct PoweredAscentRamp
+    {
+        double throttle;
+        goby::time::SteadyClock::duration motor_on_duration;
+        bool in_motor_off_mode;
+        // left in the current motor-on or motor-off period
+        goby::time::SteadyClock::duration remaining;
+    };
+    void save_powered_ascent_ramp(const PoweredAscentRamp& ramp) { powered_ascent_ramp_ = ramp; }
+    const boost::optional<PoweredAscentRamp>& powered_ascent_ramp() const
+    {
+        return powered_ascent_ramp_;
+    }
+
   private:
     std::deque<boost::units::quantity<boost::units::si::length>> dive_depths_;
     goby::time::MicroTime dive_duration_{0 * boost::units::si::seconds};
     boost::units::quantity<boost::units::si::length> current_depth_{0};
     bool bot_performed_hold_{false};
+    bool sampling_started_{false};
     bool bot_performed_powered_ascent_after_bottom_{false};
+    unsigned still_submerged_returns_{0};
+    goby::time::SteadyClock::duration powered_ascent_time_{0};
+    boost::optional<PoweredAscentRamp> powered_ascent_ramp_;
 };
 #endif
 

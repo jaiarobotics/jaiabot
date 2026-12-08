@@ -40,6 +40,24 @@ struct PoweredAscent
 
         powered_ascent_motor_off_timeout_ = start_timeout + powered_ascent_motor_off_duration_;
 
+        // pick the ramp up where the last PoweredAscent of this dive left it, so a bot that keeps
+        // leaving early (e.g. not vertical) still gets more throttle
+        if (auto ramp = context<Dive>().powered_ascent_ramp())
+        {
+            powered_ascent_throttle_ = ramp->throttle;
+            powered_ascent_motor_on_duration_ = ramp->motor_on_duration;
+            in_motor_off_mode_ = ramp->in_motor_off_mode;
+            if (in_motor_off_mode_)
+            {
+                powered_ascent_motor_on_timeout_ = start_timeout;
+                powered_ascent_motor_off_timeout_ = start_timeout + ramp->remaining;
+            }
+            else
+            {
+                powered_ascent_motor_on_timeout_ = start_timeout + ramp->remaining;
+            }
+        }
+
         loop(EvLoop());
     }
 
@@ -61,6 +79,14 @@ struct PoweredAscent
             rise_rate * boost::units::si::velocity());
         if (!context<Dive>().has_bot_performed_powered_ascent_after_bottom())
             context<Dive>().set_bot_performed_powered_ascent_after_bottom(true);
+
+        auto now = goby::time::SteadyClock::now();
+        auto period_end = in_motor_off_mode_ ? powered_ascent_motor_off_timeout_
+                                             : powered_ascent_motor_on_timeout_;
+        context<Dive>().save_powered_ascent_ramp(
+            {powered_ascent_throttle_, powered_ascent_motor_on_duration_, in_motor_off_mode_,
+             std::max(period_end - now, goby::time::SteadyClock::duration::zero())});
+        context<Dive>().add_powered_ascent_time(now - entered_);
     }
 
     void loop(const EvLoop&)
@@ -239,6 +265,7 @@ struct PoweredAscent
 
   private:
     goby::time::MicroTime start_time_{goby::time::SystemClock::now<goby::time::MicroTime>()};
+    goby::time::SteadyClock::time_point entered_{goby::time::SteadyClock::now()};
     // determines when to turn on motor during powered ascent
     goby::time::SteadyClock::time_point powered_ascent_motor_on_timeout_;
     // determines when to turn off motor during powered ascent

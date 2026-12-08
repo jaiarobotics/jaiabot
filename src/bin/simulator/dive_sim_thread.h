@@ -51,6 +51,7 @@ class DiveSimThread : public SimulatorThread<jaiabot::config::DiveSimThread>
 
     boost::units::quantity<boost::units::si::length> dive_x_, dive_y_, dive_depth_;
     goby::time::SteadyClock::time_point last_nav_process_time_;
+    goby::time::SteadyClock::time_point hold_until_;
 };
 
 } // namespace apps

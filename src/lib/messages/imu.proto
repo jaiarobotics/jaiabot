@@ -141,21 +141,21 @@ message IMUData
             [(dccl.field) = {
                 units {
                     prefix: "micro"
-                    system: "si::tesla"
+                    system: "si" derived_dimensions: "magnetic_flux_density"
                 }
             }];
         optional double y = 2
             [(dccl.field) = {
                 units {
                     prefix: "micro"
-                    system: "si::tesla"
+                    system: "si" derived_dimensions: "magnetic_flux_density"
                 }
             }];
         optional double z = 3
             [(dccl.field) = {
                 units {
                     prefix: "micro"
-                    system: "si::tesla"
+                    system: "si" derived_dimensions: "magnetic_flux_density"
                 }
             }];
     }
