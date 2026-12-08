@@ -60,6 +60,20 @@ class GridLayer extends JaiaVectorLayer {
     }
 
     /**
+     * Sets the line the lanes are built parallel to and centered on
+     *
+     * @param {GeographicCoordinate} start Start of the center line
+     * @param {GeographicCoordinate} end End of the center line
+     * @returns {void}
+     */
+    setCenterLine(start: GeographicCoordinate, end: GeographicCoordinate) {
+        this.centerLine = turf.lineString([
+            [start.lon, start.lat],
+            [end.lon, end.lat],
+        ]);
+    }
+
+    /**
      * Provides the location where the final waypoint would reside on the center line of the grid
      *
      * @returns {GeographicCoordinate} Location of final waypoint on the center line of the grid

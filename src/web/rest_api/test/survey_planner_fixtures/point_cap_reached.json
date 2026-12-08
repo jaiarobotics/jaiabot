@@ -1,0 +1,1451 @@
+{
+    "generated_by": "src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts",
+    "description": "2 lanes on 1 bot, each with exactly the per-lane point cap of 38 points: 78 waypoints",
+    "num_bots": 1,
+    "request": {
+        "mission_start": {
+            "lat": 41.65986510194543,
+            "lon": -71.26968725835468
+        },
+        "mission_end": {
+            "lat": 41.659768771205215,
+            "lon": -71.26963115197424
+        },
+        "lanes": {
+            "centerline_start": {
+                "lat": 41.66,
+                "lon": -71.27
+            },
+            "centerline_end": {
+                "lat": 41.661686225681976,
+                "lon": -71.27390932584319
+            },
+            "num_lanes": 2,
+            "lane_spacing": 25,
+            "point_spacing": 10
+        },
+        "survey_task": {
+            "type": "DIVE",
+            "dive": {
+                "max_depth": 10,
+                "depth_interval": 2,
+                "hold_time": 5
+            },
+            "surface_drift": {
+                "drift_time": 15
+            }
+        }
+    },
+    "plans": [
+        {
+            "start": "START_IMMEDIATELY",
+            "movement": "TRANSIT",
+            "goal": [
+                {
+                    "location": {
+                        "lat": 41.65986510194543,
+                        "lon": -71.26968725835468
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66009735428513,
+                        "lon": -71.26992476591721
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66014232209035,
+                        "lon": -71.27002901205445
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66018728980137,
+                        "lon": -71.27013325833728
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66023225741821,
+                        "lon": -71.2702375047657
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66027722494085,
+                        "lon": -71.2703417513397
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.6603221923693,
+                        "lon": -71.2704459980593
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660367159703554,
+                        "lon": -71.27055024492448
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660412126943626,
+                        "lon": -71.27065449193526
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66045709408949,
+                        "lon": -71.27075873909162
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660502061141166,
+                        "lon": -71.27086298639357
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66054702809866,
+                        "lon": -71.27096723384108
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66059199496195,
+                        "lon": -71.2710714814342
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66063696173105,
+                        "lon": -71.27117572917291
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66068192840595,
+                        "lon": -71.27127997705722
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66072689498667,
+                        "lon": -71.2713842250871
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660771861473165,
+                        "lon": -71.27148847326256
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66081682786549,
+                        "lon": -71.27159272158364
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660861794163615,
+                        "lon": -71.27169697005029
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660906760367546,
+                        "lon": -71.27180121866253
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66095172647729,
+                        "lon": -71.27190546742035
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66099669249281,
+                        "lon": -71.27200971632378
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66104165841415,
+                        "lon": -71.2721139653728
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66108662424129,
+                        "lon": -71.27221821456737
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66113158997424,
+                        "lon": -71.27232246390757
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66117655561298,
+                        "lon": -71.27242671339334
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66122152115755,
+                        "lon": -71.27253096302472
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66126648660791,
+                        "lon": -71.27263521280167
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66131145196405,
+                        "lon": -71.27273946272422
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66135641722601,
+                        "lon": -71.27284371279237
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66140138239377,
+                        "lon": -71.27294796300609
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66144634746734,
+                        "lon": -71.2730522133654
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66149131244669,
+                        "lon": -71.27315646387032
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66153627733186,
+                        "lon": -71.27326071452082
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66158124212283,
+                        "lon": -71.2733649653169
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66162620681959,
+                        "lon": -71.27346921625858
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.661671171422135,
+                        "lon": -71.27357346734586
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.6617161359305,
+                        "lon": -71.27367771857872
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66176110034467,
+                        "lon": -71.27378196995718
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65990264571485,
+                        "lon": -71.27007523396901
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.659947613384105,
+                        "lon": -71.27017947989614
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65999258095917,
+                        "lon": -71.27028372596885
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66003754844004,
+                        "lon": -71.27038797218717
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008251582672,
+                        "lon": -71.27049221855104
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66012748311921,
+                        "lon": -71.27059646506052
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.6601724503175,
+                        "lon": -71.27070071171558
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66021741742161,
+                        "lon": -71.27080495851621
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66026238443151,
+                        "lon": -71.27090920546244
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66030735134723,
+                        "lon": -71.27101345255426
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660352318168755,
+                        "lon": -71.27111769979167
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660397284896085,
+                        "lon": -71.27122194717465
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66044225152924,
+                        "lon": -71.27132619470322
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660487218068184,
+                        "lon": -71.27143044237738
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66053218451293,
+                        "lon": -71.27153469019714
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66057715086349,
+                        "lon": -71.27163893816247
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66062211711985,
+                        "lon": -71.27174318627338
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66066708328202,
+                        "lon": -71.27184743452989
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660712049349996,
+                        "lon": -71.271951682932
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66075701532378,
+                        "lon": -71.27205593147967
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66080198120336,
+                        "lon": -71.27216018017295
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66084694698875,
+                        "lon": -71.2722644290118
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66089191267992,
+                        "lon": -71.27236867799625
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660936878276935,
+                        "lon": -71.27247292712629
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660981843779716,
+                        "lon": -71.27257717640191
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.661026809188314,
+                        "lon": -71.27268142582312
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66107177450273,
+                        "lon": -71.27278567538993
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66111673972292,
+                        "lon": -71.2728899251023
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66116170484894,
+                        "lon": -71.27299417496029
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66120666988074,
+                        "lon": -71.27309842496385
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66125163481835,
+                        "lon": -71.273202675113
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66129659966177,
+                        "lon": -71.27330692540774
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.661341564410975,
+                        "lon": -71.27341117584808
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.661386529065986,
+                        "lon": -71.273515426434
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66143149362681,
+                        "lon": -71.2736196771655
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66147645809342,
+                        "lon": -71.27372392804261
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66152142246583,
+                        "lon": -71.27382817906529
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66156638674404,
+                        "lon": -71.27393243023357
+                    },
+                    "task": {
+                        "type": "DIVE",
+                        "dive": {
+                            "max_depth": 10,
+                            "depth_interval": 2,
+                            "hold_time": 5
+                        },
+                        "surface_drift": {
+                            "drift_time": 15
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.659768771205215,
+                        "lon": -71.26963115197424
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                }
+            ],
+            "recovery": {
+                "recover_at_final_goal": true
+            },
+            "speeds": {
+                "transit": 2,
+                "stationkeep_outer": 2
+            },
+            "repeats": 1,
+            "mission_name": "",
+            "segments": [
+                {
+                    "start_goal_index": 0,
+                    "speed": 2,
+                    "lane_start_goal_indices": [1, 39]
+                }
+            ]
+        }
+    ]
+}

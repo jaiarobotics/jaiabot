@@ -1,0 +1,235 @@
+{
+    "generated_by": "src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts",
+    "description": "2 lanes on 4 bots running west: one lane per mission and 2 bots idle; no survey task; safety return",
+    "num_bots": 4,
+    "request": {
+        "mission_start": {
+            "lat": 41.66,
+            "lon": -71.26963887667557
+        },
+        "mission_end": {
+            "lat": 41.66012303427187,
+            "lon": -71.26954753967027
+        },
+        "lanes": {
+            "centerline_start": {
+                "lat": 41.66,
+                "lon": -71.27
+            },
+            "centerline_end": {
+                "lat": 41.66,
+                "lon": -71.27108336997321
+            },
+            "num_lanes": 2,
+            "lane_spacing": 20,
+            "point_spacing": 20
+        },
+        "survey_task": {
+            "type": "NONE"
+        },
+        "safety_return": {
+            "constant_heading": 215,
+            "constant_heading_time": 30,
+            "constant_heading_speed": 2,
+            "safety_depth": 4
+        }
+    },
+    "plans": [
+        {
+            "start": "START_IMMEDIATELY",
+            "movement": "TRANSIT",
+            "goal": [
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.26963887667557
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203637,
+                        "lon": -71.26999999999998
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993291551,
+                        "lon": -71.27024074921913
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660089933292284,
+                        "lon": -71.27048149843829
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993316668,
+                        "lon": -71.27072224765745
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993253874,
+                        "lon": -71.2709629968766
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66012303427187,
+                        "lon": -71.26954753967027
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                }
+            ],
+            "recovery": {
+                "recover_at_final_goal": true
+            },
+            "speeds": {
+                "transit": 2,
+                "stationkeep_outer": 2
+            },
+            "repeats": 1,
+            "mission_name": "",
+            "segments": [
+                {
+                    "start_goal_index": 0,
+                    "bottom_depth_safety_params": {
+                        "constant_heading": 215,
+                        "constant_heading_speed": 2,
+                        "constant_heading_time": 30,
+                        "safety_depth": 4
+                    },
+                    "speed": 2,
+                    "lane_start_goal_indices": [1]
+                }
+            ]
+        },
+        {
+            "start": "START_IMMEDIATELY",
+            "movement": "TRANSIT",
+            "goal": [
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.26963887667557
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.659910067963615,
+                        "lon": -71.26999999999998
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65991006884276,
+                        "lon": -71.27024074854673
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65991006921953,
+                        "lon": -71.27048149709346
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65991006909394,
+                        "lon": -71.2707222456402
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65991006846598,
+                        "lon": -71.27096299418693
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66012303427187,
+                        "lon": -71.26954753967027
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                }
+            ],
+            "recovery": {
+                "recover_at_final_goal": true
+            },
+            "speeds": {
+                "transit": 2,
+                "stationkeep_outer": 2
+            },
+            "repeats": 1,
+            "mission_name": "",
+            "segments": [
+                {
+                    "start_goal_index": 0,
+                    "bottom_depth_safety_params": {
+                        "constant_heading": 215,
+                        "constant_heading_speed": 2,
+                        "constant_heading_time": 30,
+                        "safety_depth": 4
+                    },
+                    "speed": 2,
+                    "lane_start_goal_indices": [1]
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,1576 @@
+{
+    "generated_by": "src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts",
+    "description": "14 lanes on 2 bots, the most lanes a bot can take",
+    "num_bots": 2,
+    "request": {
+        "mission_start": {
+            "lat": 41.659730203890874,
+            "lon": -71.26999999999998
+        },
+        "mission_end": {
+            "lat": 41.659645736933335,
+            "lon": -71.27008361097961
+        },
+        "lanes": {
+            "centerline_start": {
+                "lat": 41.66,
+                "lon": -71.27
+            },
+            "centerline_end": {
+                "lat": 41.660674490272775,
+                "lon": -71.26999999999998
+            },
+            "num_lanes": 14,
+            "lane_spacing": 10,
+            "point_spacing": 10
+        },
+        "survey_task": {
+            "type": "STATION_KEEP",
+            "station_keep": {
+                "station_keep_time": 10
+            }
+        }
+    },
+    "plans": [
+        {
+            "start": "START_IMMEDIATELY",
+            "movement": "TRANSIT",
+            "goal": [
+                {
+                    "location": {
+                        "lat": 41.659730203890874,
+                        "lon": -71.26999999999998
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65999999999998,
+                        "lon": -71.26921756613041
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203634,
+                        "lon": -71.26921756503774
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407273,
+                        "lon": -71.26921756394505
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660269796109084,
+                        "lon": -71.26921756285236
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814545,
+                        "lon": -71.26921756175967
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66044966018182,
+                        "lon": -71.26921756066697
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66053959221819,
+                        "lon": -71.26921755957427
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66062952425456,
+                        "lon": -71.26921755848159
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65999999999998,
+                        "lon": -71.26933794057192
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203634,
+                        "lon": -71.26933793964734
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407273,
+                        "lon": -71.26933793872277
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.6602697961091,
+                        "lon": -71.26933793779818
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814545,
+                        "lon": -71.2693379368736
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66044966018182,
+                        "lon": -71.26933793594901
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66053959221819,
+                        "lon": -71.26933793502442
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66062952425456,
+                        "lon": -71.26933793409982
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65999999999998,
+                        "lon": -71.26945831501337
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203634,
+                        "lon": -71.2694583142569
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407273,
+                        "lon": -71.26945831350042
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.6602697961091,
+                        "lon": -71.26945831274395
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660359728145465,
+                        "lon": -71.26945831198746
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660449660181825,
+                        "lon": -71.26945831123098
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66053959221819,
+                        "lon": -71.2694583104745
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660629524254574,
+                        "lon": -71.26945830971802
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65999999999998,
+                        "lon": -71.26957868945487
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203634,
+                        "lon": -71.26957868886649
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407273,
+                        "lon": -71.26957868827812
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.6602697961091,
+                        "lon": -71.26957868768974
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660359728145465,
+                        "lon": -71.26957868710136
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660449660181825,
+                        "lon": -71.26957868651297
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660539592218214,
+                        "lon": -71.26957868592459
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66062952425458,
+                        "lon": -71.26957868533619
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65999999999998,
+                        "lon": -71.26969906389633
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203634,
+                        "lon": -71.26969906347605
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407273,
+                        "lon": -71.2696990630558
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.6602697961091,
+                        "lon": -71.26969906263552
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660359728145465,
+                        "lon": -71.26969906221525
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66044966018185,
+                        "lon": -71.269699061795
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660539592218214,
+                        "lon": -71.26969906137471
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66062952425458,
+                        "lon": -71.26969906095444
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.26981943833778
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203637,
+                        "lon": -71.26981943808562
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407274,
+                        "lon": -71.26981943783346
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66026979610911,
+                        "lon": -71.2698194375813
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814548,
+                        "lon": -71.26981943732915
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660449660181854,
+                        "lon": -71.26981943707699
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66053959221822,
+                        "lon": -71.26981943682483
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660629524254595,
+                        "lon": -71.26981943657267
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.26993981277928
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203637,
+                        "lon": -71.26993981269523
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407274,
+                        "lon": -71.26993981261116
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66026979610911,
+                        "lon": -71.2699398125271
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814549,
+                        "lon": -71.26993981244304
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660449660181854,
+                        "lon": -71.26993981235897
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66053959221822,
+                        "lon": -71.26993981227493
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660629524254595,
+                        "lon": -71.26993981219087
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.659645736933335,
+                        "lon": -71.27008361097961
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                }
+            ],
+            "recovery": {
+                "recover_at_final_goal": true
+            },
+            "speeds": {
+                "transit": 2,
+                "stationkeep_outer": 2
+            },
+            "repeats": 1,
+            "mission_name": "",
+            "segments": [
+                {
+                    "start_goal_index": 0,
+                    "speed": 2,
+                    "lane_start_goal_indices": [1, 9, 17, 25, 33, 41, 49]
+                }
+            ]
+        },
+        {
+            "start": "START_IMMEDIATELY",
+            "movement": "TRANSIT",
+            "goal": [
+                {
+                    "location": {
+                        "lat": 41.659730203890874,
+                        "lon": -71.26999999999998
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.27006018722074
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203637,
+                        "lon": -71.27006018730478
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407274,
+                        "lon": -71.27006018738884
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66026979610911,
+                        "lon": -71.27006018747288
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814549,
+                        "lon": -71.27006018755694
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660449660181854,
+                        "lon": -71.270060187641
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66053959221822,
+                        "lon": -71.27006018772505
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660629524254595,
+                        "lon": -71.27006018780911
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.27018056166219
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203637,
+                        "lon": -71.27018056191434
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407274,
+                        "lon": -71.2701805621665
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66026979610911,
+                        "lon": -71.27018056241864
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814548,
+                        "lon": -71.27018056267082
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660449660181854,
+                        "lon": -71.27018056292297
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66053959221822,
+                        "lon": -71.27018056317513
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660629524254595,
+                        "lon": -71.27018056342729
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.2703009361037
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203637,
+                        "lon": -71.27030093652395
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407274,
+                        "lon": -71.27030093694421
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66026979610911,
+                        "lon": -71.27030093736447
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814548,
+                        "lon": -71.27030093778474
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66044966018185,
+                        "lon": -71.270300938205
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66053959221822,
+                        "lon": -71.27030093862527
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660629524254595,
+                        "lon": -71.27030093904554
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.27042131054515
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203637,
+                        "lon": -71.2704213111335
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407274,
+                        "lon": -71.27042131172188
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66026979610911,
+                        "lon": -71.27042131231026
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814548,
+                        "lon": -71.27042131289863
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66044966018185,
+                        "lon": -71.270421313487
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660539592218214,
+                        "lon": -71.27042131407539
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660629524254595,
+                        "lon": -71.27042131466376
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.2705416849866
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203637,
+                        "lon": -71.27054168574308
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407274,
+                        "lon": -71.27054168649954
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66026979610911,
+                        "lon": -71.27054168725601
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814548,
+                        "lon": -71.27054168801251
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66044966018185,
+                        "lon": -71.27054168876899
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660539592218214,
+                        "lon": -71.27054168952546
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66062952425459,
+                        "lon": -71.27054169028195
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.2706620594281
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203637,
+                        "lon": -71.27066206035266
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407274,
+                        "lon": -71.27066206127724
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660269796109105,
+                        "lon": -71.27066206220182
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814547,
+                        "lon": -71.2706620631264
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66044966018185,
+                        "lon": -71.27066206405097
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660539592218214,
+                        "lon": -71.27066206497555
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66062952425458,
+                        "lon": -71.27066206590014
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.27078243386956
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66008993203637,
+                        "lon": -71.27078243496223
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407274,
+                        "lon": -71.2707824360549
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660269796109105,
+                        "lon": -71.2707824371476
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66035972814547,
+                        "lon": -71.27078243824029
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66044966018185,
+                        "lon": -71.27078243933299
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660539592218214,
+                        "lon": -71.27078244042568
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660629524254574,
+                        "lon": -71.27078244151838
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 10
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.659645736933335,
+                        "lon": -71.27008361097961
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                }
+            ],
+            "recovery": {
+                "recover_at_final_goal": true
+            },
+            "speeds": {
+                "transit": 2,
+                "stationkeep_outer": 2
+            },
+            "repeats": 1,
+            "mission_name": "",
+            "segments": [
+                {
+                    "start_goal_index": 0,
+                    "speed": 2,
+                    "lane_start_goal_indices": [1, 9, 17, 25, 33, 41, 49]
+                }
+            ]
+        }
+    ]
+}
