@@ -30,7 +30,10 @@ Command make_mission_plan(int bot_id, std::uint64_t time, const std::string& mis
 std::map<std::uint32_t, std::string> mission_names(const ActiveMissionPlans& plans)
 {
     std::map<std::uint32_t, std::string> names;
-    for (const auto& command : plans.to_message().command())
+    // to_message() returns by value, and command() is a reference into it, so the message
+    // must outlive the loop
+    const auto message = plans.to_message();
+    for (const auto& command : message.command())
         names[command.bot_id()] = command.plan().mission_name();
     return names;
 }
