@@ -55,8 +55,8 @@
         "ts-loader": "^9.6.2",
         "ts-proto": "^2.12.4",
         "typescript": "^5.9.3",
-        "webpack": "^@JAIA_VERSION_WEBPACK@",
-        "webpack-cli": "^@JAIA_VERSION_WEBPACK_CLI@"
+        "webpack": "^5.113.0",
+        "webpack-cli": "^7.3.1"
     },
     "allowScripts": {
         "@parcel/watcher": false,
