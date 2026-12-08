@@ -3,6 +3,7 @@ import { Point } from "ol/geom";
 import { fromLonLat } from "ol/proj";
 import { Feature, Map } from "ol";
 import * as Styles from "./Styles";
+import { formatNumber, safeHtml } from "./Html";
 
 interface Properties {
     map: Map;
@@ -31,34 +32,34 @@ interface BotOtherProperties {
 }
 
 export function botPopupHTML(bot: BotStatus, properties: BotOtherProperties) {
-    var desiredHeadingRow = "";
+    var desiredHeadingRow = safeHtml``;
 
     if (properties.desiredHeading != null) {
-        desiredHeadingRow = `
+        desiredHeadingRow = safeHtml`
         <tr>
             <th><image src="headingIcon.svg" style="vertical-align: middle; text-align: center;" /></th>
             <th>Desired Heading</th>
-            <td>${properties.desiredHeading?.toFixed(1) ?? "?"}</td>
+            <td>${formatNumber(properties.desiredHeading, 1)}</td>
             <td>deg</td>
         </tr>
         `;
     }
 
-    return `
+    return safeHtml`
         <h3>Bot ${bot.bot_id}</h3>
         <table>
             <tbody>
                 <tr>
                     <th></th>
                     <th>Heading</th>
-                    <td>${bot.attitude?.heading?.toFixed(1) ?? "?"}</td>
+                    <td>${formatNumber(bot.attitude?.heading, 1)}</td>
                     <td>deg</td>
                 </tr>
                 ${desiredHeadingRow}
                 <tr>
                     <th><image src="courseOverGroundIcon.svg" style="vertical-align: middle; text-align: center;" /></th>
                     <th>Course Over Ground</th>
-                    <td>${bot.attitude?.course_over_ground?.toFixed(1) ?? "?"}</td>
+                    <td>${formatNumber(bot.attitude?.course_over_ground, 1)}</td>
                     <td>deg</td>
                 </tr>
             </tbody>
