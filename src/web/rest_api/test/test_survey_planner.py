@@ -11,8 +11,10 @@ from google.protobuf import json_format
 
 import jaiabot.messages.rest_api_pb2 as rest_api
 from common.api_exception import APIException
+from common.target import SURVEY_PLAN_REPORTING_TIMEOUT, survey_plan_bot_ids
+from jaiabot.messages.jaia_dccl_pb2 import BotStatus
 from jaiabot.messages.mission_pb2 import MissionPlan, MissionTask
-from jaiabot.messages.rest_api_pb2 import SurveyPlanRequest
+from jaiabot.messages.rest_api_pb2 import APIRequest, SurveyPlanRequest
 from survey_planner import geodesy, plan_survey
 
 # Written by src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts from the JCC planner
@@ -266,6 +268,35 @@ class SurveyPlannerTest(unittest.TestCase):
 
     def test_refuses_no_bots(self):
         self.assertRefused(rest_api.API_ERROR__INVALID_TARGET, make_request(), [])
+
+
+class SurveyPlanTargetTest(unittest.TestCase):
+    NOW = 1_000_000_000_000_000
+    SECOND = 1_000_000
+
+    def bots_heard(self, **seconds_ago):
+        """Statuses of bots b<N> received the given number of seconds ago."""
+        return {int(name[1:]): BotStatus(bot_id=int(name[1:]), received_time=self.NOW - age * self.SECOND)
+                for name, age in seconds_ago.items()}
+
+    def test_all_means_bots_heard_within_the_timeout_in_ascending_order(self):
+        bots = self.bots_heard(b5=1, b2=SURVEY_PLAN_REPORTING_TIMEOUT - 1, b3=SURVEY_PLAN_REPORTING_TIMEOUT,
+                               b9=SURVEY_PLAN_REPORTING_TIMEOUT + 60)
+
+        self.assertEqual(survey_plan_bot_ids(APIRequest.Nodes(all=True), bots, self.NOW), [2, 5])
+
+    def test_listed_bots_are_planned_for_whether_heard_from_or_not(self):
+        bots = self.bots_heard(b2=1000)
+
+        self.assertEqual(survey_plan_bot_ids(APIRequest.Nodes(bots=[7, 2, 7]), bots, self.NOW), [2, 7])
+
+    def test_no_bots_is_an_invalid_target(self):
+        for name, target, bots in [('all, none heard recently', APIRequest.Nodes(all=True), self.bots_heard(b1=60)),
+                                   ('no bots listed', APIRequest.Nodes(hubs=[1]), {})]:
+            with self.subTest(name):
+                with self.assertRaises(APIException) as raised:
+                    survey_plan_bot_ids(target, bots, self.NOW)
+                self.assertEqual(raised.exception.code, rest_api.API_ERROR__INVALID_TARGET)
 
 
 if __name__ == '__main__':

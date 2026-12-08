@@ -10,9 +10,11 @@ from pyjaia.csv import task_packets_to_csv
 from pyjaia.contours import task_packets_to_geojson
 
 import common.shared_data
+import common.target
 from common.crudl_records import RecordNotFound, InvalidRecordName
 from common.time import utc_now_microseconds
 from common.api_exception import APIException
+from survey_planner import plan_survey
 
 import logging
 from pathlib import Path
@@ -289,6 +291,18 @@ def command(jaia_request: APIRequest) -> APIResponse:
                 for bot_id in bots:
                     common.shared_data.data.task_packet_database.add_mission_command(command.plan.mission_name, bot_id, command.time)
     
+    return jaia_response
+
+
+def survey_plan(jaia_request: APIRequest) -> APIResponse:
+    jaia_response = APIResponse()
+
+    with common.shared_data.data_lock:
+        bot_ids = common.target.survey_plan_bot_ids(
+            jaia_request.target, common.shared_data.data.bots, utc_now_microseconds())
+
+    jaia_response.target.bots.extend(bot_ids)
+    jaia_response.survey_plan_result.CopyFrom(plan_survey(jaia_request.survey_plan, bot_ids))
     return jaia_response
 
 

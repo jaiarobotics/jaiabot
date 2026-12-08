@@ -89,7 +89,7 @@ def _check_lanes_per_bot(num_lanes, num_bots):
     if lanes_per_bot > limits.MAX_LANES_PER_BOT:
         raise APIException(
             rest_api.API_ERROR__PLAN_EXCEEDS_LIMIT,
-            f'{num_lanes} lanes on {num_bots} bots puts {lanes_per_bot} lanes on a bot, '
+            f'{num_lanes} lanes on {num_bots} bot{"" if num_bots == 1 else "s"} puts {lanes_per_bot} lanes on a bot, '
             f'{lanes_per_bot - limits.MAX_LANES_PER_BOT} over the limit of {limits.MAX_LANES_PER_BOT} lanes per bot. '
             f'Target at least {math.ceil(num_lanes / limits.MAX_LANES_PER_BOT)} bots or plan fewer lanes.')
 
