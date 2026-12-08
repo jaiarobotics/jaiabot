@@ -194,7 +194,7 @@ message SurveyPlanRequest
     required MissionTask survey_task = 3
         [(jaia.field).rest_api = {
             presence: GUARANTEED,
-            doc: "Task at each survey point."
+            doc: "Task at each survey point. Every parameter its type uses must be set, as for start_task and end_task."
         }];
     optional MissionTask start_task = 4
         [(jaia.field).rest_api = {
@@ -211,10 +211,10 @@ message SurveyPlanRequest
             presence: GUARANTEED,
             doc: "Safety return applied to every mission. If not set, the missions have none."
         }];
-    optional Speeds speeds = 7
+    required Speeds speeds = 7
         [(jaia.field).rest_api = {
             presence: GUARANTEED,
-            doc: "Speeds for every mission. If not set, transit and stationkeep_outer are 2 m/s."
+            doc: "Speeds for every mission. Both transit and stationkeep_outer must be set."
         }];
     optional uint32 repeats = 8
         [default = 1, (jaia.field).rest_api = {
