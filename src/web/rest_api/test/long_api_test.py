@@ -105,6 +105,14 @@ run_request('/command_for_hub/h1' ,
             post_json={"type": "SET_HUB_LOCATION", "hub_location": { "lat": 41.7, "lon": -70.3 }},
             expected_response_subset={"request": {"command_for_hub": {"type": "SET_HUB_LOCATION"}, "target": {"hubs": [1]}}, "command_result": { "command_sent": True}})
 
+run_request('/survey_plan/b1',
+            post_json={"mission_start": {"lat": 41.6612, "lon": -71.2735}, "mission_end": {"lat": 41.6610, "lon": -71.2738},
+                       "lanes": {"centerline_start": {"lat": 41.6615, "lon": -71.2730}, "centerline_end": {"lat": 41.6624, "lon": -71.2730},
+                                 "num_lanes": 2, "lane_spacing": 20, "point_spacing": 25},
+                       "survey_task": {"type": "SURFACE_DRIFT", "surface_drift": {"drift_time": 10}},
+                       "speeds": {"transit": 2, "stationkeep_outer": 1}},
+            expected_response_subset={"request": {"target": {"bots": [1]}}, "survey_plan_result": {}})
+
 
 # invalid enum: API_ERROR__COULD_NOT_PARSE_API_REQUEST_JSON
 run_request('/command/b1',
