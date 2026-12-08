@@ -7,6 +7,8 @@
 #
 # Prints only a high-level status line per step; each step's full output is captured and only
 # shown (then this script exits) if that step fails.
+#
+# Usage: setup-tools-build.sh [step ...]   (no steps: all of them; an unknown step lists them)
 
 set -u -e
 
@@ -117,12 +119,15 @@ install_node_toolchain() {
 
     export NODE_VERSION=${jaia_version_nodejs}
 
-    if [ -n "${XDG_CONFIG_HOME-}" ] && [ -d "${XDG_CONFIG_HOME}/nvm" ]; then
+    # nvm's installer uses $NVM_DIR when it is already set (as the CI build image does)
+    if [ -n "${NVM_DIR-}" ]; then
+        export NVM_DIR
+    elif [ -n "${XDG_CONFIG_HOME-}" ] && [ -d "${XDG_CONFIG_HOME}/nvm" ]; then
         export NVM_DIR="${XDG_CONFIG_HOME}/nvm"
     elif [ -d "${HOME}/.nvm" ]; then
         export NVM_DIR="${HOME}/.nvm"
     else
-        echo "Error: Neither \$XDG_CONFIG_HOME/nvm nor \$HOME/.nvm exists." >&2
+        echo "Error: Neither \$NVM_DIR, \$XDG_CONFIG_HOME/nvm nor \$HOME/.nvm exists." >&2
         return 1
     fi
 
@@ -152,15 +157,42 @@ install_precommit_hook() {
     fi
 }
 
-step "Updating apt and installing prerequisites" install_prereqs
-step "Installing the packages.jaia.tech / packages.gobysoft.org apt signing keys" install_apt_keys
-step "Adding the packages.jaia.tech / packages.gobysoft.org apt mirror" add_apt_sources
-step "Adding a newer Go if this Ubuntu's is too old" add_go_backports_if_needed
-step "Installing apt build dependencies (this can take a while)" install_build_deps
-step "Installing arduino-cli" install_arduino_cli
-step "Installing the STM32 ARM GCC toolchain and flashing tools" install_stm32_toolchain
-step "Fetching the STM32 HAL/CMSIS drivers" install_stm32_drivers
-step "Installing nvm, node, npm and webpack" install_node_toolchain
-step "Installing the clang-format pre-commit hook" install_precommit_hook
+# Each step: "<name>|<description>|<function>"
+all_steps=(
+    "prereqs|Updating apt and installing prerequisites|install_prereqs"
+    "apt_keys|Installing the packages.jaia.tech / packages.gobysoft.org apt signing keys|install_apt_keys"
+    "apt_sources|Adding the packages.jaia.tech / packages.gobysoft.org apt mirror|add_apt_sources"
+    "go_backports|Adding a newer Go if this Ubuntu's is too old|add_go_backports_if_needed"
+    "build_deps|Installing apt build dependencies (this can take a while)|install_build_deps"
+    "arduino_cli|Installing arduino-cli|install_arduino_cli"
+    "stm32_toolchain|Installing the STM32 ARM GCC toolchain and flashing tools|install_stm32_toolchain"
+    "stm32_drivers|Fetching the STM32 HAL/CMSIS drivers|install_stm32_drivers"
+    "node_toolchain|Installing nvm, node, npm and webpack|install_node_toolchain"
+    "precommit_hook|Installing the clang-format pre-commit hook|install_precommit_hook"
+)
+
+# With no arguments, run every step; otherwise only the named ones, e.g. CI's
+# "arduino_cli node_toolchain" on top of its build image
+if [ $# -eq 0 ]; then
+    for s in "${all_steps[@]}"; do set -- "$@" "${s%%|*}"; done
+fi
+
+selected=()
+for name in "$@"; do
+    found=""
+    for s in "${all_steps[@]}"; do
+        [ "${s%%|*}" = "${name}" ] && found="${s}"
+    done
+    if [ -z "${found}" ]; then
+        echo "Unknown step '${name}'. Steps: $(for s in "${all_steps[@]}"; do printf '%s ' "${s%%|*}"; done)" >&2
+        exit 1
+    fi
+    selected+=("${found}")
+done
+
+for s in "${selected[@]}"; do
+    IFS='|' read -r name description function <<< "${s}"
+    step "${description}" "${function}"
+done
 
 echo "🟢 Setup complete."

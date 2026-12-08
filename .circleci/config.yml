@@ -94,6 +94,13 @@ job-template-amd64: &job-template-amd64
           apt-get install -y ccache python3-venv python3-goby3 pybind11-dev libpython3-dev:${TARGET_ARCH} golang-go curl ca-certificates
           [[ "${TARGET_ARCH}" == "amd64" && ( "${JAIABOT_APT_REPO}" != "test" || "${BUILD_DOC_FOR_TEST_REPO}" == "true" ) ]] && apt-get install -y goby3-clang-tool || true
           [[ "${TARGET_ARCH}" == "amd64" ]] && apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi curl || true
+    # The build image's own arduino-cli and Node toolchain lag scripts/common-versions.env, so a PR
+    # that changes a pin would not otherwise build with it
+    - run: &run-install-pinned-arduino-cli
+        name: Install the arduino-cli pinned in common-versions.env
+        command: |
+          scripts/build/setup-tools-build.sh arduino_cli
+          arduino-cli version
     - run: &run-zero-ccache-stats
         name: Reset ccache statistics
         # the counters live in the cache directory, so without this they accumulate
@@ -130,6 +137,14 @@ job-template-web-amd64: &job-template-web-amd64
     - run: *run-set-deb-rep-and-version
     - run: *run-add-jaia-packages-list
     - run: *run-update-apt
+    - run: &run-install-pinned-node
+        name: Install the Node toolchain pinned in common-versions.env
+        command: |
+          scripts/build/setup-tools-build.sh node_toolchain
+          source "${NVM_DIR}/nvm.sh"
+          echo "export PATH=\"${NVM_DIR}/versions/node/$(nvm version default)/bin:\${PATH}\"" >> "${BASH_ENV}"
+          source "${BASH_ENV}"
+          echo "node $(node -v), npm $(npm -v)"
     - run: &run-build-web
         name: Build the web UI
         # the web targets live in the same CMake project as everything else, so this
@@ -160,6 +175,8 @@ job-template-deb-amd64: &job-template-deb-amd64
     - run: *run-set-deb-rep-and-version
     - run: *run-add-jaia-packages-list
     - run: *run-update-apt
+    - run: *run-install-pinned-arduino-cli
+    - run: *run-install-pinned-node
     - run: &run-import-gpg
         name: Import GPG key
         command: echo -e "$GPG_KEY" | gpg --import
