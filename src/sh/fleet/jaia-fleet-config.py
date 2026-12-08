@@ -862,9 +862,14 @@ def cmd_generate(schema, args):
             print("WARNING: No vpn_tmp key provided")
 
         if cfg.HasField("comms") and cfg.comms.HasField("iridium_sbd"):
+            iridium_sbd = type(cfg.comms.iridium_sbd)()
+            iridium_sbd.CopyFrom(cfg.comms.iridium_sbd)
+            # Only a hub logs in to the RockBLOCK portal
+            if node_type != "hub":
+                iridium_sbd.ClearField("rockblock")
             iridium_cfg = os.path.join(init_dir, "iridium.json")
             with open(iridium_cfg, "w") as f:
-                f.write(json_format_message(cfg.comms.iridium_sbd))
+                f.write(json_format_message(iridium_sbd))
 
     if node_type == "hub":
         if "hub_ssh_keys" in actions:
