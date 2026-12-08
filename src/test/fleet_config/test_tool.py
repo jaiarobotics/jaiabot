@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -750,6 +751,42 @@ class CommandTest(unittest.TestCase):
         result = self.env.run("--binary=jaia admin fleet create", "--help")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("fleetcfg", result.stdout)
+
+
+class IridiumConfigTest(unittest.TestCase):
+    """Only a hub talks to the RockBLOCK portal, so the portal login is not left on a
+    bot that could be lost; every node keeps the IMEI map and SBD type."""
+
+    BOTS = [{"id": 1, "imei": "300234010000001"}, {"id": 2, "imei": "300234010000002"}]
+
+    def generate(self, node_type, node_id, *actions):
+        self.env = Env()
+        self.addCleanup(self.env.cleanup)
+        bootdir = self.env.bootdir()
+        actions = actions or ("vpn_key",)
+        result = self.env.run("generate", fixture("v1_fleet7.cfg"), "--bootdir", bootdir, node_type, node_id,
+                              *[a for action in actions for a in ("--action", action)])
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        return bootdir
+
+    def iridium_json(self, bootdir):
+        with open(os.path.join(bootdir, "jaiabot", "init", "iridium.json")) as f:
+            return f.read()
+
+    def test_a_bot_gets_no_rockblock_credentials(self):
+        for node_type, node_id in (("bot", "2"), ("rpicam", "1")):
+            with self.subTest(node_type=node_type):
+                text = self.iridium_json(self.generate(node_type, node_id))
+                self.assertNotIn("rb-user", text)
+                self.assertNotIn("rb-secret", text)
+                self.assertEqual(json.loads(text), {"bot": self.BOTS, "sbdType": "SBD_ROCKBLOCK"})
+
+    def test_a_hub_keeps_the_rockblock_credentials(self):
+        for node_id in ("1", "30"):
+            with self.subTest(hub=node_id):
+                self.assertEqual(json.loads(self.iridium_json(self.generate("hub", node_id))),
+                                 {"bot": self.BOTS, "sbdType": "SBD_ROCKBLOCK",
+                                  "rockblock": {"username": "rb-user", "password": "rb-secret"}})
 
 
 def settings_answers(groups, chosen):
