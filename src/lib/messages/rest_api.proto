@@ -230,39 +230,21 @@ message SurveyPlanRequest
 
 message SurveyPlanResult
 {
-    repeated Command commands = 1
-        [(jaia.field).rest_api = {
-            presence: GUARANTEED,
-            doc: "One MISSION_PLAN command per mission, in ascending bot_id order. Send each one with the 'command' action, targeting its bot_id."
-        }];
-
-    message BotSummary
+    message BotPlan
     {
         required int32 bot_id = 1 [(jaia.field).rest_api.presence = GUARANTEED];
-        required uint32 waypoints = 2
+        required MissionPlan plan = 2
             [(jaia.field).rest_api = {
                 presence: GUARANTEED,
-                doc: "Number of waypoints in the bot's mission, including the mission start and end."
-            }];
-        required double path_length = 3
-            [(jaia.field).rest_api = {
-                presence: GUARANTEED,
-                doc: "Length in meters of one run of the mission, from the mission start to the mission end."
-            }];
-        required double transit_time = 4
-            [(jaia.field).rest_api = {
-                presence: GUARANTEED,
-                doc: "Estimated time in seconds to cover path_length at the transit speed, without time spent on tasks."
+                doc: "The bot's mission. Send it with the 'command' action as a MISSION_PLAN command, targeting bot_id."
             }];
     }
-    repeated BotSummary bots = 2 [(jaia.field).rest_api.presence = GUARANTEED];
-
-    required uint32 num_lanes = 3
+    repeated BotPlan bot_plans = 1
         [(jaia.field).rest_api = {
             presence: GUARANTEED,
-            doc: "Number of lanes across all missions."
+            doc: "One plan per mission, in ascending bot_id order."
         }];
-    repeated int32 idle_bot_ids = 4
+    repeated int32 idle_bot_ids = 2
         [(jaia.field).rest_api = {
             presence: GUARANTEED,
             doc: "Target bots left without a mission because there are fewer lanes than bots."
