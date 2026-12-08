@@ -571,10 +571,16 @@ echo ">>>>>> Public IPv4 address: ${PUBLIC_IPV4_ADDRESS}"
 
 if [[ "$ENABLE_CLIENT_VPN" == "true" ]]; then
     CLOUD_VPN=wg_jaia_ch${FLEET_ID}
-    cat <<EOF > /tmp/${CLOUD_VPN}.conf
+    # Exactly one 32-byte base64 key: the reply came over a login that does not check the host key, and wg-quick runs PreUp/PostUp as root
+    if [[ ! "$SERVER_WIREGUARD_PUBKEY" =~ ^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$ ]]; then
+        echo ">>>>>> ERROR: the CloudHub did not answer with a single Wireguard public key, so ${CLOUD_VPN} was not installed" >&2
+        exit 1
+    fi
+
+    CLIENT_VPN_CONF=${TMPDIR}/${CLOUD_VPN}.conf
+    (umask 077; cat > "$CLIENT_VPN_CONF") <<EOF
 [Interface]
-# from /etc/wireguard/privatekey on client
-PrivateKey = ...
+PrivateKey = ${CLIENT_VPN_WIREGUARD_PRIVATEKEY}
 
 # this client's VPN IP address
 Address = ${CLOUDHUB_VPN_CLIENT_IPV6}/128
@@ -593,11 +599,10 @@ Endpoint = ${PUBLIC_IPV4_ADDRESS}:51821
 PersistentKeepalive = 52
 EOF
 
-    sed -i "s|.*PrivateKey.*|PrivateKey = ${CLIENT_VPN_WIREGUARD_PRIVATEKEY}|" /tmp/${CLOUD_VPN}.conf
-
     echo ">>>>>> Begin installing local VPN to /etc/wireguard/${CLOUD_VPN}.conf"
 
-    sudo mv /tmp/${CLOUD_VPN}.conf /etc/wireguard
+    sudo install -o root -g root -m 600 "$CLIENT_VPN_CONF" /etc/wireguard/${CLOUD_VPN}.conf
+    rm -f "$CLIENT_VPN_CONF"
     sudo systemctl enable wg-quick@${CLOUD_VPN}
     sudo systemctl restart wg-quick@${CLOUD_VPN}
 
