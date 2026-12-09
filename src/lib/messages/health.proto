@@ -333,6 +333,9 @@ enum Warning
         [(jaia.ev).rest_api.presence = GUARANTEED];
     WARNING__SYSTEM__DATA_DISK_SPACE_LOW = 506
         [(jaia.ev).rest_api.presence = GUARANTEED];
+    // brcmfmac halted the Wi-Fi chip and jaiabot_health reset it; held until reboot
+    WARNING__SYSTEM__WIFI_CHIP_RESET = 507
+        [(jaia.ev).rest_api.presence = GUARANTEED];
 
     // from Motor Status Thread
     WARNING__NOT_RESPONDING__JAIABOT_RPM_LISTENER = 600
