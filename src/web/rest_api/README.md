@@ -52,9 +52,7 @@ rest_api/
 └── test/                     # Tests
     ├── test.sh              # 🧪 Run all tests
     ├── short_api_test.py    # Tests JSON POST format
-    ├── long_api_test.py     # Tests URL-based format
-    ├── test_survey_planner.py    # Survey planner unit tests (no server needed)
-    └── survey_planner_fixtures/  # Mission plans the JCC sends for each case; the planner must match them
+    └── long_api_test.py     # Tests URL-based format
 ```
 
 **For most development, you'll only touch:**
@@ -200,14 +198,15 @@ cd test
 
 **Unit tests (no server needed):**
 
-The survey planner has unit tests that run without a server. From the repository root, after `./build.sh`:
+The survey planner's tests are in `src/test/survey_planner/`, and the tests of the REST API's own code (such as target parsing) are in `src/test/rest_api/`. From the repository root, after `./build.sh`:
 
 ```bash
-PYTHONPATH=build/amd64/share/jaiabot/python/pyjaiaprotobuf/src:src/python/pyjaia/src:src/web/rest_api \
-  python3 -m unittest discover -s src/web/rest_api/test -p "test_survey_planner*.py"
+export PYTHONPATH=build/amd64/share/jaiabot/python/pyjaiaprotobuf/src:src/python/pyjaia/src:src/web/rest_api
+python3 -m unittest discover -s src/test/survey_planner
+python3 -m unittest discover -s src/test/rest_api
 ```
 
-CI runs them through CTest as `jaiabot_test_rest_api_survey_planner`.
+CI runs them through CTest as `jaiabot_test_survey_planner` and `jaiabot_test_rest_api`.
 
 ## Adding a New Endpoint
 
@@ -639,7 +638,7 @@ A missing field the proto marks `required` fails earlier, with `API_ERROR__REQUE
 
 ### Matching the JCC
 
-The planner is in pyjaia, `src/python/pyjaia/src/pyjaia/survey_planner/`, with the other processing behind API actions (KMZ, CSV, contours). `test/test_survey_planner.py` checks it against mission plans made by the JCC's own survey planner, in `test/survey_planner_fixtures/`. The Jest test `src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts` makes them by stepping the JCC planner through the states an operator goes through, and fails if its output differs from the committed files.
+The planner is in pyjaia, `src/python/pyjaia/src/pyjaia/survey_planner/`, with the other processing behind API actions (KMZ, CSV, contours). `src/test/survey_planner/test_survey_planner.py` checks it against mission plans made by the JCC's own survey planner, in `src/web/data/survey_planner/__tests__/fixtures/`. The Jest test beside them, `survey-plan-fixtures.test.ts`, makes them by stepping the JCC planner through the states an operator goes through, and fails if its output differs from the committed files.
 
 After a deliberate change to the JCC survey planner, regenerate the fixtures:
 
