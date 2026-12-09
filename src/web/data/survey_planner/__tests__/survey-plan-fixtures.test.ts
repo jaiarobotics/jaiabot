@@ -30,7 +30,7 @@ import { SurveyPlanRequest } from "@proto/jaiabot/messages/rest_api";
 // JCC plans for each case, and the Python tests check the port against them. Regenerate after
 // a change to the JCC survey planner with:
 //   REGENERATE_SURVEY_FIXTURES=1 npm test -- survey-plan-fixtures
-const FIXTURE_DIR = path.resolve(__dirname, "../../../rest_api/test/survey_planner_fixtures");
+const FIXTURE_DIR = path.resolve(__dirname, "fixtures");
 const REGENERATE = process.env.REGENERATE_SURVEY_FIXTURES === "1";
 
 interface SurveyCase {
