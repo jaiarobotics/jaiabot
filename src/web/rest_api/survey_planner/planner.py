@@ -20,6 +20,8 @@ _TASK_PARAMETERS = {
     MissionTask.STATION_KEEP: ('station_keep.station_keep_time',),
 }
 
+MIN_POINT_SPACING = 1  # meters; the API's own floor, not a DCCL limit
+
 
 def _invalid(details):
     return APIException(rest_api.API_ERROR__INVALID_PARAMETER, details)
@@ -73,8 +75,8 @@ def _check_request(request):
     lanes = request.lanes
     if lanes.num_lanes < 1:
         problems.append('lanes.num_lanes is 0; it must be at least 1')
-    if not (math.isfinite(lanes.point_spacing) and lanes.point_spacing > 0):
-        problems.append(f'lanes.point_spacing is {lanes.point_spacing:g}; it must be greater than 0')
+    if not (math.isfinite(lanes.point_spacing) and lanes.point_spacing >= MIN_POINT_SPACING):
+        problems.append(f'lanes.point_spacing is {lanes.point_spacing:g}; it must be at least {MIN_POINT_SPACING}')
     if lanes.num_lanes > 1 and not (math.isfinite(lanes.lane_spacing) and lanes.lane_spacing > 0):
         problems.append(f'lanes.lane_spacing is {lanes.lane_spacing:g}; it must be greater than 0 with more than one lane')
     if geodesy.distance(_position(lanes.centerline_start), _position(lanes.centerline_end)) == 0:
@@ -111,11 +113,12 @@ def _lane_lines(survey, mission_start):
 
 
 def _lane_points(line, point_spacing):
-    """A point every point_spacing along the lane, starting at its start and short of its end."""
+    """A point every point_spacing along the lane, starting at its start and short of its end, up
+    to one point more than a mission can hold."""
     length = geodesy.line_length(line)
     points = []
     along = 0
-    while along < length:
+    while along < length and len(points) <= limits.MAX_WAYPOINTS:
         points.append(geodesy.along(line, along))
         along += point_spacing
     return points
@@ -209,11 +212,14 @@ def plan_survey(request, bot_ids):
     largest = max(range(len(missions)), key=lambda i: len(missions[i][0]))
     count = len(missions[largest][0])
     if count > limits.MAX_WAYPOINTS:
+        if any(len(lane) - 2 > limits.MAX_WAYPOINTS for lane in lanes):
+            size = f'more than the limit of {limits.MAX_WAYPOINTS} waypoints, mission start and end included'
+        else:
+            size = (f'{count} waypoints, mission start and end included, '
+                    f'{count - limits.MAX_WAYPOINTS} over the limit of {limits.MAX_WAYPOINTS}')
         raise APIException(
             rest_api.API_ERROR__PLAN_EXCEEDS_LIMIT,
-            f"Bot {bot_ids[largest]}'s mission has {count} waypoints, mission start and end included, "
-            f'{count - limits.MAX_WAYPOINTS} over the limit of {limits.MAX_WAYPOINTS}. '
-            'Use a wider point spacing, a shorter centerline or more bots.')
+            f"Bot {bot_ids[largest]}'s mission has {size}. Use a wider point spacing, a shorter centerline or more bots.")
 
     result = SurveyPlanResult()
     for bot_id, (waypoints, lane_starts) in zip(bot_ids, missions):

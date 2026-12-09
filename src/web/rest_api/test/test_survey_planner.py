@@ -6,6 +6,7 @@
 import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from google.protobuf import json_format
 
@@ -15,7 +16,7 @@ from common.target import SURVEY_PLAN_REPORTING_TIMEOUT, survey_plan_bot_ids
 from jaiabot.messages.jaia_dccl_pb2 import BotStatus
 from jaiabot.messages.mission_pb2 import MissionPlan, MissionTask
 from jaiabot.messages.rest_api_pb2 import APIRequest, SurveyPlanRequest
-from survey_planner import geodesy, plan_survey
+from survey_planner import geodesy, limits, plan_survey
 
 # Written by src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts from the JCC planner
 FIXTURE_DIR = Path(__file__).parent / 'survey_planner_fixtures'
@@ -163,12 +164,18 @@ class SurveyPlannerTest(unittest.TestCase):
             'zero-length centerline': make_request(centerline_end=coordinate(ORIGIN)),
             'point spacing 0': make_request(point_spacing=0),
             'negative point spacing': make_request(point_spacing=-5),
+            'point spacing under a meter': make_request(point_spacing=0.5),
             'lane spacing 0 with two lanes': make_request(num_lanes=2, lane_spacing=0),
             'no lanes': make_request(num_lanes=0),
         }
         for name, request in cases.items():
             with self.subTest(name):
                 self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, request)
+
+    def test_accepts_a_point_spacing_of_one_meter(self):
+        plan = plan_survey(make_request(centerline_end=coordinate(offset(0, 5)), point_spacing=1), [1]).bot_plans[0].plan
+
+        self.assertEqual(len(plan.goal), 7)
 
     def test_lane_spacing_is_unused_with_one_lane(self):
         self.assertEqual(len(plan_survey(make_request(lane_spacing=0), [1]).bot_plans), 1)
@@ -249,6 +256,15 @@ class SurveyPlannerTest(unittest.TestCase):
         details = self.assertRefused(rest_api.API_ERROR__PLAN_EXCEEDS_LIMIT, over_limit)
         self.assertIn('82 waypoints', details)
         self.assertIn('2 over', details)
+
+    def test_stops_laying_out_a_lane_once_it_is_over_the_waypoint_limit(self):
+        request = make_request(centerline_end=coordinate(offset(0, 10_000)), point_spacing=1)
+
+        with mock.patch.object(geodesy, 'along', wraps=geodesy.along) as along:
+            details = self.assertRefused(rest_api.API_ERROR__PLAN_EXCEEDS_LIMIT, request)
+
+        self.assertLessEqual(along.call_count, limits.MAX_WAYPOINTS + 1)
+        self.assertIn('more than the limit of 80 waypoints', details)
 
     def test_lanes_across_the_antimeridian(self):
         origin = (179.9999, 0)
