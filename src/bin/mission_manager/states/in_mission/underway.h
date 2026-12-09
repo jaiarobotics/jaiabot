@@ -37,11 +37,31 @@ struct Underway : boost::statechart::state<Underway, InMission, underway::Moveme
     }
     ~Underway() { goby::glog.is_debug1() && goby::glog << "~Underway" << std::endl; }
 
+    boost::statechart::result react(const EvStartBatteryProtocol& ev)
+    {
+        glog.is_debug1() && glog << "Starting battery protocol: " << ev.protocol.ShortDebugString()
+                                 << " for battery level: " << static_cast<int>(ev.battery_level)
+                                 << std::endl;
+
+        context<InMission>().set_battery_protocol_level(ev.battery_level);
+
+        switch (ev.protocol.action())
+        {
+            case protobuf::MissionPlan::BatteryProtocol::STATION_KEEP:
+                return transit<underway::battery::StationKeep>();
+            case protobuf::MissionPlan::BatteryProtocol::STOP_AND_BROADCAST:
+                return transit<underway::battery::StopAndBroadcast>();
+            case protobuf::MissionPlan::BatteryProtocol::NONE: break;
+        }
+        return discard_event();
+    }
+
     using reactions = boost::mpl::list<
         boost::statechart::transition<EvReturnToHome, underway::Recovery>,
         boost::statechart::transition<EvRCSetpoint, underway::movement::remote_control::Setpoint>,
         boost::statechart::transition<EvPause, pause::Manual>,
-        boost::statechart::transition<EvNoForwardProgress, pause::ResolveNoForwardProgress>>;
+        boost::statechart::transition<EvNoForwardProgress, pause::ResolveNoForwardProgress>,
+        boost::statechart::custom_reaction<EvStartBatteryProtocol>>;
 };
 #endif
 
@@ -49,6 +69,7 @@ namespace underway
 {
 
 #include "underway/abort.h"
+#include "underway/battery.h"
 #include "underway/movement.h"
 #include "underway/recovery.h"
 #include "underway/replan.h"

@@ -23,10 +23,13 @@
 #ifndef JAIABOT_SRC_LIB_HEALTH_HEALTH_H
 #define JAIABOT_SRC_LIB_HEALTH_HEALTH_H
 
+// C++ Standard Library
 #include <algorithm>
 #include <map>
 #include <string>
+#include <vector>
 
+// Jaiabot
 #include "jaiabot/messages/health.pb.h"
 
 namespace jaiabot
@@ -75,6 +78,58 @@ vehicle_health_state(const goby::middleware::protobuf::VehicleHealth& vehicle_he
     return state;
 }
 
+namespace detail
+{
+template <typename T> void append_unique(std::vector<T>& values, T value)
+{
+    if (std::ranges::find(values, value) == values.end())
+        values.push_back(value);
+}
+
+inline void append_errors(std::vector<protobuf::Error>& errors,
+                          const goby::middleware::protobuf::ThreadHealth& thread_health)
+{
+    for (auto error : thread_health.GetExtension(protobuf::jaiabot_thread).error())
+        append_unique(errors, static_cast<protobuf::Error>(error));
+    for (const auto& child : thread_health.child()) append_errors(errors, child);
+}
+
+inline void append_warnings(std::vector<protobuf::Warning>& warnings,
+                            const goby::middleware::protobuf::ThreadHealth& thread_health)
+{
+    for (auto warning : thread_health.GetExtension(protobuf::jaiabot_thread).warning())
+        append_unique(warnings, static_cast<protobuf::Warning>(warning));
+    for (const auto& child : thread_health.child()) append_warnings(warnings, child);
+}
+} // namespace detail
+
+// Every process's errors, child threads included, in report order without duplicates
+inline std::vector<protobuf::Error>
+VehicleHealth_get_all_errors(const goby::middleware::protobuf::VehicleHealth& vehicle_health)
+{
+    std::vector<protobuf::Error> errors;
+    for (const auto& proc : vehicle_health.process()) detail::append_errors(errors, proc.main());
+    return errors;
+}
+
+// Every process's warnings, child threads included, plus the warning for each optional app that
+// died, in report order without duplicates
+inline std::vector<protobuf::Warning>
+VehicleHealth_get_all_warnings(const goby::middleware::protobuf::VehicleHealth& vehicle_health)
+{
+    std::vector<protobuf::Warning> warnings;
+    for (const auto& proc : vehicle_health.process())
+    {
+        detail::append_warnings(warnings, proc.main());
+
+        auto optional = optional_apps().find(proc.name());
+        if (optional != optional_apps().end() && proc.main().has_error() &&
+            proc.main().error() == goby::middleware::protobuf::ERROR__PROCESS_DIED)
+            detail::append_unique(warnings, optional->second);
+    }
+    return warnings;
+}
+
 template <typename HuborBotStatus>
 void populate_status_from_health(HuborBotStatus& status,
                                  const goby::middleware::protobuf::VehicleHealth& vehicle_health,
@@ -86,25 +141,11 @@ void populate_status_from_health(HuborBotStatus& status,
 
     if (status.health_state() != goby::middleware::protobuf::HEALTH__OK)
     {
-        auto add_errors_and_warnings =
-            [&status](const goby::middleware::protobuf::ThreadHealth& health) {
-                const auto& jaiabot_health = health.GetExtension(jaiabot::protobuf::jaiabot_thread);
-                for (auto error : jaiabot_health.error())
-                    status.add_error(static_cast<jaiabot::protobuf::Error>(error));
-                for (auto warning : jaiabot_health.warning())
-                    status.add_warning(static_cast<jaiabot::protobuf::Warning>(warning));
-            };
-
-        for (const auto& proc : vehicle_health.process())
-        {
-            add_errors_and_warnings(proc.main());
-            for (const auto& thread : proc.main().child()) add_errors_and_warnings(thread);
-
-            auto optional = optional_apps().find(proc.name());
-            if (optional != optional_apps().end() && proc.main().has_error() &&
-                proc.main().error() == goby::middleware::protobuf::ERROR__PROCESS_DIED)
-                status.add_warning(optional->second);
-        }
+        // Add all errors and warnings from the health report to the status report
+        for (const auto& error : VehicleHealth_get_all_errors(vehicle_health))
+            status.add_error(error);
+        for (const auto& warning : VehicleHealth_get_all_warnings(vehicle_health))
+            status.add_warning(warning);
 
         const int max_errors = HuborBotStatus::descriptor()
                                    ->FindFieldByName("error")

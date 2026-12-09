@@ -1,0 +1,3 @@
+add_executable(jaiabot_test_health health.cpp)
+target_link_libraries(jaiabot_test_health jaiabot_messages dccl)
+add_test(NAME jaiabot_test_health COMMAND jaiabot_test_health)

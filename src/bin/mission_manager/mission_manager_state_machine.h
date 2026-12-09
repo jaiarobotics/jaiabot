@@ -30,6 +30,7 @@
 #include <boost/statechart/state_machine.hpp>
 
 // Goby
+#include <goby/middleware/protobuf/coroner.pb.h>
 #include <goby/util/seawater.h>
 
 // Mission Manager app
@@ -367,6 +368,15 @@ struct MissionManagerStateMachine
     }
     const std::string& data_offload_exclude() { return data_offload_exclude_; }
 
+    void set_vehicle_health(const goby::middleware::protobuf::VehicleHealth& vehicle_health)
+    {
+        vehicle_health_ = vehicle_health;
+    }
+    const goby::middleware::protobuf::VehicleHealth& vehicle_health() const
+    {
+        return vehicle_health_;
+    }
+
     // false (and unchanged) if the update would put resume_temperature above hot_temperature
     bool set_motor_temperature_check(const protobuf::MotorTemperatureCheck& check)
     {
@@ -467,6 +477,9 @@ struct MissionManagerStateMachine
     protobuf::MotorTemperatureCheck motor_temperature_check_{cfg().motor_temperature_check()};
     std::optional<goby::time::SteadyClock::time_point> motor_stopped_since_;
     std::optional<EvMotorTemperature> settled_motor_temperature_;
+
+    // The last received vehicle health report
+    goby::middleware::protobuf::VehicleHealth vehicle_health_;
 };
 
 } // namespace statechart
