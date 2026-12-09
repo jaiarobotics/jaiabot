@@ -2,6 +2,9 @@
 lanes and points land where the JCC puts them. The JCC offsets lanes along rhumb lines but
 measures and walks them along great circles, so both kinds are here.
 
+pyturf 0.6.14 can't stand in for them: its along ignores units, along and destination round
+coordinates to 6 decimal places (about 0.1 m), and it has no transformTranslate.
+
 Positions are (lon, lat) tuples in degrees, the GeoJSON order turf uses. Distances are meters.
 """
 
