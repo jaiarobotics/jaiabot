@@ -93,7 +93,7 @@ class Series:
             return None
         else:
             # Now interpolate between values
-            if interpolate and index > 0 and index < len(self.y_values) - 1:
+            if interpolate and index < len(self.y_values):
                 return self.y_values[index - 1] + (utime - self.utime[index - 1]) * (self.y_values[index] - self.y_values[index - 1]) / (self.utime[index] - self.utime[index - 1])
 
             return self.y_values[index - 1]
