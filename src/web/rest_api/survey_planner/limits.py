@@ -1,4 +1,4 @@
-"""Limits a survey plan must meet, read from the DCCL options in the message definitions."""
+"""Limits each survey mission plan must meet, read from the DCCL options in the message definitions."""
 
 import math
 
@@ -12,7 +12,7 @@ def _dccl_options(descriptor, field_name):
     return descriptor.fields_by_name[field_name].GetOptions().Extensions[dccl.option_extensions_pb2.field]
 
 
-# The hub sends a plan in fragments of at most max_repeat goals each
+# The hub sends a mission plan in fragments of at most max_repeat goals each
 MAX_WAYPOINTS = (_dccl_options(MissionPlan.DESCRIPTOR, 'goal').max_repeat *
                  int(_dccl_options(MissionPlan.DESCRIPTOR, 'expected_fragments').max))
 MAX_LANES_PER_BOT = _dccl_options(MissionPlan.Segment.DESCRIPTOR, 'lane_start_goal_indices').max_repeat

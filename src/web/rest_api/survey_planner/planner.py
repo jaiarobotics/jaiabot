@@ -1,5 +1,5 @@
 """Plans a lane survey as the JCC survey planner does (grid-layer.ts, grid-plan.ts and the APPROVED
-case of survey-handlers.ts), except that a plan over a limit is refused rather than cut down.
+case of survey-handlers.ts), except that a mission plan over a limit is refused rather than cut down.
 """
 
 import math
@@ -207,12 +207,12 @@ def plan_survey(request, bot_ids):
         bot_ids (list[int]): Bots to plan for, in any order.
 
     Returns:
-        SurveyPlanResult: One plan per mission, for the bots in ascending ID order, and the bots left
-        without one.
+        SurveyPlanResult: One mission plan per bot that gets lanes, in ascending bot ID order, and the
+        bots left without one.
 
     Raises:
         APIException: API_ERROR__INVALID_PARAMETER for a request that can't be planned,
-            API_ERROR__PLAN_EXCEEDS_LIMIT for a plan over a mission limit, and
+            API_ERROR__PLAN_EXCEEDS_LIMIT for a mission plan over a limit, and
             API_ERROR__INVALID_TARGET for no bots.
     """
     bot_ids = sorted(bot_ids)
