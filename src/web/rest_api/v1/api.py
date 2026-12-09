@@ -298,7 +298,7 @@ def survey_plan(jaia_request: APIRequest) -> APIResponse:
     jaia_response = APIResponse()
 
     with common.shared_data.data_lock:
-        bot_ids = common.target.survey_plan_bot_ids(
+        bot_ids = common.target.target_bot_ids_with_recent_status(
             jaia_request.target, common.shared_data.data.bots, utc_now_microseconds())
 
     jaia_response.target.bots.extend(bot_ids)

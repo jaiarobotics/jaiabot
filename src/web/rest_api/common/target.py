@@ -46,12 +46,12 @@ def parse(target_str):
 
 
 # The JCC's autoAssign treats a bot as available for this long after its last status
-SURVEY_PLAN_REPORTING_TIMEOUT = 30  # seconds
+RECENT_STATUS_TIMEOUT = 30  # seconds
 
 
-def survey_plan_bot_ids(target, bots, now):
-    """IDs of the bots a survey is planned for, in ascending order: the bots listed, heard from or
-    not, or for `all`, every bot whose status arrived less than SURVEY_PLAN_REPORTING_TIMEOUT ago.
+def target_bot_ids_with_recent_status(target, bots, now):
+    """IDs of the target bots, in ascending order: the bots listed, heard from or not, or for `all`,
+    every bot whose status arrived less than RECENT_STATUS_TIMEOUT ago.
 
     Args:
         target (APIRequest.Nodes): Requested target.
@@ -71,10 +71,10 @@ def survey_plan_bot_ids(target, bots, now):
                                "Target at least one bot, or 'all'")
         return bot_ids
 
-    oldest = now - SURVEY_PLAN_REPORTING_TIMEOUT * 1_000_000
+    oldest = now - RECENT_STATUS_TIMEOUT * 1_000_000
     bot_ids = sorted(bot_id for bot_id, status in bots.items() if status.received_time > oldest)
     if not bot_ids:
         raise APIException(jaiabot.messages.rest_api_pb2.API_ERROR__INVALID_TARGET,
-                           f"No bot's status has arrived in the last {SURVEY_PLAN_REPORTING_TIMEOUT} s, "
+                           f"No bot's status has arrived in the last {RECENT_STATUS_TIMEOUT} s, "
                            "so 'all' matches no bots")
     return bot_ids
