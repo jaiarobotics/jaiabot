@@ -32,6 +32,11 @@ import { SurveyPlanRequest } from "@proto/jaiabot/messages/rest_api";
 //   REGENERATE_SURVEY_FIXTURES=1 npm test -- survey-plan-fixtures
 const FIXTURE_DIR = path.resolve(__dirname, "fixtures");
 const REGENERATE = process.env.REGENERATE_SURVEY_FIXTURES === "1";
+const REGENERATE_HELP =
+    "The JCC survey planner's output no longer matches the committed fixture. If the change is " +
+    "intended, regenerate the fixtures from src/web with " +
+    "REGENERATE_SURVEY_FIXTURES=1 npm test -- survey-plan-fixtures, check the fixture diff, and " +
+    "port the change to src/python/pyjaia/src/pyjaia/survey_planner/ until its tests pass.";
 
 interface SurveyCase {
     name: string;
@@ -372,8 +377,13 @@ describe("survey planner fixtures for the REST API", () => {
             );
         }
         const committed = JSON.parse(fs.readFileSync(fixturePath(surveyCase.name), "utf8"));
-        // On failure, regenerate with REGENERATE_SURVEY_FIXTURES=1 and review the fixture diff
-        expect(generated).toEqual(committed);
+        try {
+            expect(generated).toEqual(committed);
+        } catch (error) {
+            // Jest's expect takes no message, so put the instructions above its diff
+            (error as Error).message = `${REGENERATE_HELP}\n\n${(error as Error).message}`;
+            throw error;
+        }
     });
 
     test("every fixture file has a case", () => {
