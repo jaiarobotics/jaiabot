@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
-# Runs without a hub: python3 -m unittest test_survey_planner, with src/web/rest_api and the
-# compiled jaiabot messages on PYTHONPATH. CTest runs it as jaiabot_test_rest_api_survey_planner.
+# Runs without a hub: python3 -m unittest test_survey_planner, with src/python/pyjaia/src,
+# src/web/rest_api and the compiled jaiabot messages on PYTHONPATH. CTest runs it as jaiabot_test_rest_api_survey_planner.
 
 import json
 import unittest
@@ -16,7 +16,7 @@ from common.target import RECENT_STATUS_TIMEOUT, target_bot_ids_with_recent_stat
 from jaiabot.messages.jaia_dccl_pb2 import BotStatus
 from jaiabot.messages.mission_pb2 import MissionPlan, MissionTask
 from jaiabot.messages.rest_api_pb2 import APIRequest, SurveyPlanRequest
-from survey_planner import geodesy, limits, plan_survey
+from pyjaia.survey_planner import InvalidSurveyRequest, SurveyExceedsLimit, geodesy, limits, plan_survey
 
 # Written by src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts from the JCC planner
 FIXTURE_DIR = Path(__file__).parent / 'survey_planner_fixtures'
@@ -97,11 +97,10 @@ class JCCParityTest(unittest.TestCase):
 
 
 class SurveyPlannerTest(unittest.TestCase):
-    def assertRefused(self, code, request, bot_ids=(1,)):
-        with self.assertRaises(APIException) as raised:
+    def assertRefused(self, error, request, bot_ids=(1,)):
+        with self.assertRaises(error) as raised:
             plan_survey(request, list(bot_ids))
-        self.assertEqual(raised.exception.code, code)
-        return raised.exception.details
+        return str(raised.exception)
 
     def test_defaults(self):
         plan = plan_survey(make_request(), [1]).bot_plans[0].plan
@@ -178,7 +177,7 @@ class SurveyPlannerTest(unittest.TestCase):
         }
         for name, request in cases.items():
             with self.subTest(name):
-                self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, request)
+                self.assertRefused(InvalidSurveyRequest, request)
 
     def test_accepts_a_point_spacing_of_one_meter(self):
         plan = plan_survey(make_request(centerline_end=coordinate(offset(0, 5)), point_spacing=1), [1]).bot_plans[0].plan
@@ -191,7 +190,7 @@ class SurveyPlannerTest(unittest.TestCase):
     def test_refuses_a_lane_spacing_that_is_not_finite_with_one_lane(self):
         for lane_spacing in ('NaN', 'Infinity'):
             with self.subTest(lane_spacing):
-                details = self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, make_request(lane_spacing=lane_spacing))
+                details = self.assertRefused(InvalidSurveyRequest, make_request(lane_spacing=lane_spacing))
                 self.assertIn('lanes.lane_spacing', details)
 
     def test_refuses_values_outside_the_message_bounds(self):
@@ -212,7 +211,7 @@ class SurveyPlannerTest(unittest.TestCase):
         }
         for field, request in cases.items():
             with self.subTest(field):
-                self.assertIn(field, self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, request))
+                self.assertIn(field, self.assertRefused(InvalidSurveyRequest, request))
 
     def test_accepts_a_mission_name_of_the_most_bytes(self):
         plan = plan_survey(make_request(mission_name='é' * 32), [1]).bot_plans[0].plan
@@ -230,10 +229,10 @@ class SurveyPlannerTest(unittest.TestCase):
             'speeds.stationkeep_outer': make_request(speeds={'transit': 2}),
         }
 
-        self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, missing_pattern)
+        self.assertRefused(InvalidSurveyRequest, missing_pattern)
         for field, request in cases.items():
             with self.subTest(field):
-                self.assertIn(field, self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, request))
+                self.assertIn(field, self.assertRefused(InvalidSurveyRequest, request))
 
     def test_refuses_tasks_missing_a_parameter_their_type_uses(self):
         cases = {
@@ -248,7 +247,7 @@ class SurveyPlannerTest(unittest.TestCase):
         }
         for field, request in cases.items():
             with self.subTest(field):
-                self.assertIn(field, self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, request))
+                self.assertIn(field, self.assertRefused(InvalidSurveyRequest, request))
 
     def test_refuses_task_types_the_survey_planner_does_not_offer(self):
         cases = {
@@ -257,7 +256,7 @@ class SurveyPlannerTest(unittest.TestCase):
         }
         for problem, request in cases.items():
             with self.subTest(problem):
-                self.assertIn(problem, self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, request))
+                self.assertIn(problem, self.assertRefused(InvalidSurveyRequest, request))
 
     def test_task_without_parameters_needs_none(self):
         plan = plan_survey(make_request(survey_task={'type': 'NONE'}), [1]).bot_plans[0].plan
@@ -267,7 +266,7 @@ class SurveyPlannerTest(unittest.TestCase):
     def test_lanes_per_bot_limit(self):
         self.assertEqual(len(plan_survey(make_request(num_lanes=14), [1, 2]).bot_plans), 2)
 
-        details = self.assertRefused(rest_api.API_ERROR__PLAN_EXCEEDS_LIMIT, make_request(num_lanes=15), [1, 2])
+        details = self.assertRefused(SurveyExceedsLimit, make_request(num_lanes=15), [1, 2])
         self.assertIn('8 lanes on a bot', details)
 
     def test_waypoint_limit_counts_the_mission_start_and_end(self):
@@ -276,7 +275,7 @@ class SurveyPlannerTest(unittest.TestCase):
         self.assertEqual(len(plan_survey(at_limit, [1]).bot_plans[0].plan.goal), 80)
 
         over_limit = make_request(num_lanes=2, centerline_end=coordinate(offset(0, 395)), point_spacing=10)
-        details = self.assertRefused(rest_api.API_ERROR__PLAN_EXCEEDS_LIMIT, over_limit)
+        details = self.assertRefused(SurveyExceedsLimit, over_limit)
         self.assertIn('82 waypoints', details)
         self.assertIn('2 over', details)
 
@@ -284,7 +283,7 @@ class SurveyPlannerTest(unittest.TestCase):
         request = make_request(centerline_end=coordinate(offset(0, 10_000)), point_spacing=1)
 
         with mock.patch.object(geodesy, 'along', wraps=geodesy.along) as along:
-            details = self.assertRefused(rest_api.API_ERROR__PLAN_EXCEEDS_LIMIT, request)
+            details = self.assertRefused(SurveyExceedsLimit, request)
 
         self.assertLessEqual(along.call_count, limits.MAX_WAYPOINTS + 1)
         self.assertIn('more than the limit of 80 waypoints', details)
@@ -306,7 +305,7 @@ class SurveyPlannerTest(unittest.TestCase):
             self.assertAlmostEqual(geodesy.distance((first.lon, first.lat), (second.lon, second.lat)), 20, places=3)
 
     def test_refuses_no_bots(self):
-        self.assertRefused(rest_api.API_ERROR__INVALID_TARGET, make_request(), [])
+        self.assertRefused(ValueError, make_request(), [])
 
 
 class TargetBotIdsWithRecentStatusTest(unittest.TestCase):
