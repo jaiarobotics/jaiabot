@@ -294,7 +294,7 @@ export default function BotDetails() {
                                 <Typography>Health</Typography>
                             </AccordionSummary>
                             <AccordionDetails>
-                                <HealthRow />
+                                <HealthRow node={bot} />
                             </AccordionDetails>
                         </Accordion>
                     </ThemeProvider>

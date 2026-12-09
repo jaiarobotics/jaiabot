@@ -288,7 +288,7 @@ export default function HubDetails() {
                             <Typography>Health</Typography>
                         </AccordionSummary>
                         <AccordionDetails>
-                            <HealthRow />
+                            <HealthRow node={hub} />
                         </AccordionDetails>
                     </Accordion>
                 </ThemeProvider>
