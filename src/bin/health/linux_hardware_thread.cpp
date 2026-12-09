@@ -10,8 +10,16 @@
 
 extern "C"
 {
+#include <fcntl.h>
 #include <sys/sysinfo.h>
+#include <unistd.h>
 }
+
+#include <array>
+#include <cerrno>
+#include <chrono>
+#include <cstring>
+#include <thread>
 
 #include <boost/filesystem.hpp>
 #include <boost/units/systems/information/byte.hpp>
@@ -22,10 +30,76 @@ extern "C"
 #include "system_thread.h"
 using goby::glog;
 
+namespace
+{
+// since boot, as /dev/kmsg timestamps are
+std::uint64_t monotonic_us()
+{
+    return std::chrono::duration_cast<std::chrono::microseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
+bool write_sysfs(const std::string& file, const std::string& value)
+{
+    const int fd = open(file.c_str(), O_WRONLY | O_CLOEXEC);
+    if (fd < 0)
+        return false;
+    const bool ok = write(fd, value.data(), value.size()) == static_cast<ssize_t>(value.size());
+    const int write_errno = errno;
+    close(fd);
+    errno = write_errno;
+    return ok;
+}
+
+// Rebinding the SDIO host re-detects the chip and reloads its firmware
+std::string reset_wifi_chip(const std::string& interface, const std::string& net_class_dir,
+                            const std::string& driver_dir, const std::string& device)
+{
+    using namespace std::chrono_literals;
+
+    // fails when the last reset's bind did, which the bind below retries
+    write_sysfs(driver_dir + "/unbind", device);
+    std::this_thread::sleep_for(2s);
+    if (!write_sysfs(driver_dir + "/bind", device))
+        return "binding " + device + " to " + driver_dir + " failed: " + std::strerror(errno);
+
+    const auto interface_dir = net_class_dir + "/" + interface;
+    for (int i = 0; i < 30 && !boost::filesystem::exists(interface_dir); ++i)
+        std::this_thread::sleep_for(1s);
+    if (!boost::filesystem::exists(interface_dir))
+        return interface + " didn't come back within 30 s";
+
+    // wpa_supplicant stopped with the old interface, and the firewall updater's wpa_cli with it
+    std::string result = interface + " is back";
+    for (const std::string unit : {"wpa_supplicant@" + interface + ".service",
+                                   std::string("jaiabot_update_ufw_rules.service")})
+    {
+        if (std::system(
+                ("systemctl reset-failed " + unit + "; systemctl restart " + unit).c_str()) != 0)
+            result += "; restarting " + unit + " failed";
+    }
+    return result;
+}
+} // namespace
+
 jaiabot::apps::LinuxHardwareThread::LinuxHardwareThread(
     const jaiabot::config::LinuxHardwareConfig& cfg)
-    : HealthMonitorThread(cfg, "linux_hardware", 4.0 / 60.0 * boost::units::si::hertz)
+    : HealthMonitorThread(cfg, "linux_hardware", 4.0 / 60.0 * boost::units::si::hertz),
+      wifi_chip_watchdog_(cfg.max_wifi_chip_resets(), cfg.wifi_chip_reset_interval() * 1000000ull,
+                          monotonic_us())
 {
+    kmsg_fd_ = open(cfg.kmsg_file().c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (kmsg_fd_ < 0)
+        glog.is_warn() && glog << group(thread_name()) << "Cannot read " << cfg.kmsg_file() << ": "
+                               << std::strerror(errno) << ", so a halted Wi-Fi chip won't be reset"
+                               << std::endl;
+}
+
+jaiabot::apps::LinuxHardwareThread::~LinuxHardwareThread()
+{
+    if (kmsg_fd_ >= 0)
+        close(kmsg_fd_);
 }
 
 void jaiabot::apps::LinuxHardwareThread::issue_status_summary()
@@ -36,6 +110,7 @@ void jaiabot::apps::LinuxHardwareThread::issue_status_summary()
     meminfo_successful_ = read_meminfo();
     disk_check_successful_ = read_disk_usage();
     wifi_connection_successful_ = read_wlan_connection();
+    check_wifi_chip();
 
     glog.is_debug2() && glog << group(thread_name()) << "Status: " << status_.DebugString()
                              << std::endl;
@@ -284,6 +359,97 @@ bool jaiabot::apps::LinuxHardwareThread::read_wlan_connection()
     return true;
 }
 
+void jaiabot::apps::LinuxHardwareThread::check_wifi_chip()
+{
+    if (kmsg_fd_ < 0)
+        return;
+
+    read_kernel_log();
+
+    if (wifi_chip_reset_.valid() &&
+        wifi_chip_reset_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+    {
+        glog.is_warn() && glog << group(thread_name())
+                               << "Wi-Fi chip reset done: " << wifi_chip_reset_.get() << std::endl;
+        wifi_chip_watchdog_.reset_finished();
+    }
+
+    if (sdio_host_device_.empty())
+        find_sdio_host();
+
+    const auto now = monotonic_us();
+    if (wifi_chip_watchdog_.should_reset(now) && !sdio_host_device_.empty())
+    {
+        wifi_chip_watchdog_.reset_started(now);
+        glog.is_warn() && glog << group(thread_name())
+                               << "brcmfmac halted the Wi-Fi chip; resetting it by rebinding "
+                               << sdio_host_device_ << " (reset " << wifi_chip_watchdog_.resets()
+                               << " of " << wifi_chip_watchdog_.max_resets() << " this boot)"
+                               << std::endl;
+        wifi_chip_reset_ =
+            std::async(std::launch::async, reset_wifi_chip, cfg().wlan_interface(),
+                       cfg().net_class_dir(), sdio_host_driver_dir_, sdio_host_device_);
+    }
+    else if ((wifi_chip_watchdog_.gave_up() || wifi_chip_watchdog_.should_reset(now)) &&
+             !reported_wifi_chip_unrecoverable_)
+    {
+        reported_wifi_chip_unrecoverable_ = true;
+        glog.is_warn() &&
+            glog << group(thread_name()) << "brcmfmac halted the Wi-Fi chip, "
+                 << (sdio_host_device_.empty()
+                         ? "but " + cfg().wlan_interface() + " isn't on an SDIO host this can reset"
+                         : "again after " + std::to_string(wifi_chip_watchdog_.resets()) +
+                               " resets")
+                 << "; power-cycle to recover" << std::endl;
+    }
+}
+
+void jaiabot::apps::LinuxHardwareThread::read_kernel_log()
+{
+    // one record per read; 8 KiB holds the longest the kernel writes
+    std::array<char, 8192> record;
+    while (true)
+    {
+        const ssize_t n = read(kmsg_fd_, record.data(), record.size());
+        if (n > 0)
+        {
+            if (auto parsed = jaiabot::utils::parse_kmsg_record(std::string(record.data(), n)))
+                wifi_chip_watchdog_.process(*parsed);
+        }
+        // EPIPE: records were overwritten before they were read
+        else if (n < 0 && (errno == EPIPE || errno == EINTR)) {}
+        else
+        {
+            if (n < 0 && errno != EAGAIN)
+                glog.is_warn() && glog << group(thread_name()) << "Reading " << cfg().kmsg_file()
+                                       << " failed: " << std::strerror(errno) << std::endl;
+            break;
+        }
+    }
+}
+
+void jaiabot::apps::LinuxHardwareThread::find_sdio_host()
+{
+    namespace fs = boost::filesystem;
+    boost::system::error_code ec;
+
+    // e.g. /sys/devices/platform/soc/fe300000.mmcnr/mmc_host/mmc1/mmc1:0001/mmc1:0001:1
+    const auto device =
+        fs::canonical(cfg().net_class_dir() + "/" + cfg().wlan_interface() + "/device", ec)
+            .string();
+    const auto mmc_host = device.find("/mmc_host/");
+    if (ec || mmc_host == std::string::npos)
+        return;
+
+    const fs::path host(device.substr(0, mmc_host));
+    const auto driver = fs::canonical(host / "driver", ec);
+    if (ec)
+        return;
+
+    sdio_host_driver_dir_ = driver.string();
+    sdio_host_device_ = host.filename().string();
+}
+
 void jaiabot::apps::LinuxHardwareThread::health(goby::middleware::protobuf::ThreadHealth& health)
 {
     auto health_state = goby::middleware::protobuf::HEALTH__OK;
@@ -404,6 +570,14 @@ void jaiabot::apps::LinuxHardwareThread::health(goby::middleware::protobuf::Thre
         }
 
         demote_health(health_state, disk_health_state);
+    }
+
+    // held until reboot, even when the reset brought Wi-Fi back
+    if (wifi_chip_watchdog_.halts() > 0)
+    {
+        demote_health(health_state, goby::middleware::protobuf::HEALTH__DEGRADED);
+        health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
+            ->add_warning(protobuf::WARNING__SYSTEM__WIFI_CHIP_RESET);
     }
 
     health.set_state(health_state);

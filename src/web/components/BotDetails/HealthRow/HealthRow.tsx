@@ -1,42 +1,20 @@
-import { useContext } from "react";
-import { JaiaContext } from "../../../context/JaiaContext";
-
-import { NodeTypes } from "../../../types/jaia-system-types";
+import Bot from "../../../data/bots/bot";
+import Hub from "../../../data/hubs/hub";
 import { HealthState } from "@proto/goby/middleware/protobuf/coroner";
-import { Error, Warning } from "@proto/jaiabot/messages/health";
 
 import "./HealthRow.less";
+
+interface Props {
+    node: Bot | Hub;
+}
 
 /**
  * Creates the contents of the health accordion in the details panels
  */
-export default function HealthRow() {
-    const jaiaContext = useContext(JaiaContext);
-
-    if (jaiaContext === null) {
-        return <div></div>;
-    }
-
-    const selectedNode = jaiaContext.jaiaGlobal.getSelectedNode();
-
-    let healthState = HealthState.HEALTH__DEGRADED;
-    let errors: Error[] = [];
-    let warnings: Warning[] = [];
-
-    switch (selectedNode.type) {
-        case NodeTypes.BOT:
-            const bot = jaiaContext.bots.getBot(selectedNode.id);
-            healthState = bot.getHealthState();
-            errors = bot.getErrors();
-            warnings = bot.getWarnings();
-            break;
-        case NodeTypes.HUB:
-            const hub = jaiaContext.hubs.getHub(selectedNode.id);
-            healthState = hub.getHealthState();
-            errors = hub.getErrors();
-            warnings = hub.getWarnings();
-            break;
-    }
+export default function HealthRow(props: Props) {
+    const healthState = props.node.getHealthState();
+    const errors = props.node.getErrors() ?? [];
+    const warnings = props.node.getWarnings() ?? [];
 
     /**
      * Provides the CSS class name mapping health state to color
