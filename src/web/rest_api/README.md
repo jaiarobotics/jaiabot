@@ -52,14 +52,14 @@ rest_api/
 ├── survey_planner/           # Plans lane surveys for the survey_plan action
 │   ├── planner.py           # Lays out the lanes and splits them among the bots
 │   ├── geodesy.py           # The turf.js functions the JCC survey planner uses, ported
-│   └── limits.py            # Mission limits read from the DCCL options
+│   └── limits.py            # Mission plan limits read from the DCCL options
 │
 └── test/                     # Tests
     ├── test.sh              # 🧪 Run all tests
     ├── short_api_test.py    # Tests JSON POST format
     ├── long_api_test.py     # Tests URL-based format
     ├── test_survey_planner.py    # Survey planner unit tests (no server needed)
-    └── survey_planner_fixtures/  # JCC survey plans the planner must match
+    └── survey_planner_fixtures/  # Mission plans the JCC sends for each case; the planner must match them
 ```
 
 **For most development, you'll only touch:**
@@ -553,7 +553,7 @@ curl "http://localhost:9092/jaia/v1/status/all?bot=1"
 
 ## Planning a Survey
 
-The `survey_plan` action plans a lane survey the way the JCC survey planner does and returns one mission plan per bot. It doesn't send anything: send each plan to its bot with the `command` action.
+The `survey_plan` action plans a lane survey the way the JCC survey planner does and returns one mission plan per bot. It doesn't send anything: send each mission plan to its bot with the `command` action.
 
 ```bash
 curl -X POST http://localhost:9092/jaia/v1 \
@@ -574,15 +574,15 @@ curl -X POST http://localhost:9092/jaia/v1 \
   }'
 ```
 
-The response has `survey_plan_result.bot_plans`, one `{bot_id, plan}` per bot. To run a plan, send it to its bot as a `MISSION_PLAN` command:
+The response has `survey_plan_result.bot_plans`, one `{bot_id, plan}` per bot. To run a mission, send its mission plan to the bot as a `MISSION_PLAN` command:
 
 ```bash
 curl -X POST http://localhost:9092/jaia/v1/command/b1 \
   -H "Content-Type: application/json" \
-  -d '{"type": "MISSION_PLAN", "plan": <the plan>}'
+  -d '{"type": "MISSION_PLAN", "plan": <the mission plan>}'
 ```
 
-Here `<the plan>` is the `plan` from bot 1's entry in `bot_plans`.
+Here `<the mission plan>` is the `plan` from bot 1's entry in `bot_plans`.
 
 On a CloudHub, only the `rest_api_all` group reaches `survey_plan`.
 
@@ -619,11 +619,11 @@ Every parameter a task's type uses must be set, in `survey_task`, `start_task` a
 | `STATION_KEEP`     | `station_keep.station_keep_time`                                                                                         |
 | `NONE`             | none                                                                                                                     |
 
-Other task types, such as `STORM_CTD_PROFILE`, are refused. `start_pam` and `dive.bottom_dive` are optional. Parameters of other task types are dropped from the plans. For a dive without stops, set `dive.depth_interval` to `dive.max_depth`; values below 0.1 m are refused.
+Other task types, such as `STORM_CTD_PROFILE`, are refused. `start_pam` and `dive.bottom_dive` are optional. Parameters of other task types are dropped from the mission plans. For a dive without stops, set `dive.depth_interval` to `dive.max_depth`; values below 0.1 m are refused.
 
 ### Limits
 
-A plan over a limit is refused, not cut down to fit as the JCC does:
+A mission plan over a limit is refused, not cut down to fit as the JCC does:
 
 - **80 waypoints per bot**, counting the mission start and end. A lane gets a point every `point_spacing` from its start, short of its end; a bot's lanes share one mission start and end. Use a wider point spacing, a shorter centerline or more bots.
 - **7 lanes per bot.** Target more bots or plan fewer lanes.
@@ -644,7 +644,7 @@ A missing field the proto marks `required` fails earlier, with `API_ERROR__REQUE
 
 ### Matching the JCC
 
-`test/test_survey_planner.py` checks the planner against survey plans made by the JCC's own planner, in `test/survey_planner_fixtures/`. The Jest test `src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts` makes them by stepping the JCC planner through the states an operator goes through, and fails if its output differs from the committed files.
+`test/test_survey_planner.py` checks the planner against mission plans made by the JCC's own survey planner, in `test/survey_planner_fixtures/`. The Jest test `src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts` makes them by stepping the JCC planner through the states an operator goes through, and fails if its output differs from the committed files.
 
 After a deliberate change to the JCC survey planner, regenerate the fixtures:
 

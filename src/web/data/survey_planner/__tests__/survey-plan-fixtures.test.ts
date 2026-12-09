@@ -47,7 +47,7 @@ interface SurveyFixture {
     description: string;
     num_bots: number;
     request: SurveyPlanRequest;
-    /** One plan per mission, in the order the missions go to the bots. */
+    /** Each mission plan, in the order the mission plans go to the bots. */
     plans: MissionPlan[];
 }
 

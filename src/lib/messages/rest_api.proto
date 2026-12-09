@@ -242,7 +242,7 @@ message SurveyPlanResult
     repeated BotPlan bot_plans = 1
         [(jaia.field).rest_api = {
             presence: GUARANTEED,
-            doc: "One plan per mission, in ascending bot_id order."
+            doc: "One mission plan per bot that gets lanes, in ascending bot_id order."
         }];
     repeated int32 idle_bot_ids = 2
         [(jaia.field).rest_api = {
