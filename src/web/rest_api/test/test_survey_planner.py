@@ -180,6 +180,12 @@ class SurveyPlannerTest(unittest.TestCase):
     def test_lane_spacing_is_unused_with_one_lane(self):
         self.assertEqual(len(plan_survey(make_request(lane_spacing=0), [1]).bot_plans), 1)
 
+    def test_refuses_a_lane_spacing_that_is_not_finite_with_one_lane(self):
+        for lane_spacing in ('NaN', 'Infinity'):
+            with self.subTest(lane_spacing):
+                details = self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, make_request(lane_spacing=lane_spacing))
+                self.assertIn('lanes.lane_spacing', details)
+
     def test_refuses_values_outside_the_message_bounds(self):
         dive = {'type': 'DIVE', 'dive': {'max_depth': 60, 'depth_interval': 2, 'hold_time': 5},
                 'surface_drift': {'drift_time': 15}}
