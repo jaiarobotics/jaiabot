@@ -77,7 +77,9 @@ def _check_request(request):
         problems.append('lanes.num_lanes is 0; it must be at least 1')
     if not (math.isfinite(lanes.point_spacing) and lanes.point_spacing >= MIN_POINT_SPACING):
         problems.append(f'lanes.point_spacing is {lanes.point_spacing:g}; it must be at least {MIN_POINT_SPACING}')
-    if lanes.num_lanes > 1 and not (math.isfinite(lanes.lane_spacing) and lanes.lane_spacing > 0):
+    if not math.isfinite(lanes.lane_spacing):
+        problems.append(f'lanes.lane_spacing is {lanes.lane_spacing:g}; it must be a finite number')
+    elif lanes.num_lanes > 1 and lanes.lane_spacing <= 0:
         problems.append(f'lanes.lane_spacing is {lanes.lane_spacing:g}; it must be greater than 0 with more than one lane')
     if geodesy.distance(_position(lanes.centerline_start), _position(lanes.centerline_end)) == 0:
         problems.append('lanes.centerline_start and lanes.centerline_end are the same point')
