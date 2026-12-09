@@ -166,7 +166,7 @@ message LaneSurvey
     required double point_spacing = 5
         [(jaia.field).rest_api = {
             presence: GUARANTEED,
-            doc: "Distance between survey points along a lane in meters. Must be greater than 0. A lane shorter than this gets one point."
+            doc: "Distance between survey points along a lane in meters, at least 1. A lane shorter than this gets one point."
         }];
 }
 

@@ -632,7 +632,7 @@ Both fail with `API_ERROR__PLAN_EXCEEDS_LIMIT`, naming the bot or the lane count
 
 - a value outside the bounds the radio messages allow, such as `repeats` outside 1 to 100;
 - a `mission_name` over 64 bytes of UTF-8;
-- no `lanes`, a `num_lanes` of 0, a `point_spacing` of 0, a `lane_spacing` of 0 with more than one lane, or a centerline that starts and ends at the same point;
+- no `lanes`, a `num_lanes` of 0, a `point_spacing` under 1 m, a `lane_spacing` of 0 with more than one lane, or a centerline that starts and ends at the same point;
 - a missing speed or task parameter.
 
 A missing field the proto marks `required` fails earlier, with `API_ERROR__REQUEST_NOT_INITIALIZED`.
