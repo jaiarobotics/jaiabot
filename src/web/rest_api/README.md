@@ -619,7 +619,7 @@ Every parameter a task's type uses must be set, in `survey_task`, `start_task` a
 | `STATION_KEEP`     | `station_keep.station_keep_time`                                                                                         |
 | `NONE`             | none                                                                                                                     |
 
-`start_pam` and `dive.bottom_dive` are optional. Parameters of other task types are dropped from the plans. For a dive without stops, set `dive.depth_interval` to `dive.max_depth`; values below 0.1 m are refused.
+Other task types, such as `STORM_CTD_PROFILE`, are refused. `start_pam` and `dive.bottom_dive` are optional. Parameters of other task types are dropped from the plans. For a dive without stops, set `dive.depth_interval` to `dive.max_depth`; values below 0.1 m are refused.
 
 ### Limits
 
@@ -633,7 +633,7 @@ Both fail with `API_ERROR__PLAN_EXCEEDS_LIMIT`, naming the bot or the lane count
 - a value outside the bounds the radio messages allow, such as `repeats` outside 1 to 100;
 - a `mission_name` over 64 bytes of UTF-8;
 - no `lanes`, a `num_lanes` of 0, a `point_spacing` under 1 m, a `lane_spacing` of 0 with more than one lane, or a centerline that starts and ends at the same point;
-- a missing speed or task parameter.
+- a missing speed or task parameter, or a task type the table above doesn't list.
 
 A missing field the proto marks `required` fails earlier, with `API_ERROR__REQUEST_NOT_INITIALIZED`.
 

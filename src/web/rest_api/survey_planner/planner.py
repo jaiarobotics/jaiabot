@@ -11,8 +11,10 @@ from jaiabot.messages.rest_api_pb2 import SurveyPlanResult
 
 from . import geodesy, limits
 
-# Parameters each task type uses, all of which the JCC always sends; parameters of other types are dropped
+# Task types the JCC survey planner offers and the parameters each uses, all of which the JCC always sends;
+# parameters of other types are dropped
 _TASK_PARAMETERS = {
+    MissionTask.NONE: (),
     MissionTask.DIVE: ('dive.max_depth', 'dive.depth_interval', 'dive.hold_time', 'surface_drift.drift_time'),
     MissionTask.SURFACE_DRIFT: ('surface_drift.drift_time',),
     MissionTask.CONSTANT_HEADING: ('constant_heading.constant_heading', 'constant_heading.constant_heading_time',
@@ -66,6 +68,11 @@ def _check_request(request):
         raise _invalid("Set a survey pattern: 'lanes'")
 
     problems = limits.out_of_bounds(request)
+    for task_name in ('survey_task', 'start_task', 'end_task'):
+        task_type = getattr(request, task_name).type
+        if request.HasField(task_name) and task_type not in _TASK_PARAMETERS:
+            problems.append(f'{task_name}.type is {MissionTask.TaskType.Name(task_type)}; it must be one of '
+                            f'{", ".join(MissionTask.TaskType.Name(offered) for offered in _TASK_PARAMETERS)}')
     if request.HasField('repeats') and not limits.MIN_REPEATS <= request.repeats <= limits.MAX_REPEATS:
         problems.append(f'repeats is {request.repeats}; it must be from {limits.MIN_REPEATS} to {limits.MAX_REPEATS}')
     name_bytes = len(request.mission_name.encode('utf-8'))

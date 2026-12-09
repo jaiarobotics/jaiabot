@@ -242,6 +242,15 @@ class SurveyPlannerTest(unittest.TestCase):
             with self.subTest(field):
                 self.assertIn(field, self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, request))
 
+    def test_refuses_task_types_the_survey_planner_does_not_offer(self):
+        cases = {
+            'survey_task.type is STORM_CTD_PROFILE': make_request(survey_task={'type': 'STORM_CTD_PROFILE'}),
+            'start_task.type is STORM_AIR_DESCENT': make_request(start_task={'type': 'STORM_AIR_DESCENT'}),
+        }
+        for problem, request in cases.items():
+            with self.subTest(problem):
+                self.assertIn(problem, self.assertRefused(rest_api.API_ERROR__INVALID_PARAMETER, request))
+
     def test_task_without_parameters_needs_none(self):
         plan = plan_survey(make_request(survey_task={'type': 'NONE'}), [1]).bot_plans[0].plan
 
