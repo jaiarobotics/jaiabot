@@ -54,6 +54,8 @@ message LinuxHardwareConfig
     optional string wireless_file = 40 [default = "/proc/net/wireless"];
     optional string wlan_interface = 41 [default = "wlan0"];
     optional string net_class_dir = 42 [default = "/sys/class/net"];
+    // written by jaia-wifi-chip-watchdog; /run is cleared at boot
+    optional string wifi_chip_reset_file = 43 [default = "/run/jaiabot/wifi_chip_reset"];
 }
 
 message ChronyStatusConfig

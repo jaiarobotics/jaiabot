@@ -43,6 +43,7 @@ set(scripts_to_install
   system/jaiabot-checkloadavg.py
   system/jaia-debconf.sh
   system/jaia-update-ufw-rules.sh
+  system/jaia-wifi-chip-watchdog.py
   system/jaia-update-network.sh
   system/jaia-update-dns.sh
   system/jaia-iridium-tunnel.sh

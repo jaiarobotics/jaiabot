@@ -64,6 +64,16 @@ For simulation purposes, this is disabled to avoid powering off the development 
 ignore_powerstate_changes: true
 ```
 
+### Wi-Fi chip reset
+
+The onboard Wi-Fi chip of a Raspberry Pi 4 or CM4 can stop after an SDIO bus error. The kernel then logs `brcmfmac: brcmf_sdio_dpc: failed backplane access over SDIO, halting operation`. wpa_supplicant still reports the node as connected, but no traffic passes until the chip is reset.
+
+`jaia-wifi-chip-watchdog.py` (unit `jaiabot_wifi_chip_watchdog`, on bots and hubs, not in simulation or on CloudHub) watches the kernel log for that message. It then rebinds the Wi-Fi SDIO host controller (`fe300000.mmcnr` on `sdhci-iproc`), which reloads the chip's firmware, and restarts `wpa_supplicant@wlan0` and `jaiabot_update_ufw_rules`. On a CM4 the node is back on the fleet Wi-Fi about 12 s later. It resets at most 3 times per boot, at least 2 minutes apart.
+
+Each reset is recorded in `/run/jaiabot/wifi_chip_reset`. While that file exists, the Linux hardware thread of `jaiabot_health` reports `WARNING__SYSTEM__WIFI_CHIP_RESET`. `/run` is cleared at boot, so the warning stays until the node restarts, even when Wi-Fi came back. If Wi-Fi didn't come back, or the chip stopped again after 3 resets, power-cycle the node.
+
+To try it without a real halt: `sudo jaia-wifi-chip-watchdog.py --reset-now` resets the chip once, and writing the halt message to `/dev/kmsg` as root makes the running watchdog react to it.
+
 ## jaiabot_fusion 
 
 The enumerations written by jaiabot_health and other jaiabot apps are very suitable for inclusion in the BotStatus DCCL message, and up to 5 each of errors and warnings are included by `jaiabot_fusion` for display in Central Command. If more errors or warnings exist, the excess ones are omitted and `ERROR__TOO_MANY_ERRORS_TO_REPORT_ALL` and/or `WARNING__TOO_MANY_WARNINGS_TO_REPORT_ALL` are added to the list.

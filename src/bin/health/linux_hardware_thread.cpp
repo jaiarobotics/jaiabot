@@ -406,5 +406,12 @@ void jaiabot::apps::LinuxHardwareThread::health(goby::middleware::protobuf::Thre
         demote_health(health_state, disk_health_state);
     }
 
+    if (boost::filesystem::exists(cfg().wifi_chip_reset_file()))
+    {
+        demote_health(health_state, goby::middleware::protobuf::HEALTH__DEGRADED);
+        health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
+            ->add_warning(protobuf::WARNING__SYSTEM__WIFI_CHIP_RESET);
+    }
+
     health.set_state(health_state);
 }
