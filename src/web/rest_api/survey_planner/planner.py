@@ -7,7 +7,7 @@ import math
 import jaiabot.messages.rest_api_pb2 as rest_api
 from common.api_exception import APIException
 from jaiabot.messages.mission_pb2 import MissionPlan, MissionTask
-from jaiabot.messages.rest_api_pb2 import SurveyPlanResult
+from jaiabot.messages.rest_api_pb2 import SurveyPlanRequest, SurveyPlanResult
 
 from . import geodesy, limits
 
@@ -21,6 +21,7 @@ _TASK_PARAMETERS = {
                                    'constant_heading.constant_heading_speed'),
     MissionTask.STATION_KEEP: ('station_keep.station_keep_time',),
 }
+_TASK_FIELDS = ('survey_task', 'start_task', 'end_task')
 
 MIN_POINT_SPACING = 1  # meters; the API's own floor, not a DCCL limit
 
@@ -59,7 +60,7 @@ def _check_request(request):
     missing = request.FindInitializationErrors()
     if request.HasField('speeds'):
         missing += [f'speeds.{field}' for field in ('transit', 'stationkeep_outer') if not request.speeds.HasField(field)]
-    for task_name in ('survey_task', 'start_task', 'end_task'):
+    for task_name in _TASK_FIELDS:
         if request.HasField(task_name):
             missing += _missing_task_parameters(getattr(request, task_name), task_name)
     if missing:
@@ -67,8 +68,14 @@ def _check_request(request):
     if request.WhichOneof('pattern') != 'lanes':
         raise _invalid("Set a survey pattern: 'lanes'")
 
-    problems = limits.out_of_bounds(request)
-    for task_name in ('survey_task', 'start_task', 'end_task'):
+    # Only the parameters the missions keep need to be within bounds
+    kept = SurveyPlanRequest()
+    kept.CopyFrom(request)
+    for task_name in _TASK_FIELDS:
+        if request.HasField(task_name):
+            getattr(kept, task_name).CopyFrom(_task_for_bot(getattr(request, task_name)))
+    problems = limits.out_of_bounds(kept)
+    for task_name in _TASK_FIELDS:
         task_type = getattr(request, task_name).type
         if request.HasField(task_name) and task_type not in _TASK_PARAMETERS:
             problems.append(f'{task_name}.type is {MissionTask.TaskType.Name(task_type)}; it must be one of '

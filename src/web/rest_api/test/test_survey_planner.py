@@ -147,6 +147,14 @@ class SurveyPlannerTest(unittest.TestCase):
         self.assertFalse(task.HasField('dive'))
         self.assertFalse(task.HasField('station_keep'))
 
+    def test_does_not_check_the_bounds_of_dropped_parameters(self):
+        survey_task = {'type': 'SURFACE_DRIFT', 'surface_drift': {'drift_time': 20},
+                       'dive': {'max_depth': 60, 'depth_interval': 2, 'hold_time': 5}}
+
+        plan = plan_survey(make_request(survey_task=survey_task), [1]).bot_plans[0].plan
+
+        self.assertFalse(plan.goal[1].task.HasField('dive'))
+
     def test_plans_go_to_bots_in_ascending_order(self):
         result = plan_survey(make_request(num_lanes=2), [7, 3, 5])
 
