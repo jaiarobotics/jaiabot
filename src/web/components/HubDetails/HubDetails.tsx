@@ -120,25 +120,6 @@ export default function HubDetails() {
     }
 
     /**
-     * Provides the hub Wi-Fi link quality
-     *
-     * @returns {string} Link quality percentage, 0% when not connected, or 'N/A' without a reading
-     */
-    function getWifiLinkQuality() {
-        const wifi = hub.getLinuxHardwareStatus()?.wifi;
-
-        if (wifi?.link_quality_percentage !== undefined) {
-            return `${wifi.link_quality_percentage}%`;
-        }
-
-        if (wifi?.is_connected === false) {
-            return "0%";
-        }
-
-        return "N/A";
-    }
-
-    /**
      * Opens the JDV in a separate tab
      *
      * @returns {void}
@@ -243,7 +224,10 @@ export default function HubDetails() {
                                     </tr>
                                     <tr>
                                         <td>Wi-Fi Link Quality</td>
-                                        <td>{getWifiLinkQuality()}</td>
+                                        <td>
+                                            {hub.getLinuxHardwareStatus()?.wifi
+                                                ?.link_quality_percentage + "%"}
+                                        </td>
                                     </tr>
                                 </tbody>
                             </table>
