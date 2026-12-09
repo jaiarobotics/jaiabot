@@ -124,7 +124,10 @@ class GridLayer extends JaiaVectorLayer {
                     currentLocation3857[0],
                     currentLocation3857[1],
                 ]);
-                this.centerLine = turf.lineString([startLocation4326, currentLocation4326]);
+                this.setCenterLine(
+                    { lon: startLocation4326[0], lat: startLocation4326[1] },
+                    { lon: currentLocation4326[0], lat: currentLocation4326[1] },
+                );
                 this.createGrid();
             });
         });
