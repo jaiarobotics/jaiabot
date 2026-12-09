@@ -4,8 +4,6 @@ case of survey-handlers.ts), except that a mission plan over a limit is refused 
 
 import math
 
-import jaiabot.messages.rest_api_pb2 as rest_api
-from common.api_exception import APIException
 from jaiabot.messages.mission_pb2 import MissionPlan, MissionTask
 from jaiabot.messages.rest_api_pb2 import SurveyPlanRequest, SurveyPlanResult
 
@@ -26,8 +24,16 @@ _TASK_FIELDS = ('survey_task', 'start_task', 'end_task')
 MIN_POINT_SPACING = 1  # meters; the API's own floor, not a DCCL limit
 
 
-def _invalid(details):
-    return APIException(rest_api.API_ERROR__INVALID_PARAMETER, details)
+class SurveyPlanError(Exception):
+    """A survey that can't be planned as requested; the message says why."""
+
+
+class InvalidSurveyRequest(SurveyPlanError):
+    """A request with a field missing or a value that can't be used."""
+
+
+class SurveyExceedsLimit(SurveyPlanError):
+    """A survey whose mission plans would be over a mission plan limit."""
 
 
 def _position(coordinate):
@@ -64,9 +70,9 @@ def _check_request(request):
         if request.HasField(task_name):
             missing += _missing_task_parameters(getattr(request, task_name), task_name)
     if missing:
-        raise _invalid(f'Missing required fields: {", ".join(missing)}')
+        raise InvalidSurveyRequest(f'Missing required fields: {", ".join(missing)}')
     if request.WhichOneof('pattern') != 'lanes':
-        raise _invalid("Set a survey pattern: 'lanes'")
+        raise InvalidSurveyRequest("Set a survey pattern: 'lanes'")
 
     # Only the parameters the missions keep need to be within bounds
     kept = SurveyPlanRequest()
@@ -99,17 +105,16 @@ def _check_request(request):
         problems.append('lanes.centerline_start and lanes.centerline_end are the same point')
 
     if problems:
-        raise _invalid('; '.join(problems))
+        raise InvalidSurveyRequest('; '.join(problems))
 
 
 def _check_lanes_per_bot(num_lanes, num_bots):
     lanes_per_bot = math.ceil(num_lanes / num_bots)
     if lanes_per_bot > limits.MAX_LANES_PER_BOT:
-        raise APIException(
-            rest_api.API_ERROR__PLAN_EXCEEDS_LIMIT,
+        raise SurveyExceedsLimit(
             f'{num_lanes} lanes on {num_bots} bot{"" if num_bots == 1 else "s"} puts {lanes_per_bot} lanes on a bot, '
             f'{lanes_per_bot - limits.MAX_LANES_PER_BOT} over the limit of {limits.MAX_LANES_PER_BOT} lanes per bot. '
-            f'Target at least {math.ceil(num_lanes / limits.MAX_LANES_PER_BOT)} bots or plan fewer lanes.')
+            f'Use at least {math.ceil(num_lanes / limits.MAX_LANES_PER_BOT)} bots or plan fewer lanes.')
 
 
 def _lane_lines(survey, mission_start):
@@ -211,13 +216,13 @@ def plan_survey(request, bot_ids):
         bots left without one.
 
     Raises:
-        APIException: API_ERROR__INVALID_PARAMETER for a request that can't be planned,
-            API_ERROR__PLAN_EXCEEDS_LIMIT for a mission plan over a limit, and
-            API_ERROR__INVALID_TARGET for no bots.
+        InvalidSurveyRequest: For a request with a field missing or a value that can't be used.
+        SurveyExceedsLimit: For mission plans that would be over a limit.
+        ValueError: For no bots.
     """
     bot_ids = sorted(bot_ids)
     if not bot_ids:
-        raise APIException(rest_api.API_ERROR__INVALID_TARGET, 'No target bots to plan the survey for')
+        raise ValueError('No bots to plan the survey for')
     _check_request(request)
     _check_lanes_per_bot(request.lanes.num_lanes, len(bot_ids))
 
@@ -233,8 +238,7 @@ def plan_survey(request, bot_ids):
         else:
             size = (f'{count} waypoints, mission start and end included, '
                     f'{count - limits.MAX_WAYPOINTS} over the limit of {limits.MAX_WAYPOINTS}')
-        raise APIException(
-            rest_api.API_ERROR__PLAN_EXCEEDS_LIMIT,
+        raise SurveyExceedsLimit(
             f"Bot {bot_ids[largest]}'s mission has {size}. Use a wider point spacing, a shorter centerline or more bots.")
 
     result = SurveyPlanResult()

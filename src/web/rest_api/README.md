@@ -49,11 +49,6 @@ rest_api/
 │   ├── target.py            # Parses "b1,b2" or "all" targets
 │   └── ...
 │
-├── survey_planner/           # Plans lane surveys for the survey_plan action
-│   ├── planner.py           # Lays out the lanes and splits them among the bots
-│   ├── geodesy.py           # The turf.js functions the JCC survey planner uses, ported
-│   └── limits.py            # Mission plan limits read from the DCCL options
-│
 └── test/                     # Tests
     ├── test.sh              # 🧪 Run all tests
     ├── short_api_test.py    # Tests JSON POST format
@@ -208,7 +203,7 @@ cd test
 The survey planner has unit tests that run without a server. From the repository root, after `./build.sh`:
 
 ```bash
-PYTHONPATH=build/amd64/share/jaiabot/python/pyjaiaprotobuf/src:src/web/rest_api \
+PYTHONPATH=build/amd64/share/jaiabot/python/pyjaiaprotobuf/src:src/python/pyjaia/src:src/web/rest_api \
   python3 -m unittest discover -s src/web/rest_api/test -p "test_survey_planner*.py"
 ```
 
@@ -644,7 +639,7 @@ A missing field the proto marks `required` fails earlier, with `API_ERROR__REQUE
 
 ### Matching the JCC
 
-`test/test_survey_planner.py` checks the planner against mission plans made by the JCC's own survey planner, in `test/survey_planner_fixtures/`. The Jest test `src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts` makes them by stepping the JCC planner through the states an operator goes through, and fails if its output differs from the committed files.
+The planner is in pyjaia, `src/python/pyjaia/src/pyjaia/survey_planner/`, with the other processing behind API actions (KMZ, CSV, contours). `test/test_survey_planner.py` checks it against mission plans made by the JCC's own survey planner, in `test/survey_planner_fixtures/`. The Jest test `src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts` makes them by stepping the JCC planner through the states an operator goes through, and fails if its output differs from the committed files.
 
 After a deliberate change to the JCC survey planner, regenerate the fixtures:
 
@@ -653,7 +648,7 @@ cd src/web
 REGENERATE_SURVEY_FIXTURES=1 npm test -- survey-plan-fixtures
 ```
 
-Check that the fixture diff shows the change you meant, then port it to `survey_planner/` until `test_survey_planner.py` passes again.
+Check that the fixture diff shows the change you meant, then port it to `src/python/pyjaia/src/pyjaia/survey_planner/` until `test_survey_planner.py` passes again.
 
 ## How It Works (Under the Hood)
 
