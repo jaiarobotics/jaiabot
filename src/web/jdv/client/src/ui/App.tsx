@@ -3,12 +3,14 @@ import Icon from "@mdi/react";
 import React from "react";
 
 import JaiaMap from "./JaiaMap";
-import LogSelector from "./LogSelector";
+import LogSelector, { MinimalBadge } from "./LogSelector";
+import { ExportDialog } from "./ExportDialog";
 import TimeSlider from "./TimeSlider";
 import { Plots } from "./Plots";
 
 import { createMeasureInteraction } from "../tools/interactions";
 import { LogApi } from "../model/LogApi";
+import { Log } from "../model/Log";
 import { Plot } from "../model/Plot";
 import { SeriesDescriptor } from "../model/SeriesDescriptor";
 import { Draw } from "ol/interaction";
@@ -59,6 +61,12 @@ interface State {
 
     // Showing the information dialog?
     isInformationDialogVisible: boolean;
+
+    // Log whose export dialog is shown, if any
+    exportLogName: string | null;
+
+    // Metadata of the available logs, by filename
+    logIndex: { [filename: string]: Log };
 }
 
 export class App extends React.Component<AppProps, State> {
@@ -87,6 +95,8 @@ export class App extends React.Component<AppProps, State> {
             isBusy: false,
             customAlert: null,
             isInformationDialogVisible: false,
+            exportLogName: null,
+            logIndex: {},
         };
 
         CustomAlert.setPresenter((props: CustomAlertProps | null) => {
@@ -237,6 +247,13 @@ export class App extends React.Component<AppProps, State> {
 
                 {log_selector}
 
+                {this.state.exportLogName != null ? (
+                    <ExportDialog
+                        logName={this.state.exportLogName}
+                        onClose={() => this.setState({ exportLogName: null })}
+                    />
+                ) : null}
+
                 {busyOverlay}
 
                 {this.state.customAlert}
@@ -280,7 +297,18 @@ export class App extends React.Component<AppProps, State> {
                     id="logListRow"
                     style={{ margin: "4pt" }}
                 >
-                    <a href={href}>{chosenLogName}</a>
+                    <a href={href} title="Download HDF5 file">
+                        {chosenLogName}
+                    </a>
+                    {this.state.logIndex[chosenLogName]?.minimal ? <MinimalBadge /> : null}
+                    {this.openFullLogButton(chosenLogName)}
+                    <button
+                        className="logRowButton"
+                        title="Choose streams to download"
+                        onClick={() => this.setState({ exportLogName: chosenLogName })}
+                    >
+                        Export...
+                    </button>
                     <Button
                         className="plotButton"
                         variant="text"
@@ -312,6 +340,42 @@ export class App extends React.Component<AppProps, State> {
                 {chosenLogsElements}
             </div>
         );
+    }
+
+    openFullLogButton(logName: string) {
+        const log = this.state.logIndex[logName];
+        if (!log?.minimal || log.pairedLog == null) {
+            return null;
+        }
+
+        const fullLogName = log.pairedLog;
+
+        return (
+            <button
+                className="logRowButton"
+                title="Open this mission's full log, offloaded from the bot"
+                onClick={() => {
+                    const logNames = this.state.chosenLogs.map((name) =>
+                        name == logName ? fullLogName : name,
+                    );
+                    this.didSelectLogs(Array.from(new Set(logNames)));
+                }}
+            >
+                Open full log
+            </button>
+        );
+    }
+
+    refreshLogIndex() {
+        LogApi.get_logs()
+            .then((response) => {
+                const logIndex: { [filename: string]: Log } = {};
+                for (const log of response.logs) {
+                    logIndex[log.filename] = log;
+                }
+                this.setState({ logIndex });
+            })
+            .catch((err) => console.error(err));
     }
 
     togglerLayerSwitcher() {
@@ -356,6 +420,8 @@ export class App extends React.Component<AppProps, State> {
 
     componentDidUpdate(prevProps: AppProps, prevState: State) {
         if (this.state.chosenLogs !== prevState.chosenLogs) {
+            this.refreshLogIndex();
+
             if (this.state.chosenLogs.length > 0) {
                 // Get map data
                 const getMapJob = LogApi.getMapData(this.state.chosenLogs).then(
@@ -459,7 +525,14 @@ export class App extends React.Component<AppProps, State> {
 
             LogApi.postConvertIfNeeded(logFilenames)
                 .then((response) => {
-                    if (response.done) {
+                    const errors = Object.entries(response.errors ?? {});
+                    if (errors.length > 0) {
+                        self.stopBusyIndicator();
+                        CustomAlert.presentAlert({
+                            title: "Conversion failed",
+                            text: errors.map(([name, error]) => `${name}: ${error}`).join("\n\n"),
+                        });
+                    } else if (response.done) {
                         self.stopBusyIndicator();
                         self.setState({ chosenLogs: logFilenames, plots: [] });
                     } else {
@@ -468,7 +541,7 @@ export class App extends React.Component<AppProps, State> {
                     }
                 })
                 .catch((err) => {
-                    CustomAlert.presentAlert({ text: err });
+                    CustomAlert.presentAlert({ text: String(err) });
                     self.stopBusyIndicator();
                 });
         }

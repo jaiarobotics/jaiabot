@@ -19,11 +19,11 @@ package jaiabot.protobuf;
 message Command
 {
     /*
-    Actual maximum size of message: 196 bytes / 1568 bits
+    Actual maximum size of message: 248 bytes / 1984 bits
         dccl.id head...........................8
         user head..............................0
-        body................................1556
-        padding to full byte...................4
+        body................................1970
+        padding to full byte...................6
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {
@@ -153,11 +153,11 @@ message CommandForHub
 message BotStatus
 {
     /*
-    Actual maximum size of message: 55 bytes / 440 bits
+    Actual maximum size of message: 61 bytes / 488 bits
         dccl.id head...........................8
         user head..............................0
-        body.................................426
-        padding to full byte...................6
+        body.................................478
+        padding to full byte...................2
     Allowed maximum size of message: 250 bytes / 2000 bits
     */
     option (dccl.msg) = {
@@ -393,6 +393,10 @@ message BotStatus
 
     optional string mission_name = 72
         [(dccl.field).omit = true];  // not sent, restored on Hub from map
+
+    // pending hubs first, so a hub can see its own entry however many have commanded
+    repeated DataOffloadHub data_offload_hub = 73
+        [(dccl.field).max_repeat = 7];
 
     oneof bot_type_status
     {

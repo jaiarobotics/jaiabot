@@ -46,5 +46,8 @@ ssh -o StrictHostKeyChecking=no "jaia@${CLOUDHUB}" \
     "/tmp/collect-fleet-logs.sh --fleet ${FLEET} --bots ${BOTS} --hubs ${HUBS} ${OUTPUT_DIR}/fleet-logs" || true
 
 rsync "${SSH_RSYNC[@]}" "jaia@${CLOUDHUB}:${OUTPUT_DIR}/" "${OUTPUT_DIR}/" || true
+# what the VirtualHubs' catch-up uploads brought to the CloudHub
+ssh -o StrictHostKeyChecking=no "jaia@${CLOUDHUB}" \
+    "ls -la --time-style=full-iso /var/log/jaiabot/bot_offload/" > "${OUTPUT_DIR}/cloudhub-bot-offload.txt" 2>&1 || true
 ssh -o StrictHostKeyChecking=no "jaia@${CLOUDHUB}" \
     "sudo journalctl -n 2000 --no-pager" > "${OUTPUT_DIR}/cloudhub-journal.txt" 2>&1 || true

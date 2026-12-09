@@ -21,6 +21,7 @@ except:
 bot_log_staging_dir=jaia_log_dir+ '/staging'
 bot_log_archive_dir=jaia_log_dir+ '/archive'
 hub_log_offload_dir=jaia_log_dir+ '/bot_offload'
+hub_log_minimal_dir=jaia_log_dir+ '/bot_minimal'
 
 jaia_templates_dir=os.path.normpath(os.path.dirname(os.path.realpath(__file__)) +  '/../../templates')
 config.checkdir(jaia_templates_dir)

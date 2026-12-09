@@ -518,6 +518,8 @@ jaiabot::apps::Fusion::Fusion() : ApplicationBase(5 * si::hertz)
             {
                 latest_bot_status_.clear_repeat_index();
             }
+
+            *latest_bot_status_.mutable_data_offload_hub() = report.data_offload_hub();
         });
 
     interprocess().subscribe<jaiabot::groups::raw_salinity>(

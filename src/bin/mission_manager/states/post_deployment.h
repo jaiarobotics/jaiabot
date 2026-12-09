@@ -35,7 +35,15 @@ struct PostDeployment : boost::statechart::state<PostDeployment, MissionManagerS
     // entry action
     PostDeployment(typename StateBase::my_context c) : StateBase(c) {}
     // exit action
-    ~PostDeployment() {}
+    ~PostDeployment()
+    {
+        if (dynamic_cast<const EvActivate*>(triggering_event()))
+        {
+            auto& machine = outermost_context();
+            machine.data_offload_hubs().fail_pending();
+            machine.archive_offloaded_data_if_ready();
+        }
+    }
 };
 #endif
 

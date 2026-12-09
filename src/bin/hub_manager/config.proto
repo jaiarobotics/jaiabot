@@ -84,6 +84,11 @@ message HubManager
     reserved 33, 34;
     optional bool use_localhost_for_data_offload = 35 [default = false];
     optional string ctd_offload_script = 36;
+    // each attempt waits this long for another hub's copy from the same bot to finish, then tries again
+    optional int32 data_offload_lock_wait_seconds = 120 [default = 30];
+    // this hub can reach a bot (for a full offload or a minimal log sync) for this long after it
+    // last connected to the bot's SSH port on the fleet's wireless network
+    optional int32 reach_freshness_seconds = 121 [default = 10];
 
     required string hub_gpsd_device = 40;  // gpsd device for hub itself
 
@@ -120,4 +125,47 @@ message HubManager
         51;  // when subscribing to managed bots, use these links, otherwise
              // wait for bots to subscribe first
     optional bool broadcast_bot_status = 52 [default = false];
+
+    // minimal logs synced from bots, and their upload to the CloudHub
+    optional string log_minimal_dir = 100
+        [default = "/var/log/jaiabot/bot_minimal"];
+    // a bot's minimal log is in <bot_log_dir>/<bot id>/minimal on the bot
+    optional string bot_log_dir = 101 [default = "/var/log/jaiabot/bot"];
+
+    message MinimalLogSync
+    {
+        optional bool enabled = 1 [default = true];
+        optional string script = 2 [default = "jaiahub-minimal-sync.sh"];
+        // a bot is synced again once this long has passed since its last try
+        optional int32 interval_seconds = 3 [default = 60];
+        // rsync --bwlimit: 1024-byte units per second
+        optional int32 bandwidth_limit_kib_per_second = 4 [default = 250];
+        // longest a single sync may run; a longer one carries on at the next try
+        optional int32 time_limit_seconds = 5 [default = 120];
+    }
+    optional MinimalLogSync minimal_log_sync = 102;
+
+    message CloudHubUpload
+    {
+        optional bool enabled = 1 [default = false];
+        optional string script = 2
+            [default = "jaiahub-dataoffload-cloudhub.sh"];
+        optional int32 bandwidth_limit_kib_per_second = 3 [default = 100];
+        // longest a single upload may run; a longer one carries on at the next chance
+        optional int32 time_limit_seconds = 4 [default = 300];
+        // wait after an upload fails, typically with the CloudHub out of reach
+        optional int32 retry_interval_seconds = 5 [default = 120];
+        // minimal logs go up after each sync, but no more often than this
+        optional int32 minimal_interval_seconds = 6 [default = 300];
+        // log_offload_dir goes up after each full offload, and this often in any case
+        optional int32 offload_interval_seconds = 7 [default = 3600];
+        optional string cloudhub_minimal_dir = 8
+            [default = "/var/log/jaiabot/bot_minimal"];
+        optional string cloudhub_offload_dir = 9
+            [default = "/var/log/jaiabot/bot_offload"];
+    }
+    optional CloudHubUpload cloudhub_upload = 103;
+    // what this hub still owes the CloudHub of a catch-up it asked for, kept across restarts
+    optional string cloudhub_catch_up_state_file = 104
+        [default = "/var/log/jaiabot/cloudhub_catch_up.txt"];
 }

@@ -46,6 +46,22 @@
         type: ed25519
       tags: read
 
+    - name: Look up the VirtualHubs' CloudHub VPN addresses
+      shell: /usr/bin/jaia_ip --query_type addr --node_type hub --node_id {{ item }} --ip_net cloudhub_vpn --fleet_id {{ cloud_env_vars.jaia_fleet_id }}
+      register: _virtualhub_cloudhub_vpn_addresses
+      loop: "{{ range(1, n_hubs|default(1)|int + 1) | list }}"
+
+    - name: Accept the VirtualHub key on the CloudHub, as field hubs' keys are, so the VirtualHubs can offload logs to it
+      blockinfile:
+        path: /etc/jaiabot/ssh/hub_authorized_keys
+        marker: "# {mark} ANSIBLE MANAGED BLOCK: VirtualHub key"
+        block: from="{{ virtualhub_addresses | join(',') }}" {{ lookup('file', virtualhub_ssh_pubkey_path) }}
+        create: yes
+        mode: '0644'
+      vars:
+        virtualhub_addresses: "{{ vpn_ipv6_addresses.hub.values() | list + _virtualhub_cloudhub_vpn_addresses.results | map(attribute='stdout') | list }}"
+      become: yes
+
     - name: Ensure the SSH config block is present for VirtualFleet login
       blockinfile:
         path: /home/jaia/.ssh/config

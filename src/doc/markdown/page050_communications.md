@@ -18,6 +18,8 @@ Not all fleets will have all communications links. The minimum for a functioning
 
 Depending on the fleet hardware configuration and deployment needs, one or more of these links can be enabled to be used simultaneously for operational communications (BotStatus, Command, etc.). For data offload, only the WIFI link is used.
 
+Data offload and the minimal log sync copy files with `rsync` over SSH to the bot's address on the fleet WiFi network, whatever the fleet's `jaia_comms_mode` is: an XBee-only fleet offloads and syncs as well as one with the WiFi link. The WiFi link (`LINK_WIFI`) only speeds up the start of a copy (see [Log offload and retention](page042_log_offload.md#reaching-a-bot)).
+
 Bot to Hub communications (and vice-versa) is based on the [intervehicle layer](https://goby.software/3.0/md_doc210_transporter.html#autotoc_md57) of the Goby3 middleware. This is a publish/subscribe model, with explicit messages sent to initiate actual communications over the radio link  (subscription forwarding).
 
 Each physical radio is interfaced with using a driver implemented from `goby::acomms::ModemDriverBase`:
@@ -281,5 +283,73 @@ jaia@bot3-fleet2:~$ sudo sed -i "1i nameserver $(jaia ip h1)" /etc/resolv.conf
 ```
 
 The fleet WiFi firewall rules allow this; the rules for any other network do not (see `jaia-update-ufw-rules.sh`), so the DNS server is not reachable when a hub is connected to a network other than its fleet's.
+
+## Minimal log sync and CloudHub upload
+
+Besides the full offload at the end of a mission, each hub copies every bot's minimal log (see [Logging](page040_logging.md)) over the fleet WiFi by itself, whenever it can reach the bot there, and can pass its logs on to the fleet's CloudHub. Where each copy lives and when it is deleted is described in [Log offload and retention](page042_log_offload.md).
+
+### Minimal log sync
+
+`jaiabot_hub_manager` runs `jaiahub-minimal-sync.sh`, which pulls the bot's `/var/log/jaiabot/bot/<bot id>/minimal/` into the hub's `/var/log/jaiabot/bot_minimal/` with `rsync --append-verify` over SSH. The hub pulls, as for the full offload, because the hub's SSH key is the one the bots trust. Only what the bot has written since the last sync crosses the link, including for the log that is still open, and the bot's files are only read, so their modification times (which the bot's seven-day purge counts from) do not change.
+
+A bot is synced when all of these hold:
+
+- this hub can reach the bot: a connection to the bot's SSH port on the fleet WiFi succeeded within the last `reach_freshness_seconds` (a field of `jaiabot_hub_manager`'s configuration, outside `minimal_log_sync`; see [Reaching a bot](page042_log_offload.md#reaching-a-bot));
+- no full offload is running or queued on this hub;
+- its last sync started at least `interval_seconds` ago.
+
+One sync runs at a time, taking the bots in turn. A full offload always goes first: a sync does not start while one is running or queued, and a running sync is stopped when one is queued (the next sync carries on from where it stopped). Any hub that can reach a bot syncs it, so each such hub ends up with its own copy. This works whatever the fleet's `jaia_comms_mode` is; where the WiFi link (`LINK_WIFI`) is configured, a status heard over it only makes the hub check the bot at once.
+
+The minimal log grows by about 14 MB per mission hour, about 4 KiB/s. The default bandwidth limit of 250 KiB/s is about 2 Mbit/s: a small share of the fleet WiFi, left for statuses and commands, that still catches up an hour's backlog in about a minute. A sync that reaches its time limit stops and carries on at the bot's next turn, so a hub meeting a bot with days of logs does not hold up the other bots.
+
+`HubStatus` reports, in `minimal_log_sync`, when this hub last finished a sync of each bot.
+
+### CloudHub upload
+
+A hub can also upload its logs to the fleet's CloudHub over the CloudHub VPN, using its own SSH key, which the CloudHub trusts as every node of the fleet does. This is off by default. Once turned on, the hub uploads by itself whenever the CloudHub can be reached, retrying every `retry_interval_seconds` while it cannot:
+
+1. Minimal logs, after each minimal sync (no more often than `minimal_interval_seconds`), to the CloudHub's `/var/log/jaiabot/bot_minimal/`. `rsync --append` sends only what is new, and a longer copy from another hub is never replaced by a shorter one. The CloudHub moves them on to its data bucket once they stop growing; see [Minimal logs on the CloudHub](page042_log_offload.md#minimal-logs-on-the-cloudhub).
+2. Then, at low priority, everything in `bot_offload/` (the full logs and other files from full offloads, and CTD profiles), after each full offload and every `offload_interval_seconds`, to the CloudHub's `/var/log/jaiabot/bot_offload/` (its data bucket). An interrupted file waits on the CloudHub's disk, hidden from the CloudHub's JDV, and resumes from where it stopped on the next upload. `.h5` conversions are not uploaded, as the CloudHub makes its own.
+
+The same log from two hubs has the same name and size, so the CloudHub keeps one copy. Uploads share the hub's one transfer at a time with the minimal syncs, which go first, and never run during a full offload. Each upload is limited to `time_limit_seconds` and carries on at the next chance, so a long upload does not hold up the minimal syncs for long. The CloudHub's own hub manager never uploads.
+
+`HubStatus` reports, in `cloudhub_upload`, when the last upload of each kind finished.
+
+An offload commanded from the CloudHub has every field hub that receives it upload, once, whatever of its `bot_minimal/` and `bot_offload/` the CloudHub lacks, with these same settings, even when `enabled` is `false`. This catch-up goes after the minimal syncs and before the uploads above; see [Offload from the CloudHub](page042_log_offload.md#offload-from-the-cloudhub).
+
+### Settings
+
+These are fields of `jaiabot_hub_manager`'s configuration. To change them on a hub, put the fields in `/etc/jaiabot/minimal_log_sync.pb.cfg` or `/etc/jaiabot/cloudhub_upload.pb.cfg` (without the enclosing braces) and restart `jaiabot_hub_manager`. For example, to turn on the CloudHub upload:
+
+```
+jaia@hub1-fleet2:~$ echo 'enabled: true' | sudo tee /etc/jaiabot/cloudhub_upload.pb.cfg
+jaia@hub1-fleet2:~$ sudo systemctl restart jaiabot_hub_manager
+```
+
+A file that does not parse stops `jaiabot_hub_manager` from starting, so check the service after changing one.
+
+`minimal_log_sync`:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Sync bots' minimal logs |
+| `interval_seconds` | 60 | Time from one sync of a bot to the next |
+| `bandwidth_limit_kib_per_second` | 250 | `rsync --bwlimit` |
+| `time_limit_seconds` | 120 | Longest a single sync runs |
+
+`cloudhub_upload`:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Upload to the CloudHub |
+| `bandwidth_limit_kib_per_second` | 100 | `rsync --bwlimit` (about 0.8 Mbit/s, for a cellular uplink) |
+| `time_limit_seconds` | 300 | Longest a single upload runs |
+| `retry_interval_seconds` | 120 | Wait after a failed upload |
+| `minimal_interval_seconds` | 300 | Shortest time between minimal log uploads |
+| `offload_interval_seconds` | 3600 | How often `bot_offload/` is checked for files to upload, besides after each full offload |
+| `cloudhub_minimal_dir` | `/var/log/jaiabot/bot_minimal` | Where minimal logs go on the CloudHub, which moves them on to S3 |
+| `cloudhub_offload_dir` | `/var/log/jaiabot/bot_offload` | Where full logs go on the CloudHub |
+
+In simulation, the sync copies from the simulated bot's log directory on the same machine, as the full offload does (`use_localhost_for_data_offload`).
 
 *This documentation partially produced by LLM AI*

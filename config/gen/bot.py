@@ -303,7 +303,8 @@ elif common.app == 'goby_logger':
                                      interprocess_block = interprocess_common,
                                      goby_logger_dir=log_file_dir,
                                      goby_logger_group_regex=logger.group_regex,
-                                     log_on_startup='true'))
+                                     log_on_startup='true',
+                                     secondary_log_block=common.bot.minimal_log(log_file_dir)))
 elif common.app == 'goby_liaison':
     liaison_port=30000
     if is_simulation():

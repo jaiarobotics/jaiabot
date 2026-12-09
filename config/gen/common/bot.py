@@ -1,7 +1,14 @@
+import os
+import sys
+from pathlib import Path
+from string import Template
+
 from common import is_simulation
 from common import config
 import common.comms
 import common.udp
+
+MINIMAL_LOG_OVERRIDE = '/etc/jaiabot/goby_logger_minimal.pb.cfg'
 
 def bot_id_to_node_id(bot_id):
     return bot_id+common.comms.hub_node_id+1
@@ -86,3 +93,31 @@ def fluorometer_coefficients():
 
 def fluorometer_coefficients_2():
     return config.read_pb_cfg_block('/etc/jaiabot/fluorometer_coefficients_2.pb.cfg', 'fluorometer_coefficients')
+
+def _logger_config_error(text):
+    try:
+        from google.protobuf import text_format
+        from goby.zeromq.protobuf.logger_config_pb2 import LoggerConfig
+    except ImportError:
+        return None
+    try:
+        text_format.Parse(text, LoggerConfig())
+    except text_format.ParseError as e:
+        return str(e)
+    return None
+
+# A syntax error here would stop goby_logger and with it the full log, so an override that
+# doesn't parse leaves the minimal log out instead.
+def minimal_log(log_dir, override=MINIMAL_LOG_OVERRIDE):
+    minimal_log_dir = os.path.join(log_dir, 'minimal')
+    override = Path(override)
+    if override.is_file():
+        text = Template(override.read_text()).safe_substitute(minimal_log_dir=minimal_log_dir)
+        error = _logger_config_error(text)
+        if error:
+            sys.stderr.write(f'Warning: {override} is not valid, so the minimal log is disabled: {error}\n')
+            return ''
+    else:
+        text = Template(Path(common.jaia_templates_dir, 'bot', 'goby_logger_minimal.pb.cfg.in').read_text()).safe_substitute(minimal_log_dir=minimal_log_dir)
+    Path(minimal_log_dir).mkdir(parents=True, exist_ok=True)
+    return text

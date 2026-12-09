@@ -27,6 +27,7 @@ DIVE = 'DIVE'
 TASK_TYPES = ('NONE', DIVE)
 # a reset hub can catch up within seconds, so the check looks for its empty store this often
 RESET_POLL_INTERVAL = 1.0
+MARKER_PREFIX = 'jaia-sea-trial-marker-'
 
 DAY_US = 86_400 * 1_000_000
 # DCCL rounds a radio copy's time to the second
@@ -89,6 +90,9 @@ class SeaTrial:
         self.fleet_hub = args.hub_id
         self.routing_errors = {}
         self.hub2hub_results = []
+        # (where, file name) of each file placed in a hub's offload directory for the CloudHub
+        self.markers = []
+        self.cloudhub_results = []
 
     @property
     def joined(self):
@@ -552,10 +556,103 @@ class SeaTrial:
             listing.append((float(stamp), name))
         return listing
 
+    def place_markers(self):
+        """A file in each hub's offload directory before the mission. The hubs have no reason
+        to send it on but the catch-up the CloudHub's offload command asks of each of them."""
+        if not self.args.cloudhub_offload_dir:
+            return
+        run_id = time.strftime('%Y%m%dT%H%M%S')
+        for index, host in enumerate(self.args.offload_host or [''], 1):
+            name = f'{MARKER_PREFIX}{run_id}-{index}.txt'
+            where = (f'{host}:' if host else '') + self.args.offload_dir
+            path = os.path.join(self.args.offload_dir, name)
+            text = f'placed by the sea trial in {where}\n'
+            try:
+                if host:
+                    write = f'printf %s {shlex.quote(text)} > {shlex.quote(path)}'
+                    done = subprocess.run(['ssh', '-o', 'StrictHostKeyChecking=no', host, write],
+                                          capture_output=True, text=True)
+                    if done.returncode != 0:
+                        raise OSError(done.stderr.strip()[:200])
+                else:
+                    with open(path, 'w') as f:
+                        f.write(text)
+            except OSError as e:
+                self.cloudhub_results.append(checks.Check(
+                    checks.OFFLOAD, f'the file placed in {where} reached the CloudHub', False,
+                    f'could not place it: {e}'))
+                continue
+            log(f'placed {name} in {where}')
+            self.markers.append((where, name))
+
+    def cloudhub_listing(self):
+        try:
+            return set(os.listdir(self.args.cloudhub_offload_dir))
+        except OSError as e:
+            log(f'could not read {self.args.cloudhub_offload_dir}: {e}')
+            return set()
+
+    def catch_up_progress(self):
+        parts = []
+        for hub in api.hub_statuses(self.last_status):
+            catch_up = hub.get('cloudhub_catch_up')
+            if catch_up:
+                parts.append(f'hub {hub.get("hub_id")} {catch_up.get("state")}, '
+                             f'{catch_up.get("megabytes_left", "?")} MB left'
+                             + (f' ({catch_up["failure_reason"]})'
+                                if 'failure_reason' in catch_up else ''))
+        return '; '.join(parts) or 'no catch-up reported'
+
+    def check_cloudhub_copy(self, bots):
+        """Every log the hubs offloaded, and every file placed before the mission, reaches the
+        CloudHub: the hub each offload was handed to sends the logs it pulled, and every hub
+        then sends whatever else the CloudHub lacks."""
+        if not self.args.cloudhub_offload_dir:
+            return
+        offloaded = self.offloaded_logs(bots) or {}
+        expected = {bot_id: sorted(name for name in offloaded.get(bot_id, [])
+                                   if name.endswith('.goby'))
+                    for bot_id in bots}
+        wanted = {name for names in expected.values() for name in names}
+        wanted |= {name for _, name in self.markers}
+
+        def arrived():
+            self.poll()
+            return wanted <= self.cloudhub_listing()
+
+        if wanted:
+            try:
+                wait_for(arrived, self.args.cloudhub_upload_timeout,
+                         f'{len(wanted)} files to reach {self.args.cloudhub_offload_dir}',
+                         self.args.poll_interval, progress=self.catch_up_progress,
+                         report_every=max(self.args.poll_interval, 30))
+            except TrialFailure as e:
+                log(str(e))
+        listing = self.cloudhub_listing()
+
+        for bot_id in bots:
+            names = expected[bot_id]
+            missing = [name for name in names if name not in listing]
+            if not names:
+                detail = 'no offloaded log on a hub to look for'
+            elif missing:
+                detail = f'{len(missing)} of {len(names)} missing: {", ".join(missing[:3])}'
+            else:
+                detail = f'all {len(names)} there'
+            self.cloudhub_results.append(checks.Check(
+                checks.OFFLOAD, f"bot {bot_id}'s offloaded logs reached the CloudHub",
+                bool(names) and not missing, detail))
+        for where, name in self.markers:
+            arrived_ = name in listing
+            self.cloudhub_results.append(checks.Check(
+                checks.OFFLOAD, f'the file placed in {where} reached the CloudHub', arrived_,
+                'there' if arrived_ else f'{name} is not in {self.args.cloudhub_offload_dir}'))
+
     def offloaded_logs(self, bots):
         """The log files the hubs ended up holding, which is what an offload leaves
         behind; the DATA_OFFLOAD state can pass between two polls. Where several hubs
-        hear a bot, each offloads it, and the logs land on whichever one finishes first."""
+        hear a bot, the logs land on the one that pulled them: the commanding hub, or the
+        one the CloudHub handed the offload to."""
         if not self.args.offload_dir:
             log('no --offload-dir given, so the offload tier judges by state alone')
             return None
@@ -615,6 +712,7 @@ class SeaTrial:
                                            self.goals_by_bot, self.args.position_tolerance)
         results += checks.offload_checks(self.observations, bots,
                                          self.offloaded_logs(bots))
+        results += self.cloudhub_results
         # a hub's own status is the only one carrying its offload queue
         for hub_id, observations in self.hub_observations.items():
             if hub_id != self.args.hub_id:
@@ -720,8 +818,20 @@ def parse_args(argv):
                         help="the hub's bot_offload directory, when the trial runs "
                              "somewhere that can see it (usually the hub itself); "
                              "without it the offload tier cannot check that logs arrived")
+    parser.add_argument('--cloudhub-offload-dir', default='',
+                        help="the CloudHub's bot_offload directory, where this trial runs on "
+                             "the CloudHub; with --offload-dir, checks that the hubs' "
+                             "offloaded logs, and a file placed in each --offload-host's "
+                             "offload directory before the mission, reach it")
+    parser.add_argument('--cloudhub-upload-timeout', type=float, default=1800.0, metavar='S',
+                        help='how long the hubs have to upload to the CloudHub after the '
+                             'offload; not divided by --warp, as the upload is limited by '
+                             'bandwidth (default: %(default)s)')
     parser.add_argument('--output-dir', default='.', help='where junit.xml and summary.json go')
     args = parser.parse_args(argv)
+
+    if args.cloudhub_offload_dir and not args.offload_dir:
+        parser.error('--cloudhub-offload-dir needs --offload-dir')
 
     if args.goals > mission.MAX_GOALS:
         parser.error(f'--goals may be at most {mission.MAX_GOALS}')
@@ -746,6 +856,7 @@ def main(argv):
         bots = trial.wait_for_fleet()
         trial.join_hubs(bots)
         trial.set_hub_location()
+        trial.place_markers()
         trial.send_missions(bots)
         trial.check_active_missions('once sent', while_underway=True)
         trial.check_catch_up()
@@ -753,6 +864,7 @@ def main(argv):
         trial.offload(bots)
         trial.check_control()
         trial.check_active_missions('after the offload')
+        trial.check_cloudhub_copy(bots)
         results = trial.evaluate(bots, trial.collect(bots))
         trial.export()
     except (TrialFailure, api.ApiError) as e:

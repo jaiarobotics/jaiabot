@@ -24,6 +24,8 @@ set(scripts_to_install
   data-offload/jaiabot-predataoffload.sh
   data-offload/jaiabot-postdataoffload.sh
   data-offload/jaiahub-dataoffload-cloudhub.sh
+  data-offload/jaiahub-minimal-sync.sh
+  data-offload/jaia-cloudhub-minimal-to-s3.sh
   # Firmware scripts
   firmware/jaia-firm-backup-date.sh
   firmware/jaia-firm-arduino-flash.sh

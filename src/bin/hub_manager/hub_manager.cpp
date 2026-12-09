@@ -47,9 +47,12 @@
 #include "jaiabot/comms/comms.h"
 #include "jaiabot/comms/dccl_time.h"
 #include "jaiabot/comms/mission_plan_fragments.h"
+#include "jaiabot/data_offload/pull_trigger.h"
 #include "jaiabot/groups.h"
 #include "jaiabot/health/health.h"
 #include "jaiabot/hub/active_mission_plans.h"
+#include "jaiabot/hub/bot_reachability.h"
+#include "jaiabot/hub/cloudhub_hand_off.h"
 #include "jaiabot/hub/command_comms_result.h"
 #include "jaiabot/hub/latest_status_times.h"
 #include "jaiabot/hub/mission_name.h"
@@ -61,6 +64,8 @@
 #include "jaiabot/messages/link.pb.h"
 #include "jaiabot/messages/mission.pb.h"
 #include "jaiabot/utils/ip.h"
+#include "log_transfers.h"
+#include "reach_checks.h"
 
 using goby::glog;
 namespace si = boost::units::si;
@@ -123,6 +128,11 @@ class HubManager : public ApplicationBase
     }
 
     void start_dataoffload(int bot_id);
+    bool offload_busy(int bot_id) const;
+    void start_reach_checks();
+    void handle_reach_results();
+    void populate_reached_bots();
+    void populate_cloudhub_hand_offs();
 
     template <const goby::middleware::Group& hub2hub_group, typename Message>
     void publish_to_other_hubs(Message* message)
@@ -213,15 +223,34 @@ class HubManager : public ApplicationBase
                                                   boost::units::si::seconds};
 
     // data offload
-    // track bot going into DataOffload state, from the statuses this hub hears itself
-    std::map<int, protobuf::MissionState> latest_bot_mission_state_;
+    jaiabot::data_offload::PullTrigger offload_trigger_{cfg().hub_id(), std::chrono::seconds(60)};
     std::deque<int> bots_pending_data_offload_;
     std::unique_ptr<std::thread> offload_thread_;
     int current_offload_bot_id_{0};
     // used by offload_thread_
     std::atomic<bool> offload_success_{false};
+    std::atomic<bool> offload_lock_busy_{false};
+    std::atomic<bool> offload_waiting_for_other_hub_{false};
     std::atomic<bool> offload_complete_{false};
     std::atomic<uint32_t> data_offload_percentage_{0};
+    // the files of log_offload_dir the pull created or changed
+    std::vector<std::string> offload_delivered_files_;
+
+    LogTransfers log_transfers_{cfg()};
+
+    const bool is_cloudhub_{cfg().hub_id() == jaiabot::ip::cloudhub_id};
+    jaiabot::hub::CloudHubHandOff cloudhub_hand_off_;
+
+    jaiabot::hub::BotReachability reach_{
+        [this]()
+        {
+            jaiabot::hub::BotReachability::Config reach_cfg;
+            reach_cfg.freshness = std::chrono::seconds(cfg().reach_freshness_seconds());
+            reach_cfg.always_reachable = cfg().use_localhost_for_data_offload();
+            return reach_cfg;
+        }()};
+    static constexpr int ssh_port_{22};
+    ReachChecks reach_checks_{ssh_port_, std::chrono::seconds(1)};
 
     // map GPSD device name to contact ID
     struct Contact
@@ -943,6 +972,10 @@ void jaiabot::apps::HubManager::handle_hub2hub_command(
 
             handle_command(remote_command, true);
 
+            if (auto request =
+                    jaiabot::hub::cloudhub_offload_request(hub2hub_command, cfg().hub_id()))
+                log_transfers_.catch_up_requested(request->bot_id, request->chosen_here);
+
             remote_command.set_from_hub_id(hub2hub_command.hub_id());
             interprocess().publish<jaiabot::groups::remote_hub_command>(remote_command);
 
@@ -985,7 +1018,11 @@ void jaiabot::apps::HubManager::handle_hub2hub_status(
         {
             const auto& hub_status = hub2hub_status.hub_status();
             if (latest_hub_status_times_.accept(hub_status.hub_id(), hub_status.time(), true))
+            {
+                if (is_cloudhub_)
+                    cloudhub_hand_off_.on_hub_status(hub_status, std::chrono::steady_clock::now());
                 interprocess().publish<jaiabot::groups::hub_status>(hub_status);
+            }
             else
                 glog.is_debug1() && glog << group("hub2hub") << "Ignoring hub "
                                          << hub_status.hub_id()
@@ -1019,6 +1056,8 @@ void jaiabot::apps::HubManager::loop()
 
     latest_hub_status_.set_time_with_units(goby::time::SystemClock::now<goby::time::MicroTime>());
 
+    handle_reach_results();
+
     // Start the next offload before reporting, so the queue isn't missing from a status between bots
     if (!offload_thread_ && !bots_pending_data_offload_.empty())
     {
@@ -1036,9 +1075,21 @@ void jaiabot::apps::HubManager::loop()
             latest_hub_status_.mutable_bot_offload()->add_bots_pending(bot_id);
         }
 
-        if (offload_complete_)
+        if (offload_complete_ && offload_lock_busy_)
         {
             offload_thread_->join();
+            glog.is_verbose() && glog << group("main") << "Bot " << current_offload_bot_id_
+                                      << " is still being copied by another hub; will try again"
+                                      << std::endl;
+            offload_trigger_.lock_busy(current_offload_bot_id_);
+            offload_thread_.reset();
+        }
+        else if (offload_complete_)
+        {
+            offload_thread_->join();
+            offload_trigger_.reported(current_offload_bot_id_, std::chrono::steady_clock::now());
+            log_transfers_.catch_up_pull_finished(current_offload_bot_id_, offload_success_,
+                                                  offload_delivered_files_);
             protobuf::Command command;
             command.set_bot_id(current_offload_bot_id_);
             // JCC sends timestamps unwarped, so do the same to avoid sending "newer" timestamp than future JCC command
@@ -1059,6 +1110,16 @@ void jaiabot::apps::HubManager::loop()
         }
     }
 
+    const auto steady_now = std::chrono::steady_clock::now();
+    log_transfers_.poll(offload_thread_ || !bots_pending_data_offload_.empty(),
+                        [this, steady_now](int bot_id)
+                        { return reach_.reachable(bot_id, steady_now); });
+    log_transfers_.populate(latest_hub_status_);
+    start_reach_checks();
+    populate_reached_bots();
+    if (is_cloudhub_)
+        populate_cloudhub_hand_offs();
+
     if (last_health_report_time_ + std::chrono::seconds(cfg().health_report_timeout_seconds()) <
         goby::time::SteadyClock::now())
     {
@@ -1078,6 +1139,16 @@ void jaiabot::apps::HubManager::loop()
 
     latest_hub_status_.clear_active_link();
     for (auto link : active_links_) { latest_hub_status_.add_active_link(link); }
+
+    latest_hub_status_.clear_bot_offload_waiting_to_reach();
+    for (int bot_id : offload_trigger_.waiting_to_reach())
+        latest_hub_status_.add_bot_offload_waiting_to_reach(bot_id);
+    latest_hub_status_.clear_bot_offload_waiting_for_other_hub();
+    std::set<int> waiting_for_other_hub = offload_trigger_.waiting_for_other_hub();
+    if (offload_thread_ && offload_waiting_for_other_hub_)
+        waiting_for_other_hub.insert(current_offload_bot_id_);
+    for (int bot_id : waiting_for_other_hub)
+        latest_hub_status_.add_bot_offload_waiting_for_other_hub(bot_id);
 
     if (latest_hub_status_.IsInitialized())
     {
@@ -1160,6 +1231,14 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
         bot_status_link_last_received_[dccl_nav.bot_id()][dccl_nav.link()] =
             goby::time::SystemClock::now<goby::time::MicroTime>();
 
+    reach_.add_bot(dccl_nav.bot_id());
+    log_transfers_.add_bot(dccl_nav.bot_id());
+    if (!from_other_hub && dccl_nav.has_link() && dccl_nav.link() == protobuf::LINK_WIFI)
+    {
+        reach_.check_soon(dccl_nav.bot_id());
+        start_reach_checks();
+    }
+
     if (prev_times.count(dccl_nav.time()))
     {
         glog.is_debug1() && glog << group("bot_status") << "Repeat Bot Status received on link: "
@@ -1234,24 +1313,32 @@ void jaiabot::apps::HubManager::handle_bot_nav(jaiabot::protobuf::BotStatus dccl
     if (dccl_nav.has_sensor_depth())
         node_status.mutable_global_fix()->set_depth_with_units(dccl_nav.sensor_depth_with_units());
 
-    // check for data offload
-    // Only the hub that hears the bot itself can reach it to offload; another hub's attempt would
-    // fail and tell the bot so, even when this one succeeds
-    if (!from_other_hub)
+    // pull the bot's logs only if it lists this hub as a commanding hub still to copy them
     {
-        auto previous_mission_state = latest_bot_mission_state_.count(dccl_nav.bot_id())
-                                          ? latest_bot_mission_state_.at(dccl_nav.bot_id())
-                                          : protobuf::PRE_DEPLOYMENT__STARTING_UP;
-
-        if (dccl_nav.mission_state() == protobuf::POST_DEPLOYMENT__DATA_OFFLOAD &&
-            previous_mission_state != protobuf::POST_DEPLOYMENT__DATA_OFFLOAD)
+        const int bot_id = dccl_nav.bot_id();
+        const auto now = std::chrono::steady_clock::now();
+        if (offload_trigger_.on_status(bot_id, dccl_nav.data_offload_hub(),
+                                       reach_.reachable(bot_id, now), offload_busy(bot_id), now))
         {
-            glog.is_debug1() && glog << group("main") << "Queuing offload for bot "
-                                     << dccl_nav.bot_id() << std::endl;
-            bots_pending_data_offload_.push_back(dccl_nav.bot_id());
+            glog.is_debug1() && glog << group("main") << "Queuing offload for bot " << bot_id
+                                     << std::endl;
+            bots_pending_data_offload_.push_back(bot_id);
+        }
+        else if (offload_trigger_.waiting_to_reach().count(bot_id))
+        {
+            start_reach_checks();
         }
 
-        latest_bot_mission_state_[dccl_nav.bot_id()] = dccl_nav.mission_state();
+        const auto& hubs = dccl_nav.data_offload_hub();
+        const bool pending_here =
+            std::any_of(hubs.begin(), hubs.end(),
+                        [this](const protobuf::DataOffloadHub& hub)
+                        {
+                            return static_cast<int>(hub.hub_id()) == cfg().hub_id() &&
+                                   hub.result() == protobuf::DataOffloadHub::PENDING;
+                        });
+        if (!pending_here && !offload_busy(bot_id))
+            log_transfers_.catch_up_pull_not_pending(bot_id);
     }
 
     if (rewarped_dccl_nav_time > known_bots_[dccl_nav.bot_id()])
@@ -1507,7 +1594,30 @@ void jaiabot::apps::HubManager::handle_command(const jaiabot::protobuf::Command&
     }
 
     auto command = input_command;
-    command.set_from_hub_id(cfg().hub_id());
+    // a relayed command keeps the hub it came from, so the bot knows which hub asked
+    if (!from_other_hub || !command.has_from_hub_id())
+        command.set_from_hub_id(cfg().hub_id());
+
+    // the CloudHub can't reach a bot to pull its logs, so one field hub does it for its operator
+    if (is_cloudhub_ && !from_other_hub && jaiabot::hub::is_offload_command(command))
+    {
+        const auto via = cloudhub_hand_off_.choose(command.bot_id());
+        cloudhub_hand_off_.record(command.bot_id(), via,
+                                  goby::time::SystemClock::now<goby::time::MicroTime>().value());
+        if (!via)
+        {
+            glog.is_warn() && glog << group("main") << "Not sending "
+                                   << Command::CommandType_Name(command.type()) << " for bot "
+                                   << command.bot_id() << ": no hub can reach bot "
+                                   << command.bot_id() << std::endl;
+            return;
+        }
+        glog.is_verbose() && glog << group("main") << "Handing "
+                                  << Command::CommandType_Name(command.type()) << " for bot "
+                                  << command.bot_id() << " to hub " << *via
+                                  << ", which most recently reached it" << std::endl;
+        command.set_from_hub_id(*via);
+    }
     if (command.plan().has_mission_name())
         command.mutable_plan()->set_mission_name(
             jaiabot::hub::fit_mission_name(command.plan().mission_name()));
@@ -1666,6 +1776,90 @@ void jaiabot::apps::HubManager::handle_hardware_status(
     *latest_hub_status_.mutable_linux_hardware_status() = linux_hardware_status;
 }
 
+bool jaiabot::apps::HubManager::offload_busy(int bot_id) const
+{
+    return (offload_thread_ && current_offload_bot_id_ == bot_id) ||
+           std::count(bots_pending_data_offload_.begin(), bots_pending_data_offload_.end(), bot_id);
+}
+
+void jaiabot::apps::HubManager::start_reach_checks()
+{
+    std::set<int> work_waiting = log_transfers_.syncs_due();
+    work_waiting.insert(offload_trigger_.waiting_to_reach().begin(),
+                        offload_trigger_.waiting_to_reach().end());
+
+    const auto now = std::chrono::steady_clock::now();
+    for (int bot_id : reach_.start_checks(now, work_waiting))
+    {
+        try
+        {
+            reach_checks_.start(bot_id,
+                                jaiabot::ip::addr(cfg().fleet_id(), jaiabot::ip::Network::wlan,
+                                                  jaiabot::ip::NodeType::bot, bot_id));
+        }
+        catch (const std::exception& e)
+        {
+            glog.is_debug1() && glog << group("main") << "Cannot check whether bot " << bot_id
+                                     << " can be reached: " << e.what() << std::endl;
+            reach_.finished(bot_id, false, now);
+        }
+    }
+}
+
+void jaiabot::apps::HubManager::handle_reach_results()
+{
+    const auto now = std::chrono::steady_clock::now();
+    for (const auto& result : reach_checks_.take_results())
+    {
+        glog.is_debug2() && glog << group("main") << "Bot " << result.bot_id
+                                 << (result.reached ? " can" : " cannot") << " be reached"
+                                 << std::endl;
+        reach_.finished(result.bot_id, result.reached, now);
+        if (result.reached &&
+            offload_trigger_.on_reachable(result.bot_id, offload_busy(result.bot_id)))
+        {
+            glog.is_debug1() && glog << group("main") << "Queuing offload for bot " << result.bot_id
+                                     << std::endl;
+            bots_pending_data_offload_.push_back(result.bot_id);
+        }
+    }
+}
+
+void jaiabot::apps::HubManager::populate_reached_bots()
+{
+    using Seconds = std::chrono::seconds;
+    constexpr Seconds max_age{86400};
+    constexpr int max_bots{30};
+
+    std::vector<std::pair<Seconds, int>> by_age;
+    for (const auto& [bot_id, age] : reach_.last_reached(std::chrono::steady_clock::now()))
+        by_age.emplace_back(std::min(std::chrono::duration_cast<Seconds>(age), max_age), bot_id);
+    std::sort(by_age.begin(), by_age.end());
+    if (by_age.size() > max_bots)
+        by_age.resize(max_bots);
+
+    latest_hub_status_.clear_reached_bot();
+    for (const auto& [age, bot_id] : by_age)
+    {
+        auto* reached = latest_hub_status_.add_reached_bot();
+        reached->set_bot_id(bot_id);
+        reached->set_last_reached_age(age.count());
+    }
+}
+
+void jaiabot::apps::HubManager::populate_cloudhub_hand_offs()
+{
+    latest_hub_status_.clear_cloudhub_hand_off();
+    for (const auto& [bot_id, hand_off] : cloudhub_hand_off_.hand_offs())
+    {
+        auto* status = latest_hub_status_.add_cloudhub_hand_off();
+        status->set_bot_id(bot_id);
+        if (hand_off.hub_id)
+            status->set_hub_id(*hand_off.hub_id);
+        status->set_time(hand_off.time);
+    }
+}
+
 void jaiabot::apps::HubManager::start_dataoffload(int bot_id)
 {
     glog.is_verbose() && glog << group("main") << "Starting offload for bot " << bot_id
@@ -1679,17 +1873,23 @@ void jaiabot::apps::HubManager::start_dataoffload(int bot_id)
         bot_ip = "127.0.0.1";
 
     std::string offload_command = cfg().data_offload_script() + " " + cfg().log_staging_dir() +
-                                  " " + cfg().log_offload_dir() + " " + bot_ip + " 2>&1";
+                                  " " + cfg().log_offload_dir() + " " + bot_ip + " " +
+                                  std::to_string(cfg().data_offload_lock_wait_seconds()) + " 2>&1";
 
     // Reset before the thread starts, as loop() checks offload_complete_ as soon as it exists
     offload_complete_ = false;
     offload_success_ = false;
+    offload_lock_busy_ = false;
+    offload_waiting_for_other_hub_ = false;
     data_offload_percentage_ = 0;
+    offload_delivered_files_.clear();
 
     auto offload_func = [this, offload_command]()
     {
         glog.is_debug1() && glog << group("main") << "Offloading data with command: ["
                                  << offload_command << "]" << std::endl;
+
+        const auto before = list_files(cfg().log_offload_dir());
 
         FILE* pipe = popen(offload_command.c_str(), "r");
         if (!pipe)
@@ -1707,6 +1907,12 @@ void jaiabot::apps::HubManager::start_dataoffload(int bot_id)
                 glog.is_debug1() && glog << std::string(buffer.begin(), buffer.begin() + bytes_read)
                                          << std::flush;
                 stdout.append(buffer.begin(), buffer.begin() + bytes_read);
+
+                const auto waiting = stdout.rfind(jaiabot::data_offload::lock_waiting_marker);
+                const auto copying = stdout.rfind(jaiabot::data_offload::lock_acquired_marker);
+                offload_waiting_for_other_hub_ =
+                    waiting != std::string::npos &&
+                    (copying == std::string::npos || waiting > copying);
 
                 // Check if the line contains progress information
                 std::string percent_complete_str = "";
@@ -1749,7 +1955,13 @@ void jaiabot::apps::HubManager::start_dataoffload(int bot_id)
                     {
                         int exit_status = WEXITSTATUS(status);
                         if (exit_status == 0)
+                        {
+                            offload_delivered_files_ = jaiabot::hub::changed_files(
+                                before, list_files(cfg().log_offload_dir()));
                             offload_success_ = true;
+                        }
+                        else if (exit_status == jaiabot::data_offload::lock_busy_exit_code)
+                            offload_lock_busy_ = true;
                         else
                             glog.is_warn() &&
                                 glog << group("main")

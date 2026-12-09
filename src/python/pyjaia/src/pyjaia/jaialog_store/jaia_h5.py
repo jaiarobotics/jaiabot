@@ -19,6 +19,7 @@ from jaiabot.messages.metadata_pb2 import *
 # Jaia packages
 from . import objects
 from . import path_descriptors
+from .log_conversion import convert_goby_to_h5
 
 
 l = logging.getLogger('jaia_h5')
@@ -81,10 +82,7 @@ class JaiaH5FileSet:
                 # Otherwise convert
                 gobyPath = h5Path.with_suffix('.goby')
                 if gobyPath.is_file():
-                    # convert goby file to h5 file
-                    cmd = f'nice -n 10 goby log convert --input_file {gobyPath} --output_file {h5Path} --format HDF5'
-                    l.info(cmd)
-                    os.system(cmd)
+                    convert_goby_to_h5(gobyPath, h5Path)
                 else:
                     # Can't find goby file, so exception
                     l.error(f'Cannot find "{h5Path}" or "{gobyPath}"')
@@ -324,9 +322,13 @@ class JaiaH5FileSet:
             invalid_values = path_descriptor.invalid_values
 
             series = Series()
+            in_any_log = False
 
             for log in self.h5Files:
                 l.info(f'  Loading from: {log.log.filename}')
+                if path not in log.log:
+                    continue
+                in_any_log = True
                 try:
                     new_series = log.read_series(path=path, scheme=1, invalid_values=invalid_values)
                     series = series.extend(new_series)
@@ -350,6 +352,7 @@ class JaiaH5FileSet:
                 'series_y': series.y_values,
                 'hovertext_map': series.hovertext_map,
                 'hovertext': series.hovertext,
+                'missing': not in_any_log,
             })
 
         return series_list

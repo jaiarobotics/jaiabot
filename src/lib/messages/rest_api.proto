@@ -98,6 +98,9 @@ message CommandResult
 {
     required bool command_sent = 1
         [(jaia.field).rest_api.presence = GUARANTEED];
+    optional string details = 2 [(jaia.field).rest_api = {
+        doc: "Why the command was not sent to some of the bots asked for, which are left out of target.bots"
+    }];
 }
 
 message TaskPacketInclude {

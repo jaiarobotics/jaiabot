@@ -491,6 +491,11 @@ common_macros['moos_sim_file'] = '/tmp/jaiabot_sim_${jaia_bot_id}.moos'
 common_macros['runs_when'] = Mode.BOTH
 # unless otherwise specified, apps run on CloudHub
 common_macros['runs_on_cloudhub'] = True
+common_macros['runs_only_on_cloudhub'] = False
+
+hub_minimal_dir = '/var/log/jaiabot/bot_minimal'
+cloudhub_s3_mount = '/var/log/jaiabot/bot_offload'
+cloudhub_minimal_s3_dir = cloudhub_s3_mount + '/bot_minimal'
 
 try:
     common_macros['user'] = os.getlogin()
@@ -623,7 +628,20 @@ jaiabot_apps = [
      'description': 'jaiabot_data_vision visualize log data',
      'template': 'jaiabot_data_vision.service.in',
      'error_on_fail': 'ERROR__FAILED__JAIABOT_DATA_VISION',
+     # a CloudHub keeps minimal logs in S3, its own disk only staging them
+     'minimal_log_dir': cloudhub_minimal_s3_dir if is_cloudhub else hub_minimal_dir,
      'runs_on': [Type.HUB]},
+    {'exe': 'jaia-cloudhub-minimal-to-s3.sh',
+     'service': 'jaiabot_cloudhub_minimal_to_s3',
+     'description': 'Move minimal logs uploaded by hubs to S3',
+     'template': 'cloudhub-minimal-to-s3.service.in',
+     'staging_dir': hub_minimal_dir,
+     's3_dir': cloudhub_minimal_s3_dir,
+     's3_mount': cloudhub_s3_mount,
+     'idle_seconds': 600,
+     'interval_seconds': 300,
+     'runs_on': [Type.HUB],
+     'runs_only_on_cloudhub': True},
     {'service': 'jcc.conf',
      'template': 'jcc.conf.in',
      # A CloudHub's Caddy holds port 80 and proxies to Apache on 8080
@@ -946,7 +964,7 @@ jaia_firmware = [
 # check if the app is run on this type (bot/hub) and at this time (runtime/simulation)
 def is_app_run(app):
     macros={**common_macros, **app}
-    return (Type.BOTH in macros['runs_on'] or jaia_type in macros['runs_on'] or jaia_bot_type in macros['runs_on']) and (macros['runs_when'] == Mode.BOTH or macros['runs_when'] == jaia_mode) and (not is_cloudhub or macros['runs_on_cloudhub'])
+    return (Type.BOTH in macros['runs_on'] or jaia_type in macros['runs_on'] or jaia_bot_type in macros['runs_on']) and (macros['runs_when'] == Mode.BOTH or macros['runs_when'] == jaia_mode) and (not is_cloudhub or macros['runs_on_cloudhub']) and (is_cloudhub or not macros['runs_only_on_cloudhub'])
 
 def goby_app_name(exe: str) -> str:
     """A Python app is a .py file on disk but is named like any other Goby app in its

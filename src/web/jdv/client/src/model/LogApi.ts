@@ -13,6 +13,37 @@ export type ActiveGoals = {
 
 export interface ConvertStatus {
     done: boolean;
+    errors: { [logName: string]: string };
+}
+
+export interface LogStream {
+    group: string;
+    type: string;
+    schemes: string[];
+    entries: number;
+    bytes: number;
+    firstUtime: number;
+    lastUtime: number;
+    rate: number;
+}
+
+export interface LogStreams {
+    bytes: number;
+    fileBytes: number;
+    entries: number;
+    firstUtime: number;
+    lastUtime: number;
+    overheadBytes: number;
+    streams: LogStream[];
+}
+
+export type ExtractFormat = "HDF5" | "CSV" | "GOBY";
+
+export interface ExtractRequest {
+    log: string;
+    streams: { group: string; type: string }[];
+    maxFrequency: number | null;
+    format: ExtractFormat;
 }
 
 /**
@@ -24,20 +55,45 @@ export interface ConvertStatus {
  * @returns {Promise<void>} A Promise for the fetch operation
  */
 function downloadURL(url: string, filename: string | null = null, mimeType: string | null = null) {
-    function getFilenameFromContentDisposition(contentDisposition: string | null): string | null {
-        if (contentDisposition == null) {
-            return null;
-        }
-        const filenameMatch = contentDisposition.match(/filename="([^"]+)"|filename=([^;]+)/);
-        if (filenameMatch == null) {
-            return null;
-        }
+    return downloadResponse(fetch(url, { method: "GET" }), filename, mimeType);
+}
 
-        return filenameMatch[1] ?? filenameMatch[2] ?? null;
+function getFilenameFromContentDisposition(contentDisposition: string | null): string | null {
+    if (contentDisposition == null) {
+        return null;
+    }
+    const filenameMatch = contentDisposition.match(/filename="([^"]+)"|filename=([^;]+)/);
+    if (filenameMatch == null) {
+        return null;
     }
 
-    return fetch(url, { method: "GET" })
-        .then((res) => {
+    return filenameMatch[1] ?? filenameMatch[2] ?? null;
+}
+
+/**
+ * Saves the body of a fetch response as a file in the browser
+ *
+ * @param {Promise<Response>} response The fetch response
+ * @param {string} [filename] Filename to save as, by default from the Content-Disposition header
+ * @param {string} [mimeType] MIME type of the content, by default from the Content-Type header
+ * @returns {Promise<void>} A Promise for the download
+ */
+function downloadResponse(
+    response: Promise<Response>,
+    filename: string | null = null,
+    mimeType: string | null = null,
+) {
+    return response
+        .then(async (res) => {
+            const blob = await res.blob();
+
+            if (res.headers.get("Content-Type") == "application/json") {
+                const body = JSON.parse(await blob.text());
+                if (body.error != null) {
+                    throw new Error(body.error);
+                }
+            }
+
             // Get mime type from response header if not provided
             mimeType = mimeType ?? res.headers.get("Content-Type") ?? "application/octet-stream";
 
@@ -46,7 +102,7 @@ function downloadURL(url: string, filename: string | null = null, mimeType: stri
                 filename ??
                 getFilenameFromContentDisposition(res.headers.get("Content-Disposition")) ??
                 "file.bin";
-            return res.blob();
+            return blob;
         })
         .then((blob) => {
             const objectURL = URL.createObjectURL(new Blob([blob], { type: mimeType }));
@@ -133,9 +189,6 @@ export class LogApi {
                 } else {
                     return response_object;
                 }
-            })
-            .catch((err) => {
-                console.error(err);
             });
     }
 
@@ -320,6 +373,35 @@ export class LogApi {
      */
     static async postConvertIfNeeded(logs: string[]) {
         return (await this.post("/jdv/convert-if-needed", logs)) as ConvertStatus;
+    }
+
+    /**
+     * Get the streams in a log, with their entry counts and sizes
+     *
+     * @param {string} log Log name
+     * @returns {Promise<LogStreams>} The log's streams
+     */
+    static async getStreams(log: string) {
+        var url = new URL("/jdv/streams", window.location.origin);
+        url.searchParams.append("log", log);
+
+        return (await this.getJSON(url.toString())) as LogStreams;
+    }
+
+    /**
+     * Download an extract of a log holding only the selected streams
+     *
+     * @param {ExtractRequest} extractRequest The log, streams, maximum rate and format
+     * @returns {Promise<void>} Promise for the download
+     */
+    static async downloadExtract(extractRequest: ExtractRequest) {
+        return downloadResponse(
+            fetch("/jdv/extract", {
+                method: "POST",
+                headers: new Headers({ "Content-Type": "application/json" }),
+                body: JSON.stringify(extractRequest),
+            }),
+        );
     }
 
     static async getAllSeriesDescriptors(logs: string[]) {
