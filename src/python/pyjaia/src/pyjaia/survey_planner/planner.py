@@ -103,9 +103,30 @@ def _check_request(request):
         problems.append(f'lanes.lane_spacing is {lanes.lane_spacing:g}; it must be greater than 0 with more than one lane')
     if geodesy.distance(_position(lanes.centerline_start), _position(lanes.centerline_end)) == 0:
         problems.append('lanes.centerline_start and lanes.centerline_end are the same point')
+    problems += _pole_problems(lanes)
 
     if problems:
         raise InvalidSurveyRequest('; '.join(problems))
+
+
+def _pole_problems(lanes):
+    """Descriptions of a centerline end at a pole, or of outer lanes that could reach one."""
+    ends = {'lanes.centerline_start': lanes.centerline_start.lat, 'lanes.centerline_end': lanes.centerline_end.lat}
+    at_pole = [f'{name}.lat is {lat:g}; it must be strictly between -90 and 90'
+               for name, lat in ends.items() if abs(lat) >= 90]
+    if at_pole:
+        return at_pole
+    if not math.isfinite(lanes.lane_spacing) or (lanes.num_lanes > 1 and lanes.lane_spacing <= 0):
+        return []
+
+    # An offset moves latitude by at most its length, so no lane reaches a pole if this passes
+    outer_lane_offset = (lanes.num_lanes - 1) * lanes.lane_spacing / 2
+    clear_of_poles = math.radians(90 - max(abs(lat) for lat in ends.values())) * geodesy.EARTH_RADIUS
+    if outer_lane_offset < clear_of_poles:
+        return []
+    return [f'lanes.lane_spacing is {lanes.lane_spacing:g} with {lanes.num_lanes} lanes, which puts the outer lanes '
+            f'{outer_lane_offset:g} m from the centerline; they must be less than {clear_of_poles:.0f} m from it '
+            f'to stay clear of the poles']
 
 
 def _check_lanes_per_bot(num_lanes, num_bots):
