@@ -299,6 +299,31 @@ class SurveyPlannerTest(unittest.TestCase):
         for first, second in zip(lane_firsts, lane_firsts[1:]):
             self.assertAlmostEqual(geodesy.distance((first.lon, first.lat), (second.lon, second.lat)), 20, places=3)
 
+    def test_refuses_lanes_that_could_reach_a_pole(self):
+        east = coordinate(offset(90, 110))
+        cases = {
+            'centerline start at the south pole': (
+                make_request(centerline_start={'lat': -90, 'lon': 0}, centerline_end={'lat': -89.999, 'lon': 0}),
+                'lanes.centerline_start'),
+            'centerline end at the north pole': (
+                make_request(centerline_start={'lat': 89.999, 'lon': 0}, centerline_end={'lat': 90, 'lon': 0}),
+                'lanes.centerline_end'),
+            'outer lanes offset past a pole': (
+                make_request(num_lanes=2, lane_spacing=6e7, centerline_end=east), 'lanes.lane_spacing'),
+            'outer lanes folded back across a pole': (
+                make_request(num_lanes=2, lane_spacing=1.2e7, centerline_end=east), 'lanes.lane_spacing'),
+        }
+        for name, (request, field) in cases.items():
+            with self.subTest(name):
+                self.assertIn(field, self.assertRefused(InvalidSurveyRequest, request))
+
+    def test_accepts_lanes_near_a_pole(self):
+        near_pole = (0, 89.99)
+        request = make_request(num_lanes=3, centerline_start=coordinate(near_pole),
+                               centerline_end=coordinate(offset(90, 110, near_pole)))
+
+        self.assertEqual(len(plan_survey(request, [1]).mission_plans), 1)
+
     def test_refuses_no_bots(self):
         self.assertRefused(ValueError, make_request(), [])
 
