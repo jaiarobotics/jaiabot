@@ -146,7 +146,7 @@ message LaneSurvey
     required GeographicCoordinate centerline_start = 1
         [(jaia.field).rest_api = {
             presence: GUARANTEED,
-            doc: "Start of the centerline. The lanes run parallel to it, centered on it."
+            doc: "Start of the centerline."
         }];
     required GeographicCoordinate centerline_end = 2
         [(jaia.field).rest_api = {
@@ -156,7 +156,7 @@ message LaneSurvey
     required uint32 num_lanes = 3
         [(jaia.field).rest_api = {
             presence: GUARANTEED,
-            doc: "Number of lanes. Each bot runs at most 7 lanes."
+            doc: "Number of lanes."
         }];
     required double lane_spacing = 4
         [(jaia.field).rest_api = {
@@ -228,21 +228,19 @@ message SurveyPlanRequest
         }];
 }
 
+message BotMissionPlan
+{
+    required int32 bot_id = 1 [(jaia.field).rest_api.presence = GUARANTEED];
+    required MissionPlan mission_plan = 2
+        [(jaia.field).rest_api.presence = GUARANTEED];
+}
+
 message SurveyPlanResult
 {
-    message BotPlan
-    {
-        required int32 bot_id = 1 [(jaia.field).rest_api.presence = GUARANTEED];
-        required MissionPlan plan = 2
-            [(jaia.field).rest_api = {
-                presence: GUARANTEED,
-                doc: "The bot's mission. Send it with the 'command' action as a MISSION_PLAN command, targeting bot_id."
-            }];
-    }
-    repeated BotPlan bot_plans = 1
+    repeated BotMissionPlan mission_plans = 1
         [(jaia.field).rest_api = {
             presence: GUARANTEED,
-            doc: "One mission plan per bot that gets lanes, in ascending bot_id order."
+            doc: "One mission plan per bot that gets lanes, in ascending bot_id order. Send each with the 'command' action as a MISSION_PLAN command, targeting its bot_id."
         }];
     repeated int32 idle_bot_ids = 2
         [(jaia.field).rest_api = {
@@ -424,7 +422,7 @@ message APIRequest
             doc: "Plan a survey for the target bots, as the JCC survey planner does, without sending anything. With 'all', plans for the bots whose status arrived in the last 30 s. Exclusion zones are not considered: keeping clear of them is up to the client. Expect a response of type 'survey_plan_result'."
             example {
                 request: '{"target": {"all": true}, "survey_plan": {"mission_start": {"lat": 41.6612, "lon": -71.2735}, "mission_end": {"lat": 41.661, "lon": -71.2738}, "lanes": {"centerline_start": {"lat": 41.6615, "lon": -71.273}, "centerline_end": {"lat": 41.6619, "lon": -71.273}, "num_lanes": 2, "lane_spacing": 20, "point_spacing": 25}, "survey_task": {"type": "SURFACE_DRIFT", "surface_drift": {"drift_time": 10}}, "speeds": {"transit": 2, "stationkeep_outer": 1}, "mission_name": "example survey"}}'
-                response: '{"request": {"survey_plan": {"lanes": {"centerline_end": {"lat": 41.6619, "lon": -71.273}, "centerline_start": {"lat": 41.6615, "lon": -71.273}, "lane_spacing": 20.0, "num_lanes": 2, "point_spacing": 25.0}, "mission_end": {"lat": 41.661, "lon": -71.2738}, "mission_name": "example survey", "mission_start": {"lat": 41.6612, "lon": -71.2735}, "speeds": {"stationkeep_outer": 1, "transit": 2}, "survey_task": {"surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, "target": {"all": true}}, "survey_plan_result": {"bot_plans": [{"bot_id": 1, "plan": {"goal": [{"location": {"lat": 41.6612, "lon": -71.2735}, "task": {"start_pam": false, "type": "NONE"}}, {"location": {"lat": 41.66149999999999, "lon": -71.27312037724545}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661724830090904, "lon": -71.27312037766572}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661, "lon": -71.2738}, "task": {"start_pam": false, "type": "NONE"}}], "mission_name": "example survey", "movement": "TRANSIT", "recovery": {"recover_at_final_goal": true}, "repeats": 1, "segments": [{"lane_start_goal_indices": [1], "speed": 2, "start_goal_index": 0}], "speeds": {"stationkeep_outer": 1, "transit": 2}, "start": "START_IMMEDIATELY"}}, {"bot_id": 2, "plan": {"goal": [{"location": {"lat": 41.6612, "lon": -71.2735}, "task": {"start_pam": false, "type": "NONE"}}, {"location": {"lat": 41.66149999999999, "lon": -71.27287962275454}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661724830090904, "lon": -71.27287962233429}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661, "lon": -71.2738}, "task": {"start_pam": false, "type": "NONE"}}], "mission_name": "example survey", "movement": "TRANSIT", "recovery": {"recover_at_final_goal": true}, "repeats": 1, "segments": [{"lane_start_goal_indices": [1], "speed": 2, "start_goal_index": 0}], "speeds": {"stationkeep_outer": 1, "transit": 2}, "start": "START_IMMEDIATELY"}}]}, "target": {"bots": [1, 2]}}'
+                response: '{"request": {"survey_plan": {"lanes": {"centerline_end": {"lat": 41.6619, "lon": -71.273}, "centerline_start": {"lat": 41.6615, "lon": -71.273}, "lane_spacing": 20.0, "num_lanes": 2, "point_spacing": 25.0}, "mission_end": {"lat": 41.661, "lon": -71.2738}, "mission_name": "example survey", "mission_start": {"lat": 41.6612, "lon": -71.2735}, "speeds": {"stationkeep_outer": 1, "transit": 2}, "survey_task": {"surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, "target": {"all": true}}, "survey_plan_result": {"mission_plans": [{"bot_id": 1, "mission_plan": {"goal": [{"location": {"lat": 41.6612, "lon": -71.2735}, "task": {"start_pam": false, "type": "NONE"}}, {"location": {"lat": 41.66149999999999, "lon": -71.27312037724545}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661724830090904, "lon": -71.27312037766572}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661, "lon": -71.2738}, "task": {"start_pam": false, "type": "NONE"}}], "mission_name": "example survey", "movement": "TRANSIT", "recovery": {"recover_at_final_goal": true}, "repeats": 1, "segments": [{"lane_start_goal_indices": [1], "speed": 2, "start_goal_index": 0}], "speeds": {"stationkeep_outer": 1, "transit": 2}, "start": "START_IMMEDIATELY"}}, {"bot_id": 2, "mission_plan": {"goal": [{"location": {"lat": 41.6612, "lon": -71.2735}, "task": {"start_pam": false, "type": "NONE"}}, {"location": {"lat": 41.66149999999999, "lon": -71.27287962275454}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661724830090904, "lon": -71.27287962233429}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661, "lon": -71.2738}, "task": {"start_pam": false, "type": "NONE"}}], "mission_name": "example survey", "movement": "TRANSIT", "recovery": {"recover_at_final_goal": true}, "repeats": 1, "segments": [{"lane_start_goal_indices": [1], "speed": 2, "start_goal_index": 0}], "speeds": {"stationkeep_outer": 1, "transit": 2}, "start": "START_IMMEDIATELY"}}]}, "target": {"bots": [1, 2]}}'
             }
         }];
     }
@@ -467,12 +465,6 @@ message APIResponse
             [(jaia.field).rest_api.presence = GUARANTEED];
         repeated HubStatus hubs = 2
             [(jaia.field).rest_api.presence = GUARANTEED];
-
-        message BotMissionPlan
-        {
-            required int32 bot_id = 1;
-            required MissionPlan mission_plan = 2;
-        }
 
         repeated BotMissionPlan active_mission_plans = 4 [(jaia.field).rest_api = {
             doc: "Last mission plan sent to each bot, from any hub. It stays until a newer one is sent."

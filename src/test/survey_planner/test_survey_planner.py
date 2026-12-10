@@ -85,10 +85,10 @@ class JCCParityTest(unittest.TestCase):
 
                 result = plan_survey(json_format.ParseDict(fixture['request'], SurveyPlanRequest()), bot_ids)
 
-                self.assertEqual([bot_plan.bot_id for bot_plan in result.bot_plans], bot_ids[:len(expected)])
+                self.assertEqual([bot_plan.bot_id for bot_plan in result.mission_plans], bot_ids[:len(expected)])
                 self.assertEqual(list(result.idle_bot_ids), bot_ids[len(expected):])
-                for bot_plan, plan in zip(result.bot_plans, expected):
-                    self.assertPlansMatch(bot_plan.plan, plan)
+                for bot_plan, plan in zip(result.mission_plans, expected):
+                    self.assertPlansMatch(bot_plan.mission_plan, plan)
 
 
 class SurveyPlannerTest(unittest.TestCase):
@@ -98,7 +98,7 @@ class SurveyPlannerTest(unittest.TestCase):
         return str(raised.exception)
 
     def test_defaults(self):
-        plan = plan_survey(make_request(), [1]).bot_plans[0].plan
+        plan = plan_survey(make_request(), [1]).mission_plans[0].mission_plan
 
         self.assertEqual(task_types(plan), ['NONE', 'DIVE', 'DIVE', 'DIVE', 'DIVE', 'DIVE', 'NONE'])
         self.assertEqual(plan.goal[-2].task, plan.goal[1].task)
@@ -113,7 +113,7 @@ class SurveyPlannerTest(unittest.TestCase):
     def test_end_task_goes_on_the_last_point_of_every_lane(self):
         request = make_request(num_lanes=3, end_task={'type': 'STATION_KEEP', 'station_keep': {'station_keep_time': 30}})
 
-        plan = plan_survey(request, [1]).bot_plans[0].plan
+        plan = plan_survey(request, [1]).mission_plans[0].mission_plan
 
         lane_ends = [index - 1 for index in plan.segments[0].lane_start_goal_indices[1:]] + [len(plan.goal) - 2]
         station_keeps = [i for i, goal in enumerate(plan.goal) if goal.task.type == MissionTask.STATION_KEEP]
@@ -126,15 +126,15 @@ class SurveyPlannerTest(unittest.TestCase):
 
         result = plan_survey(make_request(num_lanes=3, safety_return=safety_return), [1, 2, 3])
 
-        for bot_plan in result.bot_plans:
-            self.assertEqual(bot_plan.plan.segments[0].bottom_depth_safety_params.safety_depth, 4)
+        for bot_plan in result.mission_plans:
+            self.assertEqual(bot_plan.mission_plan.segments[0].bottom_depth_safety_params.safety_depth, 4)
 
     def test_drops_parameters_of_other_task_types(self):
         survey_task = {'type': 'SURFACE_DRIFT', 'surface_drift': {'drift_time': 20},
                        'dive': {'max_depth': 10, 'depth_interval': 2, 'hold_time': 5},
                        'station_keep': {'station_keep_time': 30}}
 
-        plan = plan_survey(make_request(survey_task=survey_task), [1]).bot_plans[0].plan
+        plan = plan_survey(make_request(survey_task=survey_task), [1]).mission_plans[0].mission_plan
 
         task = plan.goal[1].task
         self.assertTrue(task.HasField('surface_drift'))
@@ -145,21 +145,21 @@ class SurveyPlannerTest(unittest.TestCase):
         survey_task = {'type': 'SURFACE_DRIFT', 'surface_drift': {'drift_time': 20},
                        'dive': {'max_depth': 60, 'depth_interval': 2, 'hold_time': 5}}
 
-        plan = plan_survey(make_request(survey_task=survey_task), [1]).bot_plans[0].plan
+        plan = plan_survey(make_request(survey_task=survey_task), [1]).mission_plans[0].mission_plan
 
         self.assertFalse(plan.goal[1].task.HasField('dive'))
 
     def test_plans_go_to_bots_in_ascending_order(self):
         result = plan_survey(make_request(num_lanes=2), [7, 3, 5])
 
-        self.assertEqual([bot_plan.bot_id for bot_plan in result.bot_plans], [3, 5])
+        self.assertEqual([bot_plan.bot_id for bot_plan in result.mission_plans], [3, 5])
         self.assertEqual(list(result.idle_bot_ids), [7])
 
     def test_centerline_shorter_than_the_point_spacing_gives_one_point_per_lane(self):
         request = make_request(num_lanes=2, centerline_end=coordinate(offset(0, 8)), point_spacing=10)
 
-        for bot_plan in plan_survey(request, [1, 2]).bot_plans:
-            self.assertEqual(len(bot_plan.plan.goal), 3)
+        for bot_plan in plan_survey(request, [1, 2]).mission_plans:
+            self.assertEqual(len(bot_plan.mission_plan.goal), 3)
 
     def test_refuses_lanes_that_cannot_be_laid_out(self):
         cases = {
@@ -175,12 +175,12 @@ class SurveyPlannerTest(unittest.TestCase):
                 self.assertRefused(InvalidSurveyRequest, request)
 
     def test_accepts_a_point_spacing_of_one_meter(self):
-        plan = plan_survey(make_request(centerline_end=coordinate(offset(0, 5)), point_spacing=1), [1]).bot_plans[0].plan
+        plan = plan_survey(make_request(centerline_end=coordinate(offset(0, 5)), point_spacing=1), [1]).mission_plans[0].mission_plan
 
         self.assertEqual(len(plan.goal), 7)
 
     def test_lane_spacing_is_unused_with_one_lane(self):
-        self.assertEqual(len(plan_survey(make_request(lane_spacing=0), [1]).bot_plans), 1)
+        self.assertEqual(len(plan_survey(make_request(lane_spacing=0), [1]).mission_plans), 1)
 
     def test_refuses_a_lane_spacing_that_is_not_finite_with_one_lane(self):
         for lane_spacing in ('NaN', 'Infinity'):
@@ -209,7 +209,7 @@ class SurveyPlannerTest(unittest.TestCase):
                 self.assertIn(field, self.assertRefused(InvalidSurveyRequest, request))
 
     def test_accepts_a_mission_name_of_the_most_bytes(self):
-        plan = plan_survey(make_request(mission_name='é' * 32), [1]).bot_plans[0].plan
+        plan = plan_survey(make_request(mission_name='é' * 32), [1]).mission_plans[0].mission_plan
 
         self.assertEqual(plan.mission_name, 'é' * 32)
 
@@ -254,12 +254,12 @@ class SurveyPlannerTest(unittest.TestCase):
                 self.assertIn(problem, self.assertRefused(InvalidSurveyRequest, request))
 
     def test_task_without_parameters_needs_none(self):
-        plan = plan_survey(make_request(survey_task={'type': 'NONE'}), [1]).bot_plans[0].plan
+        plan = plan_survey(make_request(survey_task={'type': 'NONE'}), [1]).mission_plans[0].mission_plan
 
         self.assertEqual(plan.goal[1].task, MissionTask(type=MissionTask.NONE, start_pam=False))
 
     def test_lanes_per_bot_limit(self):
-        self.assertEqual(len(plan_survey(make_request(num_lanes=14), [1, 2]).bot_plans), 2)
+        self.assertEqual(len(plan_survey(make_request(num_lanes=14), [1, 2]).mission_plans), 2)
 
         details = self.assertRefused(SurveyExceedsLimit, make_request(num_lanes=15), [1, 2])
         self.assertIn('8 lanes on a bot', details)
@@ -267,7 +267,7 @@ class SurveyPlannerTest(unittest.TestCase):
     def test_waypoint_limit_counts_the_mission_start_and_end(self):
         # 2 lanes of 39 points plus the mission start and end
         at_limit = make_request(num_lanes=2, centerline_end=coordinate(offset(0, 385)), point_spacing=10)
-        self.assertEqual(len(plan_survey(at_limit, [1]).bot_plans[0].plan.goal), 80)
+        self.assertEqual(len(plan_survey(at_limit, [1]).mission_plans[0].mission_plan.goal), 80)
 
         over_limit = make_request(num_lanes=2, centerline_end=coordinate(offset(0, 395)), point_spacing=10)
         details = self.assertRefused(SurveyExceedsLimit, over_limit)
@@ -289,7 +289,7 @@ class SurveyPlannerTest(unittest.TestCase):
                                mission_end=coordinate(offset(180, 60, origin)),
                                centerline_start=coordinate(origin), centerline_end=coordinate(offset(0, 110, origin)))
 
-        plan = plan_survey(request, [1]).bot_plans[0].plan
+        plan = plan_survey(request, [1]).mission_plans[0].mission_plan
 
         lons = [goal.location.lon for goal in plan.goal]
         self.assertTrue(all(-180 <= lon <= 180 for lon in lons))

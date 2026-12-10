@@ -568,7 +568,7 @@ curl -X POST http://localhost:9092/jaia/v1 \
   }'
 ```
 
-The response has `survey_plan_result.bot_plans`, one `{bot_id, plan}` per bot. To run a mission, send its mission plan to the bot as a `MISSION_PLAN` command:
+The response has `survey_plan_result.mission_plans`, one `{bot_id, mission_plan}` per bot. To run a mission, send its mission plan to the bot as a `MISSION_PLAN` command:
 
 ```bash
 curl -X POST http://localhost:9092/jaia/v1/command/b1 \
@@ -576,7 +576,7 @@ curl -X POST http://localhost:9092/jaia/v1/command/b1 \
   -d '{"type": "MISSION_PLAN", "plan": <the mission plan>}'
 ```
 
-Here `<the mission plan>` is the `plan` from bot 1's entry in `bot_plans`.
+Here `<the mission plan>` is the `mission_plan` from bot 1's entry in `mission_plans`.
 
 On a CloudHub, only the `rest_api_all` group reaches `survey_plan`.
 

@@ -243,6 +243,6 @@ def plan_survey(request, bot_ids):
 
     result = SurveyPlanResult()
     for bot_id, (waypoints, lane_starts) in zip(bot_ids, missions):
-        result.bot_plans.add(bot_id=bot_id, plan=_build_plan(request, waypoints, lane_starts))
+        result.mission_plans.add(bot_id=bot_id, mission_plan=_build_plan(request, waypoints, lane_starts))
     result.idle_bot_ids.extend(bot_ids[len(missions):])
     return result
