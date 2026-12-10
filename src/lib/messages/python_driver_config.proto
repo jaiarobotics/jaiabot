@@ -118,7 +118,7 @@ message PamDriver
         optional int32 command_port = 2 [default = 23];
         optional int32 sample_rate = 3 [default = 31250];
         // Also record to the recorder's own SD card, as a backup of the audio written on the bot
-        optional bool sd_backup = 4 [default = true];
+        optional bool sd_backup = 4 [default = false];
     }
     optional AosRecorder aos = 13;
 }
