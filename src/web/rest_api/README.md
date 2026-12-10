@@ -582,7 +582,7 @@ On a CloudHub, only the `rest_api_all` group reaches `survey_plan`.
 
 ### Which bots get a mission
 
-- Listed bots (`"bots": [1, 2]` or `/survey_plan/b1,b2`) are planned for whether or not they have reported.
+- Listed bots (`"bots": [1, 2]` or `/survey_plan/b1,b2`) are planned for whether or not they have reported. Bot IDs must be 0 to 255, or the request fails with `API_ERROR__INVALID_TARGET`.
 - `all` plans for every bot whose status arrived in the last 30 s, as the JCC does when it assigns a survey. If none has, the request fails with `API_ERROR__INVALID_TARGET`.
 - The response's `target.bots` lists the bots planned for, in ascending ID order.
 - Each bot gets a run of adjacent lanes, the lowest bot ID the lanes nearest the mission start. When the lanes don't divide evenly, the first bots take one lane more. With more bots than lanes, the bots left over are listed in `idle_bot_ids`.
