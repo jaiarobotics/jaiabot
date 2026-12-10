@@ -3,7 +3,9 @@
 ##
 
 import re
+import dccl.option_extensions_pb2
 import jaiabot.messages.rest_api_pb2
+from jaiabot.messages.jaia_dccl_pb2 import Command
 
 from common.api_exception import APIException
 
@@ -48,6 +50,10 @@ def parse(target_str):
 # The JCC's autoAssign treats a bot as available for this long after its last status
 RECENT_STATUS_TIMEOUT = 30  # seconds
 
+_BOT_ID_OPTIONS = Command.DESCRIPTOR.fields_by_name['bot_id'].GetOptions().Extensions[dccl.option_extensions_pb2.field]
+MIN_BOT_ID = int(_BOT_ID_OPTIONS.min)
+MAX_BOT_ID = int(_BOT_ID_OPTIONS.max)
+
 
 def target_bot_ids_with_recent_status(target, bots, now):
     """IDs of the target bots, in ascending order: the bots listed, heard from or not, or for `all`,
@@ -62,13 +68,18 @@ def target_bot_ids_with_recent_status(target, bots, now):
         list[int]: The bot IDs.
 
     Raises:
-        APIException: API_ERROR__INVALID_TARGET if there are no such bots.
+        APIException: API_ERROR__INVALID_TARGET if there are no such bots, or a listed bot ID is outside
+            the range a Command can carry.
     """
     if not target.all:
         bot_ids = sorted(set(target.bots))
         if not bot_ids:
             raise APIException(jaiabot.messages.rest_api_pb2.API_ERROR__INVALID_TARGET,
                                "Target at least one bot, or 'all'")
+        out_of_range = [bot_id for bot_id in bot_ids if not MIN_BOT_ID <= bot_id <= MAX_BOT_ID]
+        if out_of_range:
+            raise APIException(jaiabot.messages.rest_api_pb2.API_ERROR__INVALID_TARGET,
+                               f"Bot IDs must be {MIN_BOT_ID} to {MAX_BOT_ID}, not {', '.join(map(str, out_of_range))}")
         return bot_ids
 
     oldest = now - RECENT_STATUS_TIMEOUT * 1_000_000

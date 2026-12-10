@@ -31,6 +31,16 @@ class TargetBotIdsWithRecentStatusTest(unittest.TestCase):
 
         self.assertEqual(target_bot_ids_with_recent_status(APIRequest.Nodes(bots=[7, 2, 7]), bots, self.NOW), [2, 7])
 
+    def test_listed_bots_outside_the_command_bot_id_range_are_an_invalid_target(self):
+        with self.assertRaises(APIException) as raised:
+            target_bot_ids_with_recent_status(APIRequest.Nodes(bots=[1, -1, 256]), {}, self.NOW)
+
+        self.assertEqual(raised.exception.code, rest_api.API_ERROR__INVALID_TARGET)
+        self.assertIn('-1, 256', raised.exception.details)
+
+    def test_listed_bots_at_the_ends_of_the_command_bot_id_range_are_planned_for(self):
+        self.assertEqual(target_bot_ids_with_recent_status(APIRequest.Nodes(bots=[255, 0]), {}, self.NOW), [0, 255])
+
     def test_no_bots_is_an_invalid_target(self):
         for name, target, bots in [('all, none heard recently', APIRequest.Nodes(all=True), self.bots_heard(b1=60)),
                                    ('no bots listed', APIRequest.Nodes(hubs=[1]), {})]:
