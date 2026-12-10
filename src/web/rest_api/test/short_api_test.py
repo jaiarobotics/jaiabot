@@ -77,6 +77,25 @@ run_request({"target": {"all": True}, "command_for_hub": {"type": "SET_HUB_LOCAT
 run_request({"target": {"bots": [1]}, "metadata": True},
             expected_response_subset={"error": {"code": "API_ERROR__INVALID_TARGET"}})
 
+SURVEY = {"mission_start": {"lat": 41.6612, "lon": -71.2735}, "mission_end": {"lat": 41.6610, "lon": -71.2738},
+          "lanes": {"centerline_start": {"lat": 41.6615, "lon": -71.2730}, "centerline_end": {"lat": 41.6624, "lon": -71.2730},
+                    "num_lanes": 2, "lane_spacing": 20, "point_spacing": 25},
+          "survey_task": {"type": "SURFACE_DRIFT", "surface_drift": {"drift_time": 10}},
+          "speeds": {"transit": 2, "stationkeep_outer": 1}}
+
+run_request({"target": {"all": True}, "survey_plan": SURVEY},
+            expected_response_subset={"request": {"target": {"all": True}}, "survey_plan_result": {}})
+
+run_request({"target": {"bots": [1, 2]}, "survey_plan": SURVEY},
+            expected_response_subset={"request": {"target": {"bots": [1, 2]}}, "target": {"bots": [1, 2]},
+                                      "survey_plan_result": {}})
+
+run_request({"target": {"bots": [1]}, "survey_plan": {**SURVEY, "lanes": {**SURVEY["lanes"], "point_spacing": 0}}},
+            expected_response_subset={"error": {"code": "API_ERROR__INVALID_PARAMETER"}})
+
+run_request({"target": {"bots": [1]}, "survey_plan": {**SURVEY, "lanes": {**SURVEY["lanes"], "num_lanes": 8}}},
+            expected_response_subset={"error": {"code": "API_ERROR__PLAN_EXCEEDS_LIMIT"}})
+
 # Test and time the task packet endpoint
 now_micros = int(datetime.datetime.now().timestamp() * 1e6)
 DAY = 1e6 * 60 * 60 * 24 # microseconds in a day

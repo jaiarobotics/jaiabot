@@ -1,0 +1,431 @@
+{
+    "generated_by": "src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts",
+    "description": "3 lanes on 3 bots running east; start, survey and end tasks differ; speeds, repeats and name set",
+    "num_bots": 3,
+    "request": {
+        "mission_start": {
+            "lat": 41.66,
+            "lon": -71.2704814977659
+        },
+        "mission_end": {
+            "lat": 41.65984620716014,
+            "lon": -71.27056557419661
+        },
+        "lanes": {
+            "centerline_start": {
+                "lat": 41.66,
+                "lon": -71.27
+            },
+            "centerline_end": {
+                "lat": 41.66,
+                "lon": -71.26813419615718
+            },
+            "num_lanes": 3,
+            "lane_spacing": 20,
+            "point_spacing": 30
+        },
+        "survey_task": {
+            "type": "SURFACE_DRIFT",
+            "surface_drift": {
+                "drift_time": 20
+            }
+        },
+        "start_task": {
+            "type": "STATION_KEEP",
+            "station_keep": {
+                "station_keep_time": 30
+            }
+        },
+        "end_task": {
+            "type": "CONSTANT_HEADING",
+            "constant_heading": {
+                "constant_heading": 90,
+                "constant_heading_time": 10,
+                "constant_heading_speed": 2
+            }
+        },
+        "speeds": {
+            "transit": 3,
+            "stationkeep_outer": 1
+        },
+        "repeats": 3,
+        "mission_name": "east survey"
+    },
+    "plans": [
+        {
+            "start": "START_IMMEDIATELY",
+            "movement": "TRANSIT",
+            "goal": [
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.2704814977659
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 30
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986407274,
+                        "lon": -71.26999999999998
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660179866427576,
+                        "lon": -71.26963887566696
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986765208,
+                        "lon": -71.26927775133389
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986774627,
+                        "lon": -71.26891662700082
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986671013,
+                        "lon": -71.26855550266778
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66017986454367,
+                        "lon": -71.26819437833474
+                    },
+                    "task": {
+                        "type": "CONSTANT_HEADING",
+                        "constant_heading": {
+                            "constant_heading": 90,
+                            "constant_heading_time": 10,
+                            "constant_heading_speed": 2
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65984620716014,
+                        "lon": -71.27056557419661
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                }
+            ],
+            "recovery": {
+                "recover_at_final_goal": true
+            },
+            "speeds": {
+                "transit": 3,
+                "stationkeep_outer": 1
+            },
+            "repeats": 3,
+            "mission_name": "east survey",
+            "segments": [
+                {
+                    "start_goal_index": 0,
+                    "speed": 3,
+                    "lane_start_goal_indices": [1]
+                }
+            ]
+        },
+        {
+            "start": "START_IMMEDIATELY",
+            "movement": "TRANSIT",
+            "goal": [
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.2704814977659
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 30
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.27
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66000000235482,
+                        "lon": -71.26963887667559
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66000000357932,
+                        "lon": -71.26927775335116
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66000000367352,
+                        "lon": -71.26891663002674
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.660000002637396,
+                        "lon": -71.2685555067023
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.66000000047096,
+                        "lon": -71.26819438337787
+                    },
+                    "task": {
+                        "type": "CONSTANT_HEADING",
+                        "constant_heading": {
+                            "constant_heading": 90,
+                            "constant_heading_time": 10,
+                            "constant_heading_speed": 2
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65984620716014,
+                        "lon": -71.27056557419661
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                }
+            ],
+            "recovery": {
+                "recover_at_final_goal": true
+            },
+            "speeds": {
+                "transit": 3,
+                "stationkeep_outer": 1
+            },
+            "repeats": 3,
+            "mission_name": "east survey",
+            "segments": [
+                {
+                    "start_goal_index": 0,
+                    "speed": 3,
+                    "lane_start_goal_indices": [1]
+                }
+            ]
+        },
+        {
+            "start": "START_IMMEDIATELY",
+            "movement": "TRANSIT",
+            "goal": [
+                {
+                    "location": {
+                        "lat": 41.66,
+                        "lon": -71.2704814977659
+                    },
+                    "task": {
+                        "type": "STATION_KEEP",
+                        "station_keep": {
+                            "station_keep_time": 30
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65982013592725,
+                        "lon": -71.26999999999998
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.659820138282065,
+                        "lon": -71.26963887768419
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65982013950658,
+                        "lon": -71.26927775536839
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65982013960078,
+                        "lon": -71.26891663305258
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65982013856467,
+                        "lon": -71.26855551073676
+                    },
+                    "task": {
+                        "type": "SURFACE_DRIFT",
+                        "surface_drift": {
+                            "drift_time": 20
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65982013639825,
+                        "lon": -71.26819438842097
+                    },
+                    "task": {
+                        "type": "CONSTANT_HEADING",
+                        "constant_heading": {
+                            "constant_heading": 90,
+                            "constant_heading_time": 10,
+                            "constant_heading_speed": 2
+                        },
+                        "start_pam": false
+                    }
+                },
+                {
+                    "location": {
+                        "lat": 41.65984620716014,
+                        "lon": -71.27056557419661
+                    },
+                    "task": {
+                        "type": "NONE",
+                        "start_pam": false
+                    }
+                }
+            ],
+            "recovery": {
+                "recover_at_final_goal": true
+            },
+            "speeds": {
+                "transit": 3,
+                "stationkeep_outer": 1
+            },
+            "repeats": 3,
+            "mission_name": "east survey",
+            "segments": [
+                {
+                    "start_goal_index": 0,
+                    "speed": 3,
+                    "lane_start_goal_indices": [1]
+                }
+            ]
+        }
+    ]
+}
