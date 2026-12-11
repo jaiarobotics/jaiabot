@@ -199,15 +199,20 @@ def put_map_geotiff_chunk(map_name: str, chunk_index: int):
         return ErrorResponse(HTTPStatus.INTERNAL_SERVER_ERROR, str(e), 1)
 
 
-@app.route('/maps/<map_name>', methods=['DELETE'])
+@app.route('/maps/<map_name>', methods=['GET', 'DELETE'])
 def delete_map(map_name: str):
-    """Delete an offline map layer
+    """Get or delete an offline map layer
 
     Args:
-        map_name (str): Name of the offline hub map layer to delete.
+        map_name (str): Name of the offline hub map layer to get or delete.
     """
-    map_tile_server.delete_map(map_name)
-    return Response(status=HTTPStatus.OK)
+
+    if request.method == 'DELETE':
+        map_tile_server.delete_map(map_name)
+        return Response(status=HTTPStatus.OK)
+    elif request.method == 'GET':
+        # Implement GET logic here if needed
+        return map_tile_server.get_test_html(map_name)
 
 if __name__ == '__main__':
     print(f"JCC: connect to http://127.0.0.1:{args.web_port}")

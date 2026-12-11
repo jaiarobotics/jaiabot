@@ -361,3 +361,52 @@ class MapTileServer:
         statvfs = os.statvfs(self.maps_directory)
         return statvfs.f_frsize * statvfs.f_bavail, statvfs.f_frsize * statvfs.f_blocks
 
+
+    def get_test_html(self, map_name='natural-earth'):
+        """Returns a simple HTML page for testing the map tile server."""
+        return """
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="utf-8">
+                <title>Local Tile Map</title>
+
+                <link rel="stylesheet"
+                    href="https://cdn.jsdelivr.net/npm/ol@10.6.1/ol.css">
+
+                <script src="https://cdn.jsdelivr.net/npm/ol@10.6.1/dist/ol.js"></script>
+
+                <style>
+                    html, body, #map {
+                        margin: 0;
+                        width: 100%;
+                        height: 100%;
+                    }
+                </style>
+            </head>
+            <body>
+
+            <div id="map"></div>
+
+            <script>
+                const map = new ol.Map({
+                    target: 'map',
+                    layers: [
+                        new ol.layer.Tile({
+                            source: new ol.source.XYZ({
+                                url: '/maps/<map_name>/{z}/{x}/{y}',
+                                maxZoom: 18
+                            })
+                        })
+                    ],
+                    view: new ol.View({
+                        center: ol.proj.fromLonLat([-72.13, 43.49]),
+                        zoom: 10
+                    })
+                });
+            </script>
+
+            </body>
+            </html>
+        """.replace('<map_name>', map_name)
+    
