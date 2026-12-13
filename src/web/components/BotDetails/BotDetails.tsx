@@ -7,6 +7,7 @@ import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaContextType, JaiaAction } from "../../types/context-types";
 import { JaiaActions } from "../../context/jaia-actions";
 
+import { MissionState } from "@proto/jaiabot/messages/mission";
 import MissionCommandButton from "../../jcc/MissionCommandButton";
 import StopButton from "../../components/__buttons__/StopButton/StopButton";
 import SystemButton from "../../components/__buttons__/SystemButton/SystemButton";
@@ -68,6 +69,7 @@ export default function BotDetails({ workspace = false }) {
 
     const missionStatus: MissionStatus = bot.getMissionStatus();
     const botSensors: BotSensors = bot.getBotSensors();
+    const retryOffload = missionStatus.missionState === MissionState.POST_DEPLOYMENT__FAILED;
 
     /**
      * Dispatches an action to close the Bot details panel
@@ -263,7 +265,15 @@ export default function BotDetails({ workspace = false }) {
                             <AccordionDetails>
                                 <div className="accordion-details-buttons bot-commands">
                                     <ActivateButton bot={bot} />
-                                    <DataOffloadButton bot={bot} />
+                                    {workspace ? (
+                                        <MissionCommandButton
+                                            key={botID}
+                                            botID={botID}
+                                            action={retryOffload ? "Retry" : "Offload"}
+                                        />
+                                    ) : (
+                                        <DataOffloadButton bot={bot} />
+                                    )}
                                     <RemoteControlButton bot={bot} />
                                     <NextTaskButton bot={bot} />
                                 </div>

@@ -6,7 +6,7 @@ import { JaiaActions } from "../context/jaia-actions";
 import { ButtonNames } from "../types/context-types";
 import { LayerTitles, MapFeatureTypes } from "../types/openlayers-types";
 import { layers } from "../openlayers/layers/layers";
-import { PacketDownloads } from "../components/DataOffloadPanel/DataOffloadPanel";
+import { WorkspaceDownloads } from "../components/DataOffloadPanel/DataOffloadPanel";
 import TaskPacketFilter from "../components/SettingsPanel/TaskPacketFilter/TaskPacketFilter";
 import { formatUtime } from "../components/SettingsPanel/TaskPacketFilter/task-packet-filter-helpers";
 import DiveCharts, { diveSamples } from "./DiveCharts";
@@ -92,15 +92,7 @@ export default function DataWorkspace({ expanded, toggle, children }: Props) {
                     <TaskPacketFilter workspace />
                 </details>
             </div>
-            <section aria-label="Downloads" className="packet-downloads">
-                <PacketDownloads packets={packets} />
-                <p>
-                    KMZ &amp; CSV · {packets.length} included{" "}
-                    {packets.length === 1 ? "packet" : "packets"} matching filters
-                    <br />
-                    CTD · All available hub profiles
-                </p>
-            </section>
+            <WorkspaceDownloads packets={packets} filtered />
             {showDetails ? (
                 <details
                     className="packet-details"

@@ -12,7 +12,7 @@ import { downloadFile, getCTDFiles } from "../../utils/download/download";
 
 import "./DataOffloadPanel.less";
 
-export function PacketDownloads({ packets }: { packets: TaskPacket[] }) {
+function PacketDownloads({ packets }: { packets: TaskPacket[] }) {
     const [busy, setBusy] = useState<string>();
     async function download(format: string) {
         setBusy(format);
@@ -45,6 +45,27 @@ export function PacketDownloads({ packets }: { packets: TaskPacket[] }) {
                 </button>
             ))}
         </div>
+    );
+}
+
+export function WorkspaceDownloads({
+    packets,
+    filtered = false,
+}: {
+    packets: TaskPacket[];
+    filtered?: boolean;
+}) {
+    return (
+        <section aria-label="Downloads" className="packet-downloads">
+            <PacketDownloads packets={packets} />
+            <p>
+                KMZ &amp; CSV · {packets.length} included{" "}
+                {packets.length === 1 ? "packet" : "packets"}{" "}
+                {filtered ? "matching filters" : "for the loaded dates"}
+                <br />
+                CTD · All available hub profiles
+            </p>
+        </section>
     );
 }
 

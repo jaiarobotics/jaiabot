@@ -34,6 +34,7 @@ import TakeControlButton from "../components/__buttons__/TakeControl/TakeControl
 import RemoteControlPanel from "../components/RemoteControlPanel/RemoteControlPanel";
 import LoadingPanel from "../components/RemoteControlPanel/LoadingPanel/LoadingPanel";
 
+import OffloadWorkspace from "./OffloadWorkspace";
 import Workspace from "./Workspace";
 import "./App.less";
 
@@ -161,7 +162,7 @@ function Panel({ workspace = false }) {
                 />
             );
         case ButtonNames.DATA_OFFLOAD_PANEL:
-            return <DataOffloadPanel />;
+            return workspace ? <OffloadWorkspace /> : <DataOffloadPanel />;
         case ButtonNames.SETTINGS_PANEL:
             return <SettingsPanel workspace={workspace} />;
         case ButtonNames.MEASURE_TOOL:

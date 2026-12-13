@@ -2,7 +2,7 @@ import { useContext, useId, useRef, useState } from "react";
 import cloneDeep from "lodash/cloneDeep";
 import isEqual from "lodash/isEqual";
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
-import { mdiPlay, mdiStop } from "@mdi/js";
+import { mdiDownload, mdiPlay, mdiStop } from "@mdi/js";
 import Icon from "@mdi/react";
 import TakeControlDialog from "../components/__buttons__/TakeControl/TakeControlDialog/TakeControlDialog";
 import { JaiaContext, JaiaDispatchContext } from "../context/JaiaContext";
@@ -18,9 +18,34 @@ interface Props {
     minimized?: boolean;
 }
 
-export default function MissionCommandButton({ action, botID, minimized }: Props) {
+export function useCommandReview() {
+    const [request, setRequest] = useState<Props>();
     const [open, setOpen] = useState(false);
     const [takeControl, setTakeControl] = useState(false);
+
+    function review(action: MissionAction, botID?: number) {
+        setRequest({ action, botID });
+        const control = isControllingClient();
+        setTakeControl(!control);
+        setOpen(control);
+    }
+
+    const dialog = (
+        <>
+            <TakeControlDialog
+                isVisible={takeControl}
+                setIsTakeControlVisible={setTakeControl}
+                setIsDialogVisible={setOpen}
+            />
+            {open && <CommandReview {...request} close={() => setOpen(false)} />}
+        </>
+    );
+    return { review, dialog };
+}
+
+export default function MissionCommandButton({ action, botID, minimized }: Props) {
+    const { review, dialog } = useCommandReview();
+    const offload = action === "Offload" || action === "Retry";
     const stop = action === "Stop";
     const fleet = botID === undefined;
     const label = fleet ? `${action} fleet` : `${action} Bot ${botID}`;
@@ -30,17 +55,20 @@ export default function MissionCommandButton({ action, botID, minimized }: Props
                 className={`jaia-button ${stop ? "stop" : ""}`}
                 aria-label={label}
                 aria-haspopup="dialog"
-                onClick={() => (isControllingClient() ? setOpen(true) : setTakeControl(true))}
+                onClick={() => review(action, botID)}
             >
-                {fleet && <Icon path={stop ? mdiStop : mdiPlay} size={MDI_BUTTON_SIZE} />}
-                {minimized ? action : label}
+                {fleet && !offload && (
+                    <Icon path={stop ? mdiStop : mdiPlay} size={MDI_BUTTON_SIZE} />
+                )}
+                {offload ? (
+                    <Icon path={mdiDownload} size={MDI_BUTTON_SIZE} />
+                ) : minimized ? (
+                    action
+                ) : (
+                    label
+                )}
             </Button>
-            <TakeControlDialog
-                isVisible={takeControl}
-                setIsTakeControlVisible={setTakeControl}
-                setIsDialogVisible={setOpen}
-            />
-            {open && <CommandReview action={action} botID={botID} close={() => setOpen(false)} />}
+            {dialog}
         </div>
     );
 }
@@ -49,6 +77,7 @@ function CommandReview({ action, botID, close }: Props & { close: () => void }) 
     const context = useContext(JaiaContext);
     const dispatch = useContext(JaiaDispatchContext);
     const titleID = useId();
+    const offload = action === "Offload" || action === "Retry";
     const fleet = botID === undefined;
     // Packaged plans can still reference mutable waypoint locations.
     const snapshot = () => cloneDeep(reviewTargets(context, action, botID));
@@ -76,6 +105,7 @@ function CommandReview({ action, botID, close }: Props & { close: () => void }) 
         const command = latest.command;
         const response = await sendBotCommand(command);
         if (response.error) return "Failed · " + response.error.details;
+        if (offload) return "Request sent · see Offload for progress";
         dispatch({ type: JaiaActions.SENT_COMMAND, command });
         return "Command sent";
     }
@@ -128,7 +158,7 @@ function CommandReview({ action, botID, close }: Props & { close: () => void }) 
             }}
         >
             <DialogTitle id={titleID}>
-                {action} {fleet ? "missions" : `Bot ${botID}`}
+                {action} {fleet ? (offload ? "to hub" : "missions") : `Bot ${botID}`}
             </DialogTitle>
             {results ? (
                 <>
@@ -157,6 +187,12 @@ function CommandReview({ action, botID, close }: Props & { close: () => void }) 
                         </p>
                     )}
                     <DialogContent>
+                        {offload && (
+                            <p>
+                                Copy mission files from{" "}
+                                {fleet ? "the selected bots" : `Bot ${botID}`} to the hub.
+                            </p>
+                        )}
                         {rows.length === 0 && (
                             <p>No bots connected. Reopen when fleet status is available.</p>
                         )}

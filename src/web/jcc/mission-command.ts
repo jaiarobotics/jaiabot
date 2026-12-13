@@ -7,8 +7,9 @@ import { buildZoneGeometry } from "../utils/routing/router";
 import { getRouteWarnings } from "../utils/routing/routing-status";
 import { isCommandAvailable } from "../utils/commands";
 import { MIN_BATTERY_PERCENT } from "../utils/constants";
+import { OffloadAction, offloadRows } from "./offload";
 
-export type MissionAction = "Start" | "Stop";
+export type MissionAction = "Start" | "Stop" | OffloadAction;
 
 export interface CommandTarget {
     id: number;
@@ -25,12 +26,25 @@ export function reviewTargets(
     ids?: number[],
 ) {
     const individual = botID !== undefined;
+    const offloads = action === "Offload" || action === "Retry" ? offloadRows(context) : undefined;
     const geometry =
         action === "Start" ? buildZoneGeometry(context.exclusionZoneSet.getZones()) : undefined;
 
     function reviewBot(id: number): CommandTarget {
         const bot = context.bots.getBot(id);
         if (!bot) return { id, detail: "Bot unavailable" };
+        if (offloads) {
+            const row = offloads.get(id);
+            const type =
+                action === "Retry"
+                    ? Command_CommandType.RETRY_DATA_OFFLOAD
+                    : Command_CommandType.RECOVERED;
+            return {
+                id,
+                detail: row.detail,
+                command: row.action === action ? { bot_id: id, type } : undefined,
+            };
+        }
         const missionID = context.missionsManager.getMissionID(id);
         const code =
             action === "Start"

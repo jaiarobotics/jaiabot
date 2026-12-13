@@ -4,7 +4,6 @@ import { JaiaActions } from "../context/jaia-actions";
 import { historyManager } from "../data/history/histroy-manager";
 import { ButtonNames, ButtonTypes } from "../types/context-types";
 import ActivateAllButton from "../components/__buttons__/ActivateAllButton/ActivateAllButton";
-import DataOffloadAllButton from "../components/__buttons__/DataOfffloadAllButton/DataOffloadAllButton";
 import RallyButton from "../components/__buttons__/RallyButton/RallyButton";
 
 export default function WorkspaceTools() {
@@ -22,10 +21,6 @@ export default function WorkspaceTools() {
             <div>
                 <ActivateAllButton bots={bots} />
                 Activate all bots
-            </div>
-            <div>
-                <DataOffloadAllButton bots={bots} />
-                Offload all bots
             </div>
             <div>
                 <RallyButton />

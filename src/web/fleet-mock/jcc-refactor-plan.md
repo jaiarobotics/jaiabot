@@ -8,13 +8,19 @@ Use the [interactive mock](jaia-web-v2.html) as the interaction reference. Build
 
 On the feature branch, open the running JCC with `?layout=workspace` appended to its URL. The default local address is [http://127.0.0.1:40001/?layout=workspace](http://127.0.0.1:40001/?layout=workspace). Remove the query parameter to return to the original layout. This is the operational JCC with the same commands and permissions as the default view. Use a simulator for evaluation.
 
-Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens task packet charts and downloads, and Offload opens the current offload panel. Map holds base maps, overlays, obstacle zones and offline maps. Tools includes the remaining commands, measurement, help and undo.
+Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens task packet charts and downloads, and Offload shows bot-to-hub transfers and retries. Map holds base maps, overlays, obstacle zones and offline maps. Tools includes the remaining commands, measurement, help and undo.
 
 ### Check data visualization (5A)
 
 Open **Data** with task packets loaded. Drag the divider to resize the panel or use its arrow keys. Double-click it or press Enter to reset. Switch between **Full data** and **Split view**. Select a dive on the map or a chart and check that the same bot and time are highlighted. Depth is the depth achieved. Temperature and salinity are unweighted means of the available measurement values for each dive. Missing readings leave gaps.
 
-Filter by bot and open **Mission & time** to narrow the selection. Check that **KMZ** and **CSV** use only matching included packets. **CTD** requests all available hub profiles, even when the filtered selection is empty. **Offload** keeps its existing download scope and transfer queue.
+Filter by bot and open **Mission & time** to narrow the selection. Check that **KMZ** and **CSV** use only matching included packets. **CTD** requests all available hub profiles, even when the filtered selection is empty.
+
+### Check data offload (5B)
+
+Open **Offload**. Check the hub, queue position and progress for each transfer. At 100% the transfer stays in **Finalizing** until the hub reports success or the bot reaches post-deployment idle. Use **Offload ready bots** to review a subset, or **Offload** beside one bot. Confirm that disconnected, active and queued bots are unavailable. Change a selected bot's state before confirming and check that the review refreshes without sending.
+
+Use **Retry** on a failed bot and confirm its ID. A sent request acknowledges submission only. Watch the queue for the result. Test a partial failure and a dropped hub link. **Download to this device** exports KMZ and CSV for all included packets in the loaded dates. Choose **View data** for filtered exports. CTD always requests the available hub profiles.
 
 ### Check maps and routing
 
