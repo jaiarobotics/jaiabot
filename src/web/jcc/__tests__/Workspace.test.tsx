@@ -299,6 +299,49 @@ describe("fleet units", () => {
         expect(screen.queryByText("Needs attention")).toBeNull();
     });
 
+    test("workspace icons distinguish low, missing and disconnected battery readings", () => {
+        const { refresh } = setup(ButtonNames.NONE);
+        const bot = state.bots.getBot(1);
+        const icon = screen.getByRole("button", { name: "Bot 1" });
+        expect(icon).toHaveTextContent("! 0%");
+        expect(icon).toHaveAccessibleDescription("Degraded · Low battery 0%");
+        bot.setBatteryPercent(19.9);
+        refresh();
+        expect(icon).toHaveTextContent("! 19%");
+        bot.setBatteryPercent(20);
+        click("Minimize");
+        expect(icon).toHaveAccessibleDescription("Degraded · Battery 20%");
+        expect(icon).toHaveTextContent("20%");
+        bot.setBatteryPercent(undefined);
+        state.bots.getBot(2).setBatteryPercent(78);
+        refresh();
+        expect(icon).toHaveTextContent("—");
+        expect(screen.getByRole("button", { name: "Bot 2" })).toHaveAccessibleDescription(
+            "Disconnected · Battery unavailable",
+        );
+    });
+
+    test("Quick Look opens for each selected bot and stays collapsed across status updates", () => {
+        const view = (workspace = true) => (
+            <JaiaContext.Provider value={{ ...state }}>
+                <BotDetails workspace={workspace} />
+            </JaiaContext.Provider>
+        );
+        state.jaiaGlobal.setSelectedNode({ type: NodeTypes.BOT, id: 1 });
+        const { rerender } = render(view());
+        const quick = () => screen.getByRole("button", { name: "Quick Look" });
+        expect(quick()).toHaveAttribute("aria-expanded", "true");
+        fireEvent.click(quick());
+        state.bots.getBot(1).setBatteryPercent(50);
+        rerender(view());
+        expect(quick()).toHaveAttribute("aria-expanded", "false");
+        state.jaiaGlobal.setSelectedNode({ type: NodeTypes.BOT, id: 2 });
+        rerender(view());
+        expect(quick()).toHaveAttribute("aria-expanded", "true");
+        rerender(view(false));
+        expect(quick()).toHaveAttribute("aria-expanded", "false");
+    });
+
     test.each([NodeTypes.BOT, NodeTypes.HUB])(
         "workspace details for %s omit close and delete actions",
         (type) => {

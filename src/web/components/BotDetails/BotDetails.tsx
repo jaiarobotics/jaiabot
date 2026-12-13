@@ -146,10 +146,16 @@ export default function BotDetails({ workspace = false }) {
                 <div className="accordions-container" id="bot-details-accordions-container">
                     <ThemeProvider theme={accordionTheme}>
                         <Accordion
-                            expanded={jaiaContext.botAccordionStates.quickLook}
-                            onChange={() => {
-                                handleAccordionClick(BotAccordionNames.QUICKLOOK);
-                            }}
+                            key={workspace ? botID : "classic"}
+                            defaultExpanded={workspace}
+                            expanded={
+                                workspace ? undefined : jaiaContext.botAccordionStates.quickLook
+                            }
+                            onChange={
+                                workspace
+                                    ? undefined
+                                    : () => handleAccordionClick(BotAccordionNames.QUICKLOOK)
+                            }
                             className="accordion-container"
                         >
                             <AccordionSummary

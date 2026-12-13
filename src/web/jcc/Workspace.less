@@ -241,6 +241,31 @@
                 font-weight: 600;
                 font-size: 18px;
             }
+            .bot-item {
+                flex-direction: column;
+                gap: 2px;
+                padding: 2px;
+            }
+            .node-battery {
+                position: relative;
+                background: @chrome;
+                color: white;
+                font: bold 11px/15px sans-serif;
+                min-width: 32px;
+                border-radius: 3px;
+                &::after {
+                    content: "";
+                    position: absolute;
+                    right: -2px;
+                    top: 4px;
+                    width: 2px;
+                    height: 7px;
+                    background: inherit;
+                }
+                &[data-low="true"] {
+                    background: #9f1c28;
+                }
+            }
             .hub-item {
                 font-size: 12px;
             }

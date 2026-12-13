@@ -113,6 +113,10 @@ export default function Workspace({ map, panel, details }: Props) {
         restore();
     }, [panelKey, inspecting, selectedNode?.id, selectedNode?.type, waypoint, dispatch]);
 
+    useLayoutEffect(() => {
+        if (inspecting && selectedNode.type === NodeTypes.BOT) content.current.scrollTop = 0;
+    }, [inspecting, selectedNode?.type, selectedNode?.id]);
+
     function inspect(type: NodeTypes, id: number) {
         dispatch({
             type: JaiaActions.CLICKED_NODE,

@@ -8,7 +8,21 @@ import { nodeStatus, healthLabels } from "./node-status";
 import { CLOUD_HUB_ID } from "../../utils/constants";
 import Bot from "../../data/bots/bot";
 import Hub from "../../data/hubs/hub";
+import { isCritiallyLowBattery } from "../__buttons__/button-utils";
 import "./NodeList.less";
+
+function batteryStatus(bot: Bot) {
+    const value = bot.getBatteryPercent();
+    if (bot.isCommsDropped() || !Number.isFinite(value) || value < 0 || value > 100)
+        return { text: "—", description: "Battery unavailable", low: false };
+    const low = isCritiallyLowBattery(value);
+    const percent = Math.floor(value) + "%";
+    return {
+        text: low ? "! " + percent : percent,
+        description: (low ? "Low battery " : "Battery ") + percent,
+        low,
+    };
+}
 
 export default function NodeList({
     onSelect,
@@ -54,7 +68,6 @@ export default function NodeList({
         const shape = type === NodeTypes.BOT ? "bot-item" : "hub-item";
         const level = healthLabels[node.getHealthState()]?.level ?? "Unknown";
         return {
-            title: onSelect ? nodeStatus(node) : undefined,
             "aria-pressed": active,
             onClick: () => handleClick(type, id),
             className: `node-item ${shape} faultLevel${level} ${active ? "selected" : ""} ${node.isCommsDropped() ? "disconnected" : ""}`,
@@ -70,6 +83,7 @@ export default function NodeList({
             {hubs.map((hub) => (
                 <button
                     aria-label={`Hub ${hub.getHubID() === CLOUD_HUB_ID ? "Cloud" : hub.getHubID()}`}
+                    title={onSelect ? nodeStatus(hub) : undefined}
                     key={`hub-${hub.getHubID()}`}
                     {...nodeButton(NodeTypes.HUB, hub.getHubID(), hub)}
                 >
@@ -81,15 +95,25 @@ export default function NodeList({
                     </span>
                 </button>
             ))}
-            {bots.map((bot) => (
-                <button
-                    aria-label={`Bot ${bot.getBotID()}`}
-                    key={`bot-${bot.getBotID()}`}
-                    {...nodeButton(NodeTypes.BOT, bot.getBotID(), bot)}
-                >
-                    {bot.getBotID()}
-                </button>
-            ))}
+            {bots.map((bot) => {
+                const id = bot.getBotID();
+                const battery = onSelect ? batteryStatus(bot) : undefined;
+                return (
+                    <button
+                        key={`bot-${id}`}
+                        aria-label={`Bot ${id}`}
+                        {...nodeButton(NodeTypes.BOT, id, bot)}
+                        title={battery && `${nodeStatus(bot)} · ${battery.description}`}
+                    >
+                        {id}
+                        {battery && (
+                            <span className="node-battery" data-low={battery.low}>
+                                {battery.text}
+                            </span>
+                        )}
+                    </button>
+                );
+            })}
         </div>
     );
 }
