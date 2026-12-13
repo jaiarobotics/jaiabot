@@ -144,8 +144,19 @@ test("manual planning opens Missions before adding one editable route", () => {
                 buttonType: ButtonTypes.PANEL,
             },
         ],
-        [{ type: JaiaActions.ADD_MISSION }],
+        [{ type: JaiaActions.ADD_MISSION, newSet: true }],
     ]);
+});
+
+test("Planner offers the active set by default and can start another", () => {
+    missionSet.addMission(new Mission());
+    missionSet.setName("Harbor");
+    const { dispatch } = setup(ButtonNames.PLANNER);
+    const destination = screen.getByLabelText("Add manual mission to");
+    expect(destination).toHaveDisplayValue("Harbor");
+    fireEvent.change(destination, { target: { value: "new" } });
+    fireEvent.click(screen.getByRole("button", { name: /Manual mission/ }));
+    expect(dispatch).toHaveBeenLastCalledWith({ type: JaiaActions.ADD_MISSION, newSet: true });
 });
 
 test("survey planning starts a grid without creating a manual mission", () => {

@@ -210,7 +210,9 @@ test("each waypoint list collapses independently while mission controls stay ava
     await userEvent.click(toggle);
     expect(firstTask).not.toBeVisible();
     expect(secondTask).toBeVisible();
-    expect(screen.getByTestId(`duplicate-mission-${first.getMissionID()}`)).toBeVisible();
+    expect(screen.queryByLabelText("duplicate-mission")).not.toBeInTheDocument();
+    const [speed] = screen.getAllByLabelText("Transit speed");
+    expect(speed).toBeVisible();
     first.addWaypoint({ lat: 41, lon: -72 });
     rerender(view());
     expect(toggle).toHaveTextContent("Waypoints (2)");
@@ -218,4 +220,10 @@ test("each waypoint list collapses independently while mission controls stay ava
     await userEvent.click(toggle);
     expect(firstTask).toBeVisible();
     expect(dispatch).not.toHaveBeenCalled();
+    await userEvent.selectOptions(speed, "3");
+    expect(dispatch).toHaveBeenCalledWith({
+        type: JaiaActions.CHANGE_MISSION_SPEEDS,
+        missionID: first.getMissionID(),
+        missionSpeeds: { transit: 3 },
+    });
 });

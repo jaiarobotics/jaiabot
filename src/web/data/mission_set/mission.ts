@@ -192,6 +192,13 @@ export default class Mission {
         return this.firstSegment.speed ?? DEFAULT_SPEED;
     }
 
+    hasMixedTransitSpeeds() {
+        return this.waypoints.some((waypoint) => {
+            const speed = waypoint.getSegmentStart()?.speed;
+            return speed !== undefined && speed !== this.getTransitSpeed();
+        });
+    }
+
     /** Sets the transit speed of every segment. */
     setTransitSpeed(speed: number) {
         this.firstSegment.speed = speed;

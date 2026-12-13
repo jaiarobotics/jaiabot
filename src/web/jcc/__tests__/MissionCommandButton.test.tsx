@@ -110,6 +110,28 @@ test("fleet starts skip unassigned, empty, disconnected and low battery bots inc
     });
 });
 
+test("Start reviews the active set and sends an independent speed for each bot", async () => {
+    state.missionSet.setName("Harbor");
+    for (const id of [1, 3]) {
+        bot(id, ready);
+        const mission = assign(id);
+        mission.setTransitSpeed(id);
+        mission.setStationkeepSpeed(id);
+    }
+    const review = open("Start");
+    expect(review.getByText("Active set · Harbor")).toBeVisible();
+    fireEvent.click(review.getByText("Start 2 bots"));
+    await review.findByText("Bot 3 · Command sent");
+    expect(
+        jest
+            .mocked(commands.sendBotCommand)
+            .mock.calls.map(([cmd]) => [cmd.bot_id, cmd.plan.speeds]),
+    ).toEqual([
+        [1, { transit: 1, stationkeep_outer: 1 }],
+        [3, { transit: 3, stationkeep_outer: 3 }],
+    ]);
+});
+
 test("a low battery override only applies to the one bot under review", async () => {
     bot(1, ready);
     bot(2, ready, 10);

@@ -1,4 +1,4 @@
-import { handleAddWaypoint, handleMoveWaypoint } from "../waypoint-handlers";
+import { handleAddWaypoint, handleDeleteWaypoint, handleMoveWaypoint } from "../waypoint-handlers";
 import { missionSet } from "../../../data/mission_set/mission-set";
 import { exclusionZoneSet } from "../../../data/exclusion_zones/exclusion-zone-set";
 import { jaiaGlobal } from "../../../data/jaia_global/jaia-global";
@@ -25,6 +25,22 @@ describe("placement in the handlers", () => {
     beforeEach(() => {
         resetHandlerSingletons();
         exclusionZoneSet.addZone(squareZone(ZONE_CENTER.lat, ZONE_CENTER.lon));
+    });
+
+    test("removing the first segment of a combined route updates station keeping", () => {
+        const mission = addEditedMission();
+        const second = new Mission();
+        second.addWaypoint(coord(41.02, -72.02));
+        second.setTransitSpeed(3);
+        mission.appendWaypointsFrom(second);
+        handleDeleteWaypoint(makeMutableState(), {
+            type: JaiaActions.DELETE_WAYPOINT,
+            returnToMissions: true,
+        });
+        expect(mission.packageMissionForHub("Harbor").speeds).toEqual({
+            transit: 3,
+            stationkeep_outer: 3,
+        });
     });
 
     test("a waypoint added clear of every zone is appended", () => {

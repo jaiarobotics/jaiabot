@@ -8,7 +8,8 @@ import { missionsManager } from "../../data/missions_manager/missions-manager";
 import { missionLayer } from "../../openlayers/layers/vector/mission-layer";
 import { NodeTypes } from "../../types/jaia-system-types";
 import { JaiaAction, JaiaContextType } from "../../types/context-types";
-import { UNASSIGNED_ID } from "../../utils/constants";
+import { clampSpeed } from "../../utils/input";
+import { DEFAULT_SPEED, UNASSIGNED_ID } from "../../utils/constants";
 import { syncOpenLayers } from "./handler-utils";
 
 /**
@@ -20,7 +21,8 @@ import { syncOpenLayers } from "./handler-utils";
  * @notes
  * Implement auto scroll to bottom of missions panel
  */
-export function handleAddMission(mutableState: JaiaContextType) {
+export function handleAddMission(mutableState: JaiaContextType, action?: JaiaAction) {
+    if (action?.newSet) startMissionSet(mutableState);
     jaiaGlobal.setSelectedNode({ type: NodeTypes.NONE, id: UNASSIGNED_ID });
     mutableState.visibleDetails = NodeTypes.NONE;
     const newMission = new Mission();
@@ -119,7 +121,14 @@ export function handleAutoAssignMissions(mutableState: JaiaContextType) {
  * @returns {JaiaContextType} Updated mutable state object
  */
 export function handleChangeMissionSpeeds(mutableState: JaiaContextType, action: JaiaAction) {
-    missionSet.setMissionSpeeds(action.missionSpeeds);
+    if (action.missionID === undefined) {
+        missionSet.setMissionSpeeds(action.missionSpeeds);
+    } else {
+        const mission = missionSet.getMission(action.missionID);
+        const speed = clampSpeed(action.missionSpeeds.transit);
+        mission.setTransitSpeed(speed);
+        mission.setStationkeepSpeed(speed);
+    }
     return mutableState;
 }
 
@@ -147,31 +156,80 @@ export function handleChangeMissionSetName(mutableState: JaiaContextType, action
     return mutableState;
 }
 
-/**
- * Loads a mission set from local storage
- *
- * @param {JaiaContextType} mutableState State object ref for making modifications
- * @param {JaiaAction} action including missionSetSnapshot
- * @returns {JaiaContextType} Updated mutable state object
- */
-export function handleLoadMissionSet(mutableState: JaiaContextType, action: JaiaAction) {
-    missionSet.deleteAllMissions();
-    missionsManager.clear();
+function resetMissionSelection(state: JaiaContextType) {
+    state.missionAccordionStates = {};
+    state.rerouteReport = null;
+    jaiaGlobal.resetSelectedWaypoint();
+    jaiaGlobal.setRoutingTarget({ kind: "missionSet" });
+}
 
-    if (Array.isArray(action.missionSetSnapshot.missions)) {
-        action.missionSetSnapshot.missions.forEach(
-            ([missonID, serializedMission]: [number, any]) => {
-                const mission = Mission.fromJSON(serializedMission);
-                missionSet.addMission(mission);
-            },
-        );
+function keepActiveSet(state: JaiaContextType) {
+    if (missionSet.getMissions().size) {
+        const plan = missionSet.captureSnapshot();
+        plan.missionIDInEditMode = UNASSIGNED_ID;
+        state.inactiveMissionSets = [
+            { plan, assignments: missionsManager.captureSnapshot() },
+            ...(state.inactiveMissionSets ?? []),
+        ];
     }
+    resetMissionSelection(state);
+}
 
-    missionSet.setName(action.missionSetSnapshot.name);
-    missionSet.setMissionIDInEditMode(UNASSIGNED_ID);
-    missionSet.setMissionSpeeds(action.missionSetSnapshot.speeds);
-    mutableState.missionAccordionStates = {};
+export function startMissionSet(state: JaiaContextType) {
+    keepActiveSet(state);
+    missionSet.deleteAllMissions();
+    missionSet.setMissionSpeeds({ transit: DEFAULT_SPEED, stationkeep_outer: DEFAULT_SPEED });
+    missionsManager.clear();
+    const names = new Set(state.inactiveMissionSets?.map((set) => set.plan.name));
+    let index = 1;
+    while (names.has("Set " + index)) index++;
+    missionSet.setName("Set " + index);
+}
+
+export function handleActivateMissionSet(state: JaiaContextType, action: JaiaAction) {
+    const target = action.inactiveSet;
+    if (!state.inactiveMissionSets?.includes(target)) return state;
+    state.inactiveMissionSets = state.inactiveMissionSets.filter((set) => set !== target);
+    keepActiveSet(state);
+    missionSet.restoreFromSnapshot(target.plan);
+    missionsManager.restoreFromSnapshot(target.assignments);
+    missionLayer.updateFeatures();
+    return state;
+}
+
+export function handleRemoveMissionSet(state: JaiaContextType, action: JaiaAction) {
+    if (action.inactiveSet) {
+        state.inactiveMissionSets = state.inactiveMissionSets?.filter(
+            (set) => set !== action.inactiveSet,
+        );
+        return state;
+    }
+    resetMissionSelection(state);
+    return handleDeleteAllMissions(state);
+}
+
+export function handleLoadMissionSet(state: JaiaContextType, action: JaiaAction) {
+    const snapshot = action.missionSetSnapshot;
+    if (action.newSet) keepActiveSet(state);
+    else resetMissionSelection(state);
+    missionsManager.clear();
+    missionSet.restoreFromSnapshot({
+        ...snapshot,
+        speeds: action.newSet
+            ? { ...snapshot.speeds, stationkeep_outer: snapshot.speeds.transit }
+            : snapshot.speeds,
+        missions: snapshot.missions.map(([, mission], i) => [i + 1, mission]),
+        nextMissionID: snapshot.missions.length + 1,
+        missionIDInEditMode: UNASSIGNED_ID,
+    });
+    missionSet.getMissions().forEach((mission, id) => {
+        mission.setMissionID(id);
+        if (action.newSet) {
+            mission.resetGhostParameters();
+            mission.setStationkeepSpeed(clampSpeed(mission.getTransitSpeed()));
+        }
+    });
     missionsManager.autoAssign();
     missionLayer.updateFeatures();
-    return mutableState;
+    return state;
 }

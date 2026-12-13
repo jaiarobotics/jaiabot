@@ -2,8 +2,7 @@
 import { useContext } from "react";
 
 // Jaia
-import { historyManager } from "../../data/history/histroy-manager";
-import { ButtonNames, ButtonTypes } from "../../types/context-types";
+import MissionSets from "./MissionSets";
 import MissionsList from "./MissionsList/MissionsList";
 import DeleteMissionButton from "../../components/__buttons__/DeleteMissionButton/DeleteMissionButton";
 import MissionSpeedSliders from "./MissionSpeedSliders/MissionSpeedSliders";
@@ -24,12 +23,6 @@ import Icon from "@mdi/react";
 import { mdiAutoFix, mdiPlus } from "@mdi/js";
 
 import "./MissionsPanel.less";
-
-interface Props {
-    missionSetName?: string;
-    numOfMissions?: number;
-    handleNameChange?: (name: string) => void;
-}
 
 /**
  * Renders a panel for operators to manage missions
@@ -82,101 +75,67 @@ export default function MissionsPanel({ workspace = false }) {
     const assigned = missions
         .map((m) => jaiaContext.missionsManager.getBotID(m.getMissionID()))
         .filter((id) => id !== UNASSIGNED_ID);
-    const options = (
-        <>
-            <MissionSpeedSliders />
-            <div className="jaia-button-row">
-                {!workspace && (
-                    <Button
-                        className="jaia-button"
-                        aria-label="add-mission"
-                        onClick={handleAddMissionClick}
-                    >
-                        <Icon path={mdiPlus} size={MDI_BUTTON_SIZE} title="Add mission" />
-                    </Button>
-                )}
-                <DeleteMissionButton deleteAll={true} />
-                <MissionSetStorageButton missionSetName={jaiaContext.missionSet.getName()} />
-                <MissionSetEditorButton />
-                <Button
-                    className="jaia-button"
-                    aria-label="auto-assign-bots"
-                    onClick={handleAutoAssignClick}
-                >
-                    <Icon path={mdiAutoFix} size={MDI_BUTTON_SIZE} title="Auto assign Bots" />
-                </Button>
-            </div>
-        </>
+    const nameInput = missions.length > 0 && (
+        <input
+            className="set-name"
+            aria-label="Mission set name"
+            placeholder="Mission set name"
+            value={jaiaContext.missionSet.getName()}
+            onChange={(event) => handleNameChange(event.target.value)}
+        />
     );
     return (
         <div className="jaia-panel missions-panel">
             <div className="missions-panel-title">
-                <div className="jaia-panel-title">Mission Set</div>
-                <MissionSetRoutingButton routingLevels={routingLevels} />
+                <div className="jaia-panel-title">{workspace ? "Missions" : "Mission Set"}</div>
+                {(!workspace || missions.length > 0) && (
+                    <MissionSetRoutingButton routingLevels={routingLevels} />
+                )}
             </div>
             {workspace ? (
                 <>
-                    <div className="route-actions">
-                        <button
-                            onClick={() =>
-                                jaiaDispatch({
-                                    type: JaiaActions.CLICKED_BUTTON,
-                                    buttonType: ButtonTypes.PANEL,
-                                    buttonName: ButtonNames.PLANNER,
-                                })
-                            }
-                        >
-                            + New mission
-                        </button>
-                        <button
-                            disabled={!historyManager.canUndo()}
-                            onClick={() => jaiaDispatch({ type: JaiaActions.CLICKED_UNDO })}
-                        >
-                            Undo
-                        </button>
-                    </div>
+                    <MissionSets>{nameInput}</MissionSets>
                     <RouteNotice levels={routingLevels} />
                     <p className="route-summary">
                         {missions.length === 0
-                            ? "No missions yet. Create one or load a saved set."
+                            ? "Create a mission in Planner or load a saved set."
                             : assigned.length
                               ? "Assigned to " + assigned.map((id) => "Bot " + id).join(", ")
                               : "No bots assigned"}
                     </p>
                 </>
             ) : (
-                options
+                <>
+                    <MissionSpeedSliders />
+                    <div className="jaia-button-row">
+                        <Button
+                            className="jaia-button"
+                            aria-label="add-mission"
+                            onClick={handleAddMissionClick}
+                        >
+                            <Icon path={mdiPlus} size={MDI_BUTTON_SIZE} title="Add mission" />
+                        </Button>
+                        <DeleteMissionButton deleteAll={true} />
+                        <MissionSetStorageButton
+                            missionSetName={jaiaContext.missionSet.getName()}
+                        />
+                        <MissionSetEditorButton />
+                        <Button
+                            className="jaia-button"
+                            aria-label="auto-assign-bots"
+                            onClick={handleAutoAssignClick}
+                        >
+                            <Icon
+                                path={mdiAutoFix}
+                                size={MDI_BUTTON_SIZE}
+                                title="Auto assign Bots"
+                            />
+                        </Button>
+                    </div>
+                    {nameInput}
+                </>
             )}
-            <MissionSetName
-                missionSetName={jaiaContext.missionSet.getName()}
-                numOfMissions={jaiaContext.missionSet.getMissions().size}
-                handleNameChange={handleNameChange}
-            />
             <MissionsList routingLevels={routingLevels} workspace={workspace} />
-            {workspace && (
-                <details className="route-options">
-                    <summary>Save, load &amp; mission settings</summary>
-                    {options}
-                </details>
-            )}
         </div>
     );
-}
-
-/**
- * Renders the input bar to enter a mission set name
- */
-function MissionSetName(props: Props) {
-    if (props.numOfMissions > 0) {
-        return (
-            <input
-                className="set-name"
-                aria-label="Mission set name"
-                placeholder="Mission Set Name"
-                value={props.missionSetName}
-                onChange={(event) => props.handleNameChange(event.target.value)}
-            />
-        );
-    }
-    return null;
 }

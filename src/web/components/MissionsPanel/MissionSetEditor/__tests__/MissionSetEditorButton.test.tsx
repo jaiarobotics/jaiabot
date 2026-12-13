@@ -1,6 +1,14 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 
+import { JaiaContext, JaiaDispatchContext } from "../../../../context/JaiaContext";
+import { JaiaActions } from "../../../../context/jaia-actions";
+import {
+    makeMutableState,
+    resetHandlerSingletons,
+} from "../../../../context/handlers/__tests__/handler-test-utils";
+import Mission from "../../../../data/mission_set/mission";
+import MissionsPanel from "../../MissionsPanel";
 import MissionSetEditorButton from "../MissionSetEditorButton";
 import {
     JCC_CONTAINER,
@@ -128,4 +136,46 @@ test("adding the same set twice while the editor is open loads it from the hub o
     await addTransit(user);
 
     expect(loadSnapshotFromHub).toHaveBeenCalledTimes(1);
+});
+
+test("workspace combines an open set with its saved version as a separate new set", async () => {
+    resetHandlerSingletons();
+    const user = userEvent.setup();
+    const dispatch = jest.fn();
+    const state = makeMutableState();
+    const mission = new Mission();
+    state.missionSet.addMission(mission);
+    state.missionSet.setName("transit");
+    mission.addWaypoint({ lat: 41, lon: -71 });
+    const saved = state.missionSet.captureSnapshot();
+    saved.missions[0][1].setTransitSpeed(1);
+    (loadSnapshotFromHub as jest.Mock).mockResolvedValue({ snapshot: saved });
+    render(
+        <JaiaContext.Provider value={state}>
+            <JaiaDispatchContext.Provider value={dispatch}>
+                <MissionsPanel workspace />
+            </JaiaDispatchContext.Provider>
+        </JaiaContext.Provider>,
+    );
+    expect(screen.queryByLabelText("add-mission")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("auto-assign-bots")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Combine" }));
+    const sources = within(screen.getByRole("listbox", { name: "Open and saved sets" }));
+    await user.type(nameInput(), "Channel");
+    for (const name of ["Open 1 · transit", "Saved · transit"]) {
+        await user.click(await sources.findByRole("option", { name }));
+        await user.click(screen.getByTitle("Add").closest("button")!);
+    }
+    await user.click(screen.getByRole("button", { name: "Create set" }));
+    expect(loadSnapshotFromHub).toHaveBeenCalledTimes(1);
+    expect(loadSnapshotFromHub).toHaveBeenCalledWith("transit");
+    const action = dispatch.mock.lastCall[0];
+    expect(action).toMatchObject({
+        type: JaiaActions.LOAD_MISSION_SET,
+        newSet: true,
+        missionSetSnapshot: { name: "Channel" },
+    });
+    const combined = action.missionSetSnapshot.missions[0][1] as Mission;
+    expect(combined.getSegments().map((segment) => segment.speed)).toEqual([2, 1]);
+    expect(mission.getWaypoints()).toHaveLength(1);
 });

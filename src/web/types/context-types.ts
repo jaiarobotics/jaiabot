@@ -31,6 +31,11 @@ import { Command } from "@proto/jaiabot/messages/jaia_dccl";
 import { MissionTask_TaskType, Speeds } from "@proto/jaiabot/messages/mission";
 import { RerouteOutcome } from "./routing-types";
 
+export interface InactiveMissionSet {
+    plan: MissionSetSnapshot;
+    assignments: MissionsManagerSnapshot;
+}
+
 // Type used to capture the JCC context
 export interface JaiaContextType {
     bots: Bots;
@@ -38,6 +43,7 @@ export interface JaiaContextType {
     taskPackets: TaskPackets;
     taskPacketFilter: TaskPacketFilter;
     missionSet: MissionSet;
+    inactiveMissionSets?: readonly InactiveMissionSet[];
     gridPlan: GridPlan;
     rallyPoints: RallyPoints;
     jaiaGlobal: JaiaGlobal;
@@ -70,6 +76,7 @@ export interface JaiaContextDataSnapshot {
 // Snapshot of context excluding polled fields
 export interface JaiaSnapshot {
     missionSetSnapshot: MissionSetSnapshot;
+    inactiveMissionSets?: readonly InactiveMissionSet[];
     gridPlanSnapshot: GridPanSnapshot;
     rallyPointsSnapshot: RallyPointsSnapshot;
     jaiaGlobalSnapshot: JaiaGlobalSnapshot;
@@ -130,6 +137,8 @@ export interface JaiaAction {
     missionSetName?: string;
     exclusionZoneSetName?: string;
     missionSetSnapshot?: MissionSetSnapshot;
+    newSet?: boolean;
+    inactiveSet?: InactiveMissionSet;
     gridPlanningState?: GridPlanningStates;
 }
 

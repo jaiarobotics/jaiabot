@@ -6,17 +6,12 @@ import {
     MISSION_SET_VERSION,
 } from "../../../data/mission_set/mission-set";
 import Task from "../../../data/tasks/task";
-import { MissionTask_TaskType, Speeds } from "@proto/jaiabot/messages/mission";
+import { MissionTask_TaskType } from "@proto/jaiabot/messages/mission";
 import { LegacyMissionInterface, LegacyRunInterface } from "../../../types/legacy-types";
-import {
-    DEFAULT_SPEED,
-    TASK_MAX_SPEED_CONSTRAINT,
-    TASK_MIN_SPEED_CONSTRAINT,
-    UNASSIGNED_ID,
-} from "../../../utils/constants";
+import { DEFAULT_SPEED, UNASSIGNED_ID } from "../../../utils/constants";
 import { jaia_rest_api, nullIfRecordNotFound } from "../../../utils/jaia-rest-api";
 import { RecordQuery_RecordType } from "@proto/jaiabot/messages/rest_api";
-import { fitMissionSetName } from "../../../utils/input";
+import { clampSpeed, fitMissionSetName } from "../../../utils/input";
 
 export enum LoadResultType {
     CURRENT_FORMAT = "CURRENT_FORMAT",
@@ -94,27 +89,8 @@ export async function loadSnapshotFromHub(saveName: string): Promise<LoadSnapsho
     if (!isKnownVersion(version)) {
         return { snapshot: null, resultType: LoadResultType.UNKNOWN_FORMAT };
     }
-    const migrated = migrateSnapshot(targetSet, version);
-    const missions: [number, Mission][] = [];
-    if (Array.isArray(migrated.missions)) {
-        missions.push(
-            ...migrated.missions.map(([missionID, serializedMission]: [any, any]) => [
-                Number(missionID),
-                Mission.fromJSON(serializedMission),
-            ]),
-        );
-    }
-
-    const snapshot: MissionSetSnapshot = {
-        missions: missions,
-        nextMissionID: migrated.nextMissionID ?? 0,
-        missionIDInEditMode: migrated.missionIDInEditMode ?? UNASSIGNED_ID,
-        name: fitMissionSetName(migrated.name),
-        speeds: normalizeSpeeds(migrated.speeds),
-    };
-
     return {
-        snapshot,
+        snapshot: extractMissionSetSnapshot(targetSet, version),
         resultType:
             version === MISSION_SET_VERSION
                 ? LoadResultType.CURRENT_FORMAT
@@ -396,20 +372,8 @@ function migrateSnapshot(rawSnapshot: any, fromVersion: string): any {
     return snapshot;
 }
 
-// The bot takes whole-number speeds; sets saved before that may hold half steps
-function normalizeSpeeds(speeds: any): Speeds {
-    const normalize = (speed: any) => {
-        const value = Number(speed);
-        if (!Number.isFinite(value)) return DEFAULT_SPEED;
-        return Math.min(
-            TASK_MAX_SPEED_CONSTRAINT,
-            Math.max(TASK_MIN_SPEED_CONSTRAINT, Math.round(value)),
-        );
-    };
-    return {
-        transit: normalize(speeds?.transit),
-        stationkeep_outer: normalize(speeds?.stationkeep_outer),
-    };
+function savedSpeed(value: unknown, fallback = DEFAULT_SPEED) {
+    return value != null && Number.isFinite(Number(value)) ? clampSpeed(Number(value)) : fallback;
 }
 
 /**
@@ -426,25 +390,31 @@ function normalizeSpeeds(speeds: any): Speeds {
  */
 function extractMissionSetSnapshot(rawMissionSet: any, version: string = MISSION_SET_VERSION) {
     const migrated = migrateSnapshot(rawMissionSet, version);
-    const missionsArray: [number, Mission][] = [];
+    const speeds = {
+        transit: savedSpeed(migrated.speeds?.transit),
+        stationkeep_outer: savedSpeed(migrated.speeds?.stationkeep_outer),
+    };
+    const missions: [number, Mission][] = [];
     if (Array.isArray(migrated.missions)) {
-        missionsArray.push(
-            ...migrated.missions.map(([, serializedMission]: [number, any]) => [
-                0, // Ignore original key
-                Mission.fromJSON(serializedMission),
-            ]),
-        );
+        for (const [id, raw] of migrated.missions) {
+            const mission = Mission.fromJSON({
+                ...raw,
+                firstSegment: {
+                    ...raw.firstSegment,
+                    speed: savedSpeed(raw.firstSegment?.speed, speeds.transit),
+                },
+                stationkeepSpeed: savedSpeed(raw.stationkeepSpeed, speeds.stationkeep_outer),
+            });
+            missions.push([Number(id), mission]);
+        }
     }
-
-    const snapshot: MissionSetSnapshot = {
-        missions: missionsArray,
-        nextMissionID: migrated.nextMissionID ?? 1,
+    return {
+        missions,
+        nextMissionID: migrated.nextMissionID ?? missions.length + 1,
         missionIDInEditMode: migrated.missionIDInEditMode ?? UNASSIGNED_ID,
         name: fitMissionSetName(migrated.name),
-        speeds: normalizeSpeeds(migrated.speeds),
+        speeds,
     };
-
-    return snapshot;
 }
 
 /**

@@ -62,6 +62,7 @@ export function saveHistory(mutableState: JaiaContextType, actionType: JaiaActio
 export function captureSnapshot(context: JaiaContextType) {
     const snapshot: JaiaSnapshot = {
         missionSetSnapshot: missionSet.captureSnapshot(),
+        inactiveMissionSets: context.inactiveMissionSets,
         missionsManagerSnapshot: missionsManager.captureSnapshot(),
         gridPlanSnapshot: gridPlan.captureSnapshot(),
         rallyPointsSnapshot: rallyPoints.captureSnapshot(),
@@ -80,6 +81,7 @@ export function captureSnapshot(context: JaiaContextType) {
  * @returns {void}
  */
 function restoreSnapshot(context: JaiaContextType, snapshot: JaiaSnapshot) {
+    context.inactiveMissionSets = snapshot.inactiveMissionSets;
     missionSet.restoreFromSnapshot(snapshot.missionSetSnapshot);
     missionsManager.restoreFromSnapshot(snapshot.missionsManagerSnapshot);
     gridPlan.restoreFromSnapshot(snapshot.gridPlanSnapshot);

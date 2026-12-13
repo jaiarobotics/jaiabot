@@ -68,6 +68,7 @@ export function handleDeleteWaypoint(mutableState: JaiaContextType, action?: Jai
         handleMapModeChange(MapModes.DEFAULT);
     }
     mission.deleteWaypoint(selectedWaypoint.waypointNum);
+    if (action?.returnToMissions) mission.setStationkeepSpeed(mission.getTransitSpeed());
     jaiaGlobal.setSelectedWaypoint({
         waypointNum: UNASSIGNED_ID,
         missionID: UNASSIGNED_ID,

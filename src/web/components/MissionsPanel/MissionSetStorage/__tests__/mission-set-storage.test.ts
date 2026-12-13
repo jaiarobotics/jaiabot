@@ -1,3 +1,6 @@
+import { handleLoadMissionSet } from "../../../../context/handlers/mission-handlers";
+import { makeMutableState } from "../../../../context/handlers/__tests__/handler-test-utils";
+import { JaiaActions } from "../../../../context/jaia-actions";
 import Mission from "../../../../data/mission_set/mission";
 import { missionSet, MISSION_SET_VERSION } from "../../../../data/mission_set/mission-set";
 import { missionA, missionB, missionC } from "../../../../data/tests/__mocks__/mission-mock";
@@ -64,6 +67,29 @@ describe("Exercise functions to save and load missions from the hub", () => {
                 },
             };
         });
+    });
+
+    test("loading a saved set keeps each mission's speed in its bot plan", async () => {
+        for (const speed of [1, 3]) {
+            const mission = new Mission();
+            missionSet.addMission(mission);
+            mission.addWaypoint(locationA);
+            mission.setTransitSpeed(speed);
+            mission.setStationkeepSpeed(speed);
+        }
+        await saveToHub("Harbor");
+        const { snapshot } = await loadSnapshotFromHub("Harbor");
+        handleLoadMissionSet(makeMutableState(), {
+            type: JaiaActions.LOAD_MISSION_SET,
+            missionSetSnapshot: snapshot!,
+        });
+        const plans = Array.from(missionSet.getMissions().values(), (mission) =>
+            mission.packageMissionForHub("Harbor"),
+        );
+        expect(plans.map((plan) => plan.speeds)).toEqual([
+            { transit: 1, stationkeep_outer: 1 },
+            { transit: 3, stationkeep_outer: 3 },
+        ]);
     });
 
     test("Save and retrieve a mission set from the hub", async () => {
@@ -443,6 +469,22 @@ describe("Exercise functions to save and load missions from the hub", () => {
             hold_time: 5,
         });
         expect(diveWithoutSettings.getTask().getType()).toBe(MissionTask_TaskType.DIVE);
+    });
+
+    test("missing and fractional mission speeds use set defaults and whole numbers", async () => {
+        fakeHubStorage["Bay"] = {
+            version: MISSION_SET_VERSION,
+            speeds: { transit: 3, stationkeep_outer: 1 },
+            missions: [
+                [1, { waypoints: [] }],
+                [2, { firstSegment: { speed: 1.5 }, waypoints: [] }],
+            ],
+        };
+        const { snapshot } = await loadSnapshotFromHub("Bay");
+        const [[, first], [, second]] = snapshot!.missions;
+        expect(first.getTransitSpeed()).toBe(3);
+        expect(first.getStationkeepSpeed()).toBe(1);
+        expect(second.getTransitSpeed()).toBe(2);
     });
 
     test("Migrate 2.0 hub: missionSpeeds become the set's speeds, as whole numbers", async () => {

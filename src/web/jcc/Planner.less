@@ -43,17 +43,9 @@
 
     .edit-hint,
     .route-summary,
-    .route-options,
     .waypoint-hint {
         font: 14px/1.45 sans-serif;
         color: #e0ebf2;
-    }
-    .route-options summary {
-        padding: 12px 0;
-        cursor: pointer;
-    }
-    .route-options .jaia-button-row {
-        margin-top: 14px;
     }
     .route-actions,
     .route-stops button {
@@ -82,6 +74,80 @@
         background: #ffbf48;
         color: #101a23;
         font-weight: 600;
+    }
+    .missions-panel {
+        .active-set h3,
+        .other-sets summary {
+            font: 600 14px sans-serif;
+            color: #ffcf73;
+            margin: 0 0 6px;
+        }
+        .other-sets summary {
+            color: #b9e9f3;
+            cursor: pointer;
+            padding: 6px 0;
+            margin: 0;
+        }
+        .route-actions button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .set-actions button {
+            flex: 1;
+        }
+        .route-actions button:first-child {
+            background: #273c4c;
+            color: white;
+            font-weight: 400;
+        }
+        .set-row button:first-child {
+            justify-content: space-between;
+            min-width: 0;
+            gap: 8px;
+            span {
+                overflow: hidden;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+            }
+            small {
+                color: #9ce8fa;
+                font-size: 14px;
+            }
+        }
+        .set-row + .set-row {
+            margin-top: 6px;
+        }
+        .set-name {
+            flex: 1;
+            min-width: 0;
+        }
+        .set-row .remove-set {
+            padding: 8px;
+            color: #ffadad;
+        }
+    }
+    .mission-speed,
+    .mission-destination {
+        font: 14px sans-serif;
+        display: flex;
+        gap: 4px;
+        flex-direction: column;
+        select {
+            font-size: 16px;
+            padding: 8px;
+            border-radius: 5px;
+            min-height: 40px;
+        }
+    }
+    .mission-speed {
+        color: #172f40;
+        margin-right: auto;
+    }
+    .mission-destination select {
+        color: white;
+        background: #233645;
+        border: 1px solid #425766;
     }
     .waypoint-count {
         margin-left: auto;
@@ -365,6 +431,69 @@
         }
         .routing-close {
             color: #95deee;
+        }
+    }
+}
+
+.workspace-sets.blocking-overlay {
+    background: fade(#07121a, 45%);
+    .jaia-dialog {
+        max-width: calc(100vw - 24px);
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+        padding: 16px;
+        background: #192631;
+        color: white;
+        border: 1px solid #526978;
+        h1,
+        label {
+            color: white;
+        }
+        h1 {
+            font-size: 20px;
+        }
+        input,
+        ul,
+        .secondary-dialog {
+            color: #132633;
+        }
+        button {
+            color: white;
+            background: #304755;
+            border: 0;
+            border-radius: 6px;
+            min-height: 38px;
+            box-sizing: border-box;
+        }
+        .secondary-dialog h1 {
+            color: #132633;
+        }
+        .editor-list {
+            min-width: 0;
+        }
+        li {
+            overflow-wrap: anywhere;
+        }
+        @media (max-width: 520px) {
+            .editor-lists-section {
+                grid-template-columns: minmax(0, 1fr);
+                .add-button {
+                    width: 100%;
+                    margin: 0;
+                    height: 38px;
+                    flex-direction: row;
+                    gap: 6px;
+                    svg {
+                        transform: rotate(90deg);
+                    }
+                }
+            }
+            .editor-controls {
+                grid-column: 1;
+            }
+            .editor-list ul {
+                height: 14dvh;
+            }
         }
     }
 }

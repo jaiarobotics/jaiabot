@@ -11,6 +11,8 @@ import {
     handleAutoAssignMissions,
     handleChangeMissionSpeeds,
     handleLoadMissionSet,
+    handleActivateMissionSet,
+    handleRemoveMissionSet,
     handleChangeMissionRepeats,
     handleChangeMissionSetName,
 } from "./handlers/mission-handlers";
@@ -110,6 +112,8 @@ export const actionConfigs: Map<JaiaActions, ActionConfig> = new Map([
         JaiaActions.CHANGE_EXCLUSION_ZONE_SET_NAME,
         { handler: handleChangeExclusionZoneSetName, tracked: true },
     ],
+    [JaiaActions.ACTIVATE_MISSION_SET, { handler: handleActivateMissionSet, tracked: true }],
+    [JaiaActions.REMOVE_MISSION_SET, { handler: handleRemoveMissionSet, tracked: true }],
     [JaiaActions.LOAD_MISSION_SET, { handler: handleLoadMissionSet, tracked: true }],
     [JaiaActions.REROUTE_MISSIONS, { handler: handleRerouteMissions, tracked: true }],
     [

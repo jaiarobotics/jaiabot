@@ -10,7 +10,7 @@ import MissionRoutingButton from "./MissionRoutingButton/MissionRoutingButton";
 import DeleteMissionButton from "../../../components/__buttons__/DeleteMissionButton/DeleteMissionButton";
 
 import { missionsManager } from "../../../data/missions_manager/missions-manager";
-import { MDI_BUTTON_SIZE, UNASSIGNED_ID } from "../../../utils/constants";
+import { MAX_SPEED, MIN_SPEED, MDI_BUTTON_SIZE, UNASSIGNED_ID } from "../../../utils/constants";
 import { accordionTheme, addDropdownListener, scrollMissionsList } from "../../../utils/style";
 import { RoutingLevel } from "../../../utils/routing/routing-status";
 import JaiaToggle from "../../../components/JaiaToggle/JaiaToggle";
@@ -146,20 +146,24 @@ export default function MissionsList(props: MissionsListProps) {
                                     <MissionRepeatsInput missionID={mission.getMissionID()} />
                                 </div>
                                 <div className="mission-accordion-row">
-                                    <Button
-                                        className="jaia-button"
-                                        aria-label="duplicate-mission"
-                                        data-testid={`duplicate-mission-${mission.getMissionID()}`}
-                                        onClick={() =>
-                                            handleDuplicateMissionClick(mission.getMissionID())
-                                        }
-                                    >
-                                        <Icon
-                                            path={mdiContentDuplicate}
-                                            size={MDI_BUTTON_SIZE}
-                                            title="Duplicate Mission"
-                                        />
-                                    </Button>
+                                    {props.workspace ? (
+                                        <TransitSpeed missionID={mission.getMissionID()} />
+                                    ) : (
+                                        <Button
+                                            className="jaia-button"
+                                            aria-label="duplicate-mission"
+                                            data-testid={`duplicate-mission-${mission.getMissionID()}`}
+                                            onClick={() =>
+                                                handleDuplicateMissionClick(mission.getMissionID())
+                                            }
+                                        >
+                                            <Icon
+                                                path={mdiContentDuplicate}
+                                                size={MDI_BUTTON_SIZE}
+                                                title="Duplicate Mission"
+                                            />
+                                        </Button>
+                                    )}
                                     <DeleteMissionButton
                                         deleteAll={false}
                                         missionID={mission.getMissionID()}
@@ -245,5 +249,39 @@ function MissionAccordionTitle(props: Props) {
                 {assignedBotID === UNASSIGNED_ID ? "Unassigned" : `Bot-${assignedBotID}`}
             </p>
         </div>
+    );
+}
+
+const speeds = Array.from({ length: MAX_SPEED - MIN_SPEED + 1 }, (_, i) => MIN_SPEED + i);
+
+function TransitSpeed({ missionID }: Props) {
+    const mission = useContext(JaiaContext).missionSet.getMission(missionID);
+    const dispatch = useContext(JaiaDispatchContext);
+    const mixed = mission.hasMixedTransitSpeeds();
+    return (
+        <label className="mission-speed">
+            Transit speed
+            <select
+                value={mixed ? "" : mission.getTransitSpeed()}
+                onChange={(event) =>
+                    dispatch({
+                        type: JaiaActions.CHANGE_MISSION_SPEEDS,
+                        missionID,
+                        missionSpeeds: { transit: Number(event.target.value) },
+                    })
+                }
+            >
+                {mixed && (
+                    <option value="" disabled>
+                        Varies
+                    </option>
+                )}
+                {speeds.map((speed) => (
+                    <option key={speed} value={speed}>
+                        {speed} m/s
+                    </option>
+                ))}
+            </select>
+        </label>
     );
 }

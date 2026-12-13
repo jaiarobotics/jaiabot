@@ -6,6 +6,7 @@ import { ImportMissionSetDialog, DialogWarningType } from "./ImportMissionSetDia
 import { LoadResultType, loadSnapshotFromFile } from "../mission-set-storage";
 
 interface Props {
+    newSet?: boolean;
     onClose: () => void;
 }
 
@@ -26,6 +27,7 @@ export default function ImportMissionSetButton(props: Props) {
      * @returns {void}
      */
     const onButtonClick = () => {
+        if (props.newSet) return onDialogClose(DialogActions.CONFIRMED);
         setDialogWarningType(DialogWarningType.CLEAR_MISSIONS);
         setIsDialogVisible(true);
     };
@@ -58,6 +60,7 @@ export default function ImportMissionSetButton(props: Props) {
             if (loadResults.snapshot) {
                 jaiaDispatch({
                     type: JaiaActions.LOAD_MISSION_SET,
+                    newSet: props.newSet,
                     missionSetSnapshot: loadResults.snapshot,
                 });
 

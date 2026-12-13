@@ -1,5 +1,6 @@
 import cloneDeep from "lodash/cloneDeep";
 
+import { startMissionSet } from "./mission-handlers";
 import Task from "../../data/tasks/task";
 import { missionSet } from "../../data/mission_set/mission-set";
 import { missionsManager } from "../../data/missions_manager/missions-manager";
@@ -85,12 +86,12 @@ export function handleChangeGridPlanningState(mutableState: JaiaContextType, act
                 gridPlan.applySafetyReturnParameters();
             }
 
+            if (action.returnToMissions) startMissionSet(mutableState);
+            else missionSet.setName(DEFAULT_MISSION_SET_NAME);
             missionSet.setMissions(cloneDeep(gridPlan.getMissions()));
-            missionSet.setName(DEFAULT_MISSION_SET_NAME);
             missionSet.setMissionIDInEditMode(UNASSIGNED_ID);
             missionSet.setNextMissionID(gridPlan.getMissions().size + 1);
             missionSet.setMissionSpeeds(missionSet.getMissionSpeeds());
-            if (action.returnToMissions) mutableState.missionAccordionStates = {};
             missionsManager.clear();
             missionsManager.autoAssign();
 

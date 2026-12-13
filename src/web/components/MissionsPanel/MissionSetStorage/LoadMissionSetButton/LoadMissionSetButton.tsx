@@ -7,6 +7,7 @@ import { DisabledCodes } from "./load-messages";
 import { LoadMissionSetDialog } from "./LoadMissionSetDialog";
 
 interface Props {
+    newSet?: boolean;
     saveName: string;
     savedNames: string[];
     onClose: () => void;
@@ -38,6 +39,8 @@ export default function LoadMissionSetButton(props: Props) {
      * @returns {void}
      */
     const onButtonClick = () => {
+        if (props.newSet && getInitialDisabledCode() === DisabledCodes.NONE)
+            return onDialogClose(DialogActions.CONFIRMED);
         setDisabledCode(getInitialDisabledCode());
         setIsDialogVisible(true);
     };
@@ -63,6 +66,7 @@ export default function LoadMissionSetButton(props: Props) {
             if (loadResult.snapshot) {
                 jaiaDispatch({
                     type: JaiaActions.LOAD_MISSION_SET,
+                    newSet: props.newSet,
                     missionSetSnapshot: loadResult.snapshot,
                 });
 

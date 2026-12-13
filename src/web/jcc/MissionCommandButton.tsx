@@ -187,6 +187,9 @@ function CommandReview({ action, botID, close }: Props & { close: () => void }) 
                         </p>
                     )}
                     <DialogContent>
+                        {action === "Start" && context.missionSet.getMissions().size > 0 && (
+                            <p>Active set · {context.missionSet.getName() || "Untitled"}</p>
+                        )}
                         {offload && (
                             <p>
                                 Copy mission files from{" "}

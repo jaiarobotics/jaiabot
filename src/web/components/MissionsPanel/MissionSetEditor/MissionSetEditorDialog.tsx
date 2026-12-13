@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { JaiaActions } from "../../../context/jaia-actions";
+import { JaiaContext, JaiaDispatchContext } from "../../../context/JaiaContext";
+import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@mdi/react";
 import { mdiArrowRight, mdiArrowUp, mdiArrowDown, mdiDelete } from "@mdi/js";
@@ -13,6 +15,7 @@ import {
 import { fitMissionSetName } from "../../../utils/input";
 import { MissionSetSnapshot } from "../../../data/mission_set/mission-set";
 import {
+    combineMissionSets,
     getMaxSegmentsPerOutputMission,
     getMaxWaypointsPerOutputMission,
 } from "./mission-set-editor";
@@ -39,6 +42,7 @@ function LimitWarning({ message, onClose }: LimitWarningProps) {
 }
 
 interface DialogProps {
+    workspace?: boolean;
     onClose: () => void;
 }
 
@@ -67,9 +71,28 @@ export function MissionSetEditorDialog(props: DialogProps) {
     const [selectedSavedIndex, setSelectedSavedIndex] = useState<number | null>(null);
     const [selectedCombinedIndex, setSelectedCombinedIndex] = useState<number | null>(null);
     const [limitWarning, setLimitWarning] = useState<string | null>(null);
-    const missionSetSnapshotCache = useRef<Map<string, MissionSetSnapshot>>(new Map());
+    const context = useContext(JaiaContext);
+    const dispatch = useContext(JaiaDispatchContext);
+    const [openSets] = useState(() => {
+        const sets = new Map<string, MissionSetSnapshot>();
+        if (props.workspace) {
+            const plans = (context.inactiveMissionSets ?? []).map((set) => set.plan);
+            if (context.missionSet.getMissions().size)
+                plans.unshift(context.missionSet.captureSnapshot());
+            plans.forEach((plan, i) =>
+                sets.set("Open " + (i + 1) + " · " + (plan.name || "Untitled"), plan),
+            );
+        }
+        return sets;
+    });
+    const missionSetSnapshotCache = useRef(new Map(openSets));
     const [savedMissionSets, setSavedMissionSets] = useState<string[]>([]);
 
+    const sources = [
+        ...openSets.keys(),
+        ...savedMissionSets.map((name) => (props.workspace ? "Saved · " + name : name)),
+    ];
+    const sourceLabel = props.workspace ? "Open and saved sets" : "Stored Mission Sets";
     useEffect(() => {
         listSavedMissionSetsFromHub()
             .then(setSavedMissionSets)
@@ -98,11 +121,13 @@ export function MissionSetEditorDialog(props: DialogProps) {
      */
     const handleAdd = async () => {
         if (selectedSavedIndex === null) return;
-        const selectedSavedName = savedMissionSets[selectedSavedIndex];
+        const selectedSavedName = sources[selectedSavedIndex];
 
         if (!missionSetSnapshotCache.current.has(selectedSavedName)) {
             try {
-                const loadResult = await loadSnapshotFromHub(selectedSavedName);
+                const loadResult = await loadSnapshotFromHub(
+                    savedMissionSets[selectedSavedIndex - openSets.size],
+                );
                 if (!loadResult.snapshot) {
                     setLimitWarning(
                         loadResult.resultType === LoadResultType.UNKNOWN_FORMAT
@@ -198,14 +223,29 @@ export function MissionSetEditorDialog(props: DialogProps) {
         setSelectedCombinedIndex(null);
     };
 
+    function createCombinedSet() {
+        dispatch({
+            type: JaiaActions.LOAD_MISSION_SET,
+            newSet: true,
+            missionSetSnapshot: combineMissionSets(
+                combinedList,
+                editorName.trim(),
+                missionSetSnapshotCache.current,
+            ),
+        });
+        props.onClose();
+    }
+
     const hasCombinedSelection = selectedCombinedIndex !== null;
     const addButtonLabel = hasCombinedSelection ? "Insert" : "Add";
 
     return createPortal(
         <div className="jaia-dialog-container">
-            <div className="blocking-overlay" onClick={() => {}}>
+            <div
+                className={props.workspace ? "blocking-overlay workspace-sets" : "blocking-overlay"}
+            >
                 <div className="jaia-dialog mission-set-editor">
-                    <h1>Mission Set Editor</h1>
+                    <h1>{props.workspace ? "Combine mission sets" : "Mission Set Editor"}</h1>
                     <div className="editor-name-input">
                         <label>New Mission Set Name</label>
                         <input
@@ -217,9 +257,9 @@ export function MissionSetEditorDialog(props: DialogProps) {
                     </div>
                     <div className="editor-lists-section">
                         <div className="editor-list">
-                            <label>Stored Mission Sets</label>
-                            <ul role="listbox" aria-label="Stored Mission Sets">
-                                {savedMissionSets.map((name, index) => (
+                            <label>{sourceLabel}</label>
+                            <ul role="listbox" aria-label={sourceLabel}>
+                                {sources.map((name, index) => (
                                     <SavedListItem
                                         key={name}
                                         name={name}
@@ -280,13 +320,22 @@ export function MissionSetEditorDialog(props: DialogProps) {
                         />
                     )}
                     <div className="editor-button-row">
-                        <SaveAndLoadButton
-                            editorName={editorName}
-                            combinedMissionNames={combinedList}
-                            missionSetSnapshotCache={missionSetSnapshotCache.current}
-                            savedNames={savedMissionSets}
-                            onClose={props.onClose}
-                        />
+                        {props.workspace ? (
+                            <button
+                                disabled={!editorName.trim() || combinedList.length < 2}
+                                onClick={createCombinedSet}
+                            >
+                                Create set
+                            </button>
+                        ) : (
+                            <SaveAndLoadButton
+                                editorName={editorName}
+                                combinedMissionNames={combinedList}
+                                missionSetSnapshotCache={missionSetSnapshotCache.current}
+                                savedNames={savedMissionSets}
+                                onClose={props.onClose}
+                            />
+                        )}
                         <button onClick={props.onClose}>Cancel</button>
                     </div>
                 </div>
