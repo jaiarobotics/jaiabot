@@ -1,0 +1,287 @@
+.jcc-workspace {
+    .planner-choices {
+        color: white;
+        padding: 20px 16px;
+        h2 {
+            font-weight: 600;
+            font-size: 20px;
+            margin-bottom: 16px;
+        }
+        button {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            width: 100%;
+            padding: 18px 14px;
+            margin: 12px 0;
+            text-align: left;
+            background: #233645;
+            color: white;
+            font: 600 17px sans-serif;
+            border: 1px solid #425766;
+            border-radius: 10px;
+            cursor: pointer;
+            &:hover {
+                border-color: #61d8ed;
+            }
+            svg {
+                color: #ffbf48;
+                flex: none;
+            }
+            span {
+                flex: 1;
+            }
+        }
+        small,
+        p {
+            display: block;
+            font: 14px/1.45 sans-serif;
+            color: #c2d0db;
+            margin-top: 6px;
+        }
+    }
+
+    .edit-hint,
+    .route-summary,
+    .route-options,
+    .route-stops p {
+        font: 14px/1.45 sans-serif;
+        color: #e0ebf2;
+    }
+    .route-options summary {
+        padding: 12px 0;
+        cursor: pointer;
+    }
+    .route-options .jaia-button-row {
+        margin-top: 14px;
+    }
+    .route-actions,
+    .route-stops button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .route-actions button,
+    .route-stops button,
+    .insert-prompt button {
+        background: #273c4c;
+        color: white;
+        font: 15px sans-serif;
+        min-height: 42px;
+        border: 0;
+        border-radius: 6px;
+        padding: 6px 12px;
+        cursor: pointer;
+        &:disabled {
+            opacity: 0.55;
+            cursor: default;
+        }
+    }
+    .route-actions button:first-child {
+        flex: 1;
+        background: #ffbf48;
+        color: #101a23;
+        font-weight: 600;
+    }
+    .waypoint-count {
+        margin-left: auto;
+        align-self: center;
+        color: #c2d0db;
+        font-size: 13px;
+    }
+    .mission-accordion-summary {
+        background: #2d4354 !important;
+    }
+    .mission-assignment {
+        color: #ffcf73;
+        font-style: normal;
+    }
+    .mission-accordion-details {
+        padding: 12px !important;
+    }
+    .route-stops p {
+        color: #203748;
+        margin: 6px 2px;
+    }
+    .route-stops button {
+        margin-top: 4px;
+        width: 100%;
+        text-align: left;
+    }
+    .route-stops strong {
+        color: #ffcf73;
+    }
+    .route-stops small {
+        margin-left: auto;
+        color: #bbebf8;
+    }
+    .mission-accordion-row {
+        gap: 12px;
+    }
+    .waypoint-panel-container {
+        background: #192631;
+        padding: 12px;
+    }
+    .waypoint-id-container {
+        grid-template-columns: repeat(4, max-content);
+        font-weight: 600;
+    }
+    .waypoint-toggle-container {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .waypoint-id-container,
+    .waypoint-toggle-container,
+    .waypoint-button-container,
+    .waypoint-subsection {
+        border: none;
+    }
+}
+
+.waypoint-tools {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    .leg-label {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        background: #15232ee8;
+        color: #fff;
+        font: 600 12px sans-serif;
+        white-space: nowrap;
+        padding: 4px 7px;
+        border-radius: 6px;
+    }
+    .insert-prompt {
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: 96%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: #15232e;
+        color: white;
+        font: 14px/1.3 sans-serif;
+        padding: 6px 8px 6px 14px;
+        border-radius: 10px;
+        pointer-events: auto;
+    }
+    .waypoint-menu {
+        position: absolute;
+        width: 270px;
+        height: 135px;
+        background: #142532f7;
+        border-radius: 140px 140px 12px 12px;
+        box-shadow: 0 3px 12px #0b1b2e40;
+        pointer-events: auto;
+        button {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 3px;
+            background: transparent;
+            color: white;
+            border: 0;
+            padding: 0 6px;
+            width: 70px;
+            min-height: 54px;
+            cursor: pointer;
+            font: 600 13px sans-serif;
+            border-radius: 10px;
+            svg {
+                color: #ffbf48;
+            }
+            &:hover {
+                background: #335163;
+            }
+            &:disabled {
+                opacity: 0.47;
+                cursor: default;
+            }
+            &:nth-child(1) {
+                left: 9px;
+                bottom: 7px;
+            }
+            &:nth-child(2) {
+                left: 66px;
+                top: 14px;
+            }
+            &:nth-child(3) {
+                right: 65px;
+                top: 16px;
+            }
+            &:nth-child(4) {
+                right: 8px;
+                bottom: 7px;
+                svg {
+                    color: #ff8386;
+                }
+            }
+            &:last-child {
+                left: 113px;
+                bottom: 4px;
+                min-height: 44px;
+                width: 44px;
+                font-size: 24px;
+                background: #324754;
+                border-radius: 50%;
+            }
+        }
+    }
+}
+
+.jcc-workspace {
+    &[data-minimized="true"],
+    &[data-full-map="true"] {
+        .waypoint-menu {
+            display: none;
+        }
+    }
+    .mission-accordion-row .MuiFormControl-root:first-child {
+        width: min(180px, 60%);
+    }
+    .set-name {
+        padding: 9px;
+        border-radius: 5px;
+    }
+    .set-name::placeholder {
+        color: #c0ccd4;
+    }
+    .waypoint-panel-container .button-row {
+        gap: 10px;
+        button {
+            flex: 1;
+            background: #304755;
+            border-radius: 6px;
+            text-align: center;
+            padding: 12px 8px;
+            cursor: pointer;
+            &:last-child {
+                background: #ffbf48;
+                color: #101a23;
+                font-weight: 600;
+            }
+        }
+    }
+    .waypoint-panel-container .waypoint-button-container button {
+        cursor: pointer;
+        padding: 10px 4px;
+        width: 110px;
+    }
+    .waypoint-panel-container .waypoint-subsection {
+        align-items: start;
+    }
+    .waypoint-panel-container .waypoint-subsection .label {
+        align-self: center;
+    }
+    .mission-accordion-title {
+        gap: 4px;
+    }
+}

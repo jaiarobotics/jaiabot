@@ -1,0 +1,51 @@
+import { useContext } from "react";
+import Icon from "@mdi/react";
+import { mdiChevronRight, mdiMapMarkerPath, mdiGrid } from "@mdi/js";
+import { JaiaContext, JaiaDispatchContext } from "../context/JaiaContext";
+import { JaiaActions } from "../context/jaia-actions";
+import { ButtonNames, ButtonTypes } from "../types/context-types";
+import "./Planner.less";
+
+export default function Planner() {
+    const context = useContext(JaiaContext);
+    const dispatch = useContext(JaiaDispatchContext);
+    function manual() {
+        dispatch({
+            type: JaiaActions.CLICKED_BUTTON,
+            buttonName: ButtonNames.MISSIONS_PANEL,
+            buttonType: ButtonTypes.PANEL,
+        });
+        dispatch({ type: JaiaActions.ADD_MISSION });
+    }
+    function survey() {
+        dispatch({
+            type: JaiaActions.CLICKED_BUTTON,
+            buttonName: ButtonNames.SURVEY_TOOL,
+            buttonType: ButtonTypes.MAP_MODE,
+        });
+    }
+    return (
+        <section className="planner-choices">
+            <h2>New mission</h2>
+            <button onClick={manual}>
+                <Icon path={mdiMapMarkerPath} size={1.3} />
+                <span>
+                    Manual mission<small>Place waypoints and choose a task for each stop.</small>
+                </span>
+                <Icon path={mdiChevronRight} size={1} />
+            </button>
+            <button onClick={survey}>
+                <Icon path={mdiGrid} size={1.3} />
+                <span>
+                    Survey mission<small>Draw a grid and split the lanes between bots.</small>
+                </span>
+                <Icon path={mdiChevronRight} size={1} />
+            </button>
+            {context.missionSet.getMissions().size > 0 && (
+                <p>
+                    A manual mission adds a route to this set. Approving a survey replaces the set.
+                </p>
+            )}
+        </section>
+    );
+}

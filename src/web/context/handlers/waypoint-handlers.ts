@@ -10,6 +10,7 @@ import {
     JaiaAction,
     ButtonNames,
     TaskPacketVisibility,
+    WaypointSections,
 } from "../../types/context-types";
 import { MapModes } from "../../types/openlayers-types";
 import { jaia_rest_api } from "../../utils/jaia-rest-api";
@@ -32,7 +33,21 @@ export function handleAddWaypoint(mutableState: JaiaContextType, action: JaiaAct
         const mission = missionSet.getMission(missionIDInEditMode);
         // The limit is normally checked before dispatch
         if (!action.location || isAtWaypointLimit(mission)) return mutableState;
-        mission.addWaypoint(action.location);
+        if (action.insertSide) {
+            const { missionID, waypointNum } = jaiaGlobal.getSelectedWaypoint();
+            const anchor = mission.getWaypoint(waypointNum);
+            if (missionID !== missionIDInEditMode || !anchor || anchor.getIsDetour())
+                return mutableState;
+            mission.insertWaypoint(waypointNum, action.insertSide, action.location);
+            jaiaGlobal.setSelectedWaypoint({
+                missionID,
+                waypointNum: waypointNum + (action.insertSide === "after" ? 1 : 0),
+                isMoveable: false,
+            });
+            mutableState.visibleWaypointSection = WaypointSections.TASK;
+        } else {
+            mission.addWaypoint(action.location);
+        }
     }
 
     missionLayer.updateFeatures();
@@ -45,10 +60,13 @@ export function handleAddWaypoint(mutableState: JaiaContextType, action: JaiaAct
  * @param {JaiaContextType} mutableState State object ref for making modifications
  * @returns {JaiaContextType} Updated mutable state object
  */
-export function handleDeleteWaypoint(mutableState: JaiaContextType) {
+export function handleDeleteWaypoint(mutableState: JaiaContextType, action?: JaiaAction) {
     const selectedWaypoint = jaiaGlobal.getSelectedWaypoint();
     const mission = missionSet.getMission(selectedWaypoint.missionID);
 
+    if (action?.returnToMissions && jaiaGlobal.getMapMode() === MapModes.CONSTANT_HEADING_SELECT) {
+        handleMapModeChange(MapModes.DEFAULT);
+    }
     mission.deleteWaypoint(selectedWaypoint.waypointNum);
     jaiaGlobal.setSelectedWaypoint({
         waypointNum: UNASSIGNED_ID,
@@ -56,7 +74,9 @@ export function handleDeleteWaypoint(mutableState: JaiaContextType) {
         isMoveable: false,
     });
 
-    mutableState.visiblePanel = ButtonNames.NONE;
+    mutableState.visiblePanel = action?.returnToMissions
+        ? ButtonNames.MISSIONS_PANEL
+        : ButtonNames.NONE;
 
     missionLayer.updateFeatures();
     return mutableState;
@@ -72,8 +92,14 @@ export function handleDeleteWaypoint(mutableState: JaiaContextType) {
 export function handleMoveWaypoint(mutableState: JaiaContextType, action: JaiaAction) {
     if (!action.location) return mutableState;
 
-    const selectedWaypoint = jaiaGlobal.getSelectedWaypoint();
+    const selectedWaypoint = action.clickedWaypoint ?? jaiaGlobal.getSelectedWaypoint();
     const mission = missionSet.getMission(selectedWaypoint.missionID);
+    if (
+        action.clickedWaypoint &&
+        (missionSet.getMissionIDInEditMode() !== selectedWaypoint.missionID ||
+            mission?.getWaypoint(selectedWaypoint.waypointNum)?.getIsDetour() !== false)
+    )
+        return mutableState;
     mission.moveWaypoint(selectedWaypoint.waypointNum, action.location);
     missionLayer.updateFeatures();
     return mutableState;

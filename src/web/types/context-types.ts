@@ -90,6 +90,8 @@ export interface JaiaAction {
 
     clickedNode?: SelectedNode;
     openDetails?: boolean;
+    insertSide?: "before" | "after";
+    returnToMissions?: boolean;
     clickedWaypoint?: SelectedWaypoint;
     clickedTaskPacket?: SelectedTaskPacket;
 
@@ -203,6 +205,7 @@ export const enum ButtonNames {
     EXCLUSION_ZONES_PANEL = "exclusion_zones_panel",
     RALLY_PANEL = "rally_panel",
     SETTINGS_PANEL = "settings_panel",
+    PLANNER = "planner",
     SURVEY_TOOL = "survey_tool",
     START_ALL_MISSIONS = "start_all_missions",
     TASK_PACKET_FILTER = "task_packet_filter",

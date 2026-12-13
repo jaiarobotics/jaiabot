@@ -90,11 +90,14 @@ export function handleChangeGridPlanningState(mutableState: JaiaContextType, act
             missionSet.setMissionIDInEditMode(UNASSIGNED_ID);
             missionSet.setNextMissionID(gridPlan.getMissions().size + 1);
             missionSet.setMissionSpeeds(missionSet.getMissionSpeeds());
+            if (action.returnToMissions) mutableState.missionAccordionStates = {};
             missionsManager.clear();
             missionsManager.autoAssign();
 
             handleMapModeChange(MapModes.DEFAULT);
-            mutableState.visiblePanel = ButtonNames.NONE;
+            mutableState.visiblePanel = action.returnToMissions
+                ? ButtonNames.MISSIONS_PANEL
+                : ButtonNames.NONE;
             missionLayer.updateFeatures();
             break;
     }

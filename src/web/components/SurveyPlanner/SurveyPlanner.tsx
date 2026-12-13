@@ -21,6 +21,7 @@ import { MissionTask_TaskType } from "@proto/jaiabot/messages/mission";
 import "./SurveyPlanner.less";
 
 interface Props {
+    workspace?: boolean;
     gridPlanDetails?: GridPlanDetails;
     handleSetTaskClick?: () => void;
     handleTaskSelection?: (evt: SelectChangeEvent, task: Task) => void;
@@ -95,8 +96,17 @@ export default function SurveyPlanner(props: Props) {
      */
     const handleMenuNavClick = (nextState: GridPlanningStates) => {
         if (nextState === GridPlanningStates.APPROVED) {
+            if (
+                props.workspace &&
+                jaiaContext.missionSet.getMissions().size > 0 &&
+                !window.confirm(
+                    "Replace the current mission set and bot assignments with this survey?",
+                )
+            )
+                return;
             jaiaDispatch({
                 type: JaiaActions.SURVEY_APPROVED,
+                returnToMissions: props.workspace,
                 gridPlanningState: nextState,
             });
         } else

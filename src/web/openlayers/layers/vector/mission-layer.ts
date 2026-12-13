@@ -5,6 +5,7 @@ import { missionSet } from "../../../data/mission_set/mission-set";
 import { MissionTask_TaskType } from "@proto/jaiabot/messages/mission";
 import { exclusionZoneSet } from "../../../data/exclusion_zones/exclusion-zone-set";
 import { LayerTitles, LineType } from "../../../types/openlayers-types";
+import { legStart } from "../../../utils/mission-legs";
 import { constantHeadingParamsToLocation } from "../../../utils/conversions";
 import { buildGhostMissions } from "../../../utils/ghost-missions";
 import { buildZoneGeometry, isLocationBlocked, ZoneGeometry } from "../../../utils/routing/router";
@@ -16,6 +17,13 @@ import {
 } from "../../features/waypoint-feature";
 
 class MissionLayer extends JaiaVectorLayer {
+    private compact = false;
+
+    setCompactMarkers(compact: boolean) {
+        this.compact = compact;
+        this.updateFeatures();
+    }
+
     constructor(layerTitle: LayerTitles) {
         super(layerTitle, layersZIndexes.get(layerTitle));
         this.styleLayer(layerTitle);
@@ -41,22 +49,13 @@ class MissionLayer extends JaiaVectorLayer {
         // Add connecting line
         else {
             const previousWaypoint = mission.getWaypoint(waypointNum - 1);
-            let lineStartLocation = previousWaypoint.getLocation();
-
-            // Start connecting line at end of constant heading
-            if (previousWaypoint.getTask().getType() === MissionTask_TaskType.CONSTANT_HEADING) {
-                lineStartLocation = constantHeadingParamsToLocation(
-                    previousWaypoint.getLocation(),
-                    previousWaypoint.getTask(),
-                );
-            }
-
             source.addFeature(
                 generateWaypointLineFeature(
-                    lineStartLocation,
+                    legStart(previousWaypoint),
                     waypoint.getLocation(),
                     LineType.SOLID,
                     mission,
+                    this.compact,
                 ),
             );
         }
@@ -65,7 +64,13 @@ class MissionLayer extends JaiaVectorLayer {
         const isBlocked =
             geometry !== undefined && isLocationBlocked(waypoint.getLocation(), geometry);
         source.addFeature(
-            generateWaypointFeature(waypoint.getLocation(), waypointNum, mission, isBlocked),
+            generateWaypointFeature(
+                waypoint.getLocation(),
+                waypointNum,
+                mission,
+                isBlocked,
+                this.compact,
+            ),
         );
 
         // Add projected constant heading track
@@ -86,7 +91,7 @@ class MissionLayer extends JaiaVectorLayer {
      *
      * @returns {void}
      */
-    updateFeatures() {
+    updateFeatures(preview?: Mission) {
         this.getVectorLayer().getSource().clear();
 
         const layerTitle = this.getVectorLayer().getProperties()["title"];
@@ -99,8 +104,9 @@ class MissionLayer extends JaiaVectorLayer {
             geometry = buildZoneGeometry(exclusionZoneSet.getZones());
         }
 
-        for (let [missionID, mission] of missions) {
-            for (let [index, waypoint] of mission.getWaypoints().entries()) {
+        for (const [missionID, stored] of missions) {
+            const mission = preview?.getMissionID() === missionID ? preview : stored;
+            for (const index of mission.getWaypoints().keys()) {
                 this.buildMission(mission, index + 1, geometry);
             }
         }

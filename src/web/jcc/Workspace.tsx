@@ -27,13 +27,14 @@ import NotificationDot from "../components/NotificationDot/NotificationDot";
 import TaskPacketFilter from "../components/SettingsPanel/TaskPacketFilter/TaskPacketFilter";
 import StartAllMissionsButton from "../components/__buttons__/StartAllMissionsButton/StartAllMissionsButton";
 import StopAllBotsButton from "../components/__buttons__/StopAllBotsButton/StopAllBotsButton";
+import Planner from "./Planner";
 import WorkspaceTools from "./WorkspaceTools";
 import "./Workspace.less";
 
 const workspaces = [
     { name: "Fleet", icon: mdiAccessPoint, panel: ButtonNames.NONE },
     { name: "Missions", icon: mdiViewList, panel: ButtonNames.MISSIONS_PANEL },
-    { name: "Planner", icon: mdiMapMarkerPath, panel: ButtonNames.SURVEY_TOOL },
+    { name: "Planner", icon: mdiMapMarkerPath, panel: ButtonNames.PLANNER },
     { name: "Data", icon: mdiChartLine, panel: ButtonNames.TASK_PACKET_FILTER },
     { name: "Offload", icon: mdiDownload, panel: ButtonNames.DATA_OFFLOAD_PANEL },
     { name: "Tools", icon: mdiTools, panel: ButtonNames.WORKSPACE_TOOLS },
@@ -42,6 +43,8 @@ const workspaces = [
 
 function workspaceFor(panel: ButtonNames) {
     switch (panel) {
+        case ButtonNames.SURVEY_TOOL:
+            return ButtonNames.PLANNER;
         case ButtonNames.WAYPOINT_PANEL:
         case ButtonNames.ROUTING_PANEL:
             return ButtonNames.MISSIONS_PANEL;
@@ -94,7 +97,7 @@ export default function Workspace({ map, panel, details }: Props) {
         }
         previousPanel.current = panelKey;
         restore();
-    }, [panelKey, inspecting, selectedNode?.id, selectedNode?.type, dispatch]);
+    }, [panelKey, inspecting, selectedNode?.id, selectedNode?.type, waypoint, dispatch]);
 
     function inspect(type: NodeTypes, id: number) {
         dispatch({
@@ -103,6 +106,14 @@ export default function Workspace({ map, panel, details }: Props) {
             openDetails: minimized || !inspecting,
         });
         restore();
+    }
+
+    function canLeaveSurvey() {
+        return (
+            visiblePanel !== ButtonNames.SURVEY_TOOL ||
+            context.gridPlan.getState() === GridPlanningStates.ACCEPTING_MISSION_START_LOCATION ||
+            window.confirm("Discard this survey draft?")
+        );
     }
 
     const active = inspecting ? ButtonNames.NONE : workspaceFor(visiblePanel);
@@ -121,18 +132,11 @@ export default function Workspace({ map, panel, details }: Props) {
                 restore();
                 return;
             }
-            if (
-                context.gridPlan.getState() !==
-                    GridPlanningStates.ACCEPTING_MISSION_START_LOCATION &&
-                !window.confirm("Discard this survey draft and switch workspaces?")
-            ) {
-                return;
-            }
+            if (!canLeaveSurvey()) return;
             dispatch({
                 type: JaiaActions.CLICKED_BUTTON,
                 buttonName: target,
-                buttonType:
-                    target === ButtonNames.SURVEY_TOOL ? ButtonTypes.MAP_MODE : ButtonTypes.PANEL,
+                buttonType: ButtonTypes.PANEL,
             });
         }
         if (inspecting) dispatch({ type: JaiaActions.CLOSED_DETAILS });
@@ -241,6 +245,22 @@ export default function Workspace({ map, panel, details }: Props) {
                                 </div>
                             )}
                             {visiblePanel === ButtonNames.WORKSPACE_TOOLS && <WorkspaceTools />}
+                            {visiblePanel === ButtonNames.PLANNER && <Planner />}
+                            {visiblePanel === ButtonNames.SURVEY_TOOL && (
+                                <button
+                                    className="back-to-tools"
+                                    onClick={() => {
+                                        if (canLeaveSurvey())
+                                            dispatch({
+                                                type: JaiaActions.CLICKED_BUTTON,
+                                                buttonType: ButtonTypes.PANEL,
+                                                buttonName: ButtonNames.PLANNER,
+                                            });
+                                    }}
+                                >
+                                    <Icon path={mdiChevronLeft} size={0.9} /> Back to planner
+                                </button>
+                            )}
                             {panel}
                         </div>
                     </aside>

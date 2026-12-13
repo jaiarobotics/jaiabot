@@ -4,6 +4,7 @@ import { useContext, useEffect, useState } from "react";
 // Jaia
 import { JaiaContext, JaiaDispatchContext } from "../../../context/JaiaContext";
 import { JaiaActions } from "../../../context/jaia-actions";
+import RouteStops from "./RouteStops";
 import MissionAssignMenu from "../MissionAssignMenu/MissionAssignMenu";
 import MissionRoutingButton from "./MissionRoutingButton/MissionRoutingButton";
 import DeleteMissionButton from "../../../components/__buttons__/DeleteMissionButton/DeleteMissionButton";
@@ -30,6 +31,7 @@ import {
 import "./MissionsList.less";
 
 interface MissionsListProps {
+    workspace?: boolean;
     /** Each mission's routing level by mission ID, undefined for a mission with no waypoints */
     routingLevels: ReadonlyMap<number, RoutingLevel | undefined>;
 }
@@ -121,6 +123,12 @@ export default function MissionsList(props: MissionsListProps) {
                                     expandIcon={<ExpandMoreIcon />}
                                 >
                                     <MissionAccordionTitle missionID={mission.getMissionID()} />
+                                    {props.workspace && (
+                                        <span className="waypoint-count">
+                                            {mission.getWaypoints().length}{" "}
+                                            {mission.getWaypoints().length === 1 ? "stop" : "stops"}
+                                        </span>
+                                    )}
                                 </AccordionSummary>
                                 {/* Laid over the summary, not inside it, since it is a button itself */}
                                 <span className="mission-status-icons">
@@ -169,6 +177,15 @@ export default function MissionsList(props: MissionsListProps) {
                                         testLabel={`Edit Mission ${mission.getMissionID()}`}
                                     />
                                 </div>
+                                {props.workspace && (
+                                    <RouteStops
+                                        mission={mission}
+                                        editing={
+                                            jaiaContext.missionSet.getMissionIDInEditMode() ===
+                                            mission.getMissionID()
+                                        }
+                                    />
+                                )}
                             </AccordionDetails>
                         </Accordion>
                     </ThemeProvider>

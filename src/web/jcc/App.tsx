@@ -75,13 +75,13 @@ export default function App() {
                     <Workspace
                         map={
                             <>
-                                <Map />
+                                <Map workspace />
                                 <SimulationBanner />
                                 <TakeControl />
                             </>
                         }
                         details={<Details />}
-                        panel={<Panel />}
+                        panel={<Panel workspace />}
                     />
                 ) : (
                     <>
@@ -128,7 +128,7 @@ function Details() {
 /**
  *  Controls the rendering of JCC panels
  */
-function Panel() {
+function Panel({ workspace = false }) {
     const jaiaContext = useContext(JaiaContext);
 
     if (jaiaContext === null) {
@@ -137,11 +137,11 @@ function Panel() {
 
     switch (jaiaContext.visiblePanel) {
         case ButtonNames.MISSIONS_PANEL:
-            return <MissionsPanel />;
+            return <MissionsPanel workspace={workspace} />;
         case ButtonNames.EXCLUSION_ZONES_PANEL:
             return <ExclusionZonesPanel />;
         case ButtonNames.WAYPOINT_PANEL:
-            return <WaypointPanel />;
+            return <WaypointPanel workspace={workspace} />;
         case ButtonNames.ZONE_VERTEX_PANEL:
             return <ZoneVertexPanel />;
         case ButtonNames.ROUTING_PANEL:
@@ -166,7 +166,12 @@ function Panel() {
         case ButtonNames.MEASURE_TOOL:
             return <MeasurePanel />;
         case ButtonNames.SURVEY_TOOL:
-            return <SurveyPlanner gridPlanDetails={gridPlan.getGridPlanDetails()} />;
+            return (
+                <SurveyPlanner
+                    workspace={workspace}
+                    gridPlanDetails={gridPlan.getGridPlanDetails()}
+                />
+            );
         case ButtonNames.DEPTH_MAP_3D:
             return <DepthMap3D />;
         default:

@@ -45,3 +45,14 @@ describe("waypoint feature", () => {
         expect(feature.get("missionID")).toBeUndefined();
     });
 });
+
+test("dense waypoint markers regain numbers when zoomed in and keep their hit target", () => {
+    const mission = makeMission(32);
+    mission.addWaypoint({ lat: 41.6601, lon: -71.27 });
+    const pin = generateWaypointFeature(location, 1, mission, false, true);
+    const style = pin.getStyleFunction();
+    expect((style(pin, 2) as Style).getText()).toBeNull();
+    expect((style(pin, 0.1) as Style).getText().getText()).toBe("1");
+    expect(pin.get("type")).toBe(MapFeatureTypes.WAYPOINT);
+    expect(pin.get("waypointNum")).toBe(1);
+});

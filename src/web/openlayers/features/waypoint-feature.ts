@@ -2,7 +2,7 @@ import { Feature } from "ol";
 import { fromLonLat } from "ol/proj";
 import { Coordinate } from "ol/coordinate";
 import { LineString, Point } from "ol/geom";
-import { Fill, Icon, Style, Stroke, Text } from "ol/style";
+import { Circle, Fill, Icon, Style, Stroke, Text } from "ol/style";
 
 import { view } from "../views/view";
 import Task from "../../data/tasks/task";
@@ -44,6 +44,7 @@ export function generateWaypointFeature(
     waypointNum: number,
     mission: Mission,
     isBlocked = false,
+    compact = false,
 ) {
     if (!location) {
         return new Feature();
@@ -62,7 +63,34 @@ export function generateWaypointFeature(
     }
     feature.set("waypointNum", waypointNum);
     feature.set("isDetour", isDetour);
-    feature.setStyle(generateWaypointStyle(waypointNum, mission, isBlocked));
+    const pin = generateWaypointStyle(waypointNum, mission, isBlocked);
+    const selected = jaiaGlobal.getSelectedWaypoint();
+    if (
+        !compact ||
+        (selected.missionID === mission.getMissionID() && selected.waypointNum === waypointNum)
+    ) {
+        feature.setStyle(pin);
+        return feature;
+    }
+
+    const spacing = Math.min(
+        ...[waypointNum - 1, waypointNum + 1].map((num) => {
+            const neighbor = mission.getWaypoint(num)?.getLocation();
+            if (!neighbor) return Infinity;
+            const [x, y] = fromLonLat([neighbor.lon, neighbor.lat]);
+            const [cx, cy] = feature.getGeometry().getCoordinates();
+            return Math.hypot(x - cx, y - cy);
+        }),
+    );
+    const dot = new Style({
+        image: new Circle({
+            radius: 3,
+            fill: new Fill({ color: getWaypointColor(mission, waypointNum, isBlocked) }),
+            stroke: new Stroke({ width: 1, color: OpenLayersColors.OUTLINE }),
+        }),
+        zIndex: pin.getZIndex(),
+    });
+    feature.setStyle((_, resolution) => (spacing < 42 * resolution ? dot : pin));
     return feature;
 }
 
@@ -113,6 +141,7 @@ export function generateWaypointLineFeature(
     endLocation: GeographicCoordinate,
     lineType: LineType,
     mission: Mission,
+    compact = false,
 ) {
     if (!startLocation || !endLocation) {
         return new Feature();
@@ -126,7 +155,14 @@ export function generateWaypointLineFeature(
     const feature = new Feature({
         geometry: new LineString([startCoordinate, endCoordinate]),
     });
-    feature.setStyle(generateWaypointLineStyle(startCoordinate, endCoordinate, lineType, mission));
+    const styles = generateWaypointLineStyle(startCoordinate, endCoordinate, lineType, mission);
+    if (compact) {
+        const length = feature.getGeometry().getLength();
+        const withoutArrow = styles.slice(0, 2);
+        feature.setStyle((_, resolution) => (length < 64 * resolution ? withoutArrow : styles));
+    } else {
+        feature.setStyle(styles);
+    }
     return feature;
 }
 

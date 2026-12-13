@@ -1,4 +1,4 @@
-import { useEffect, useContext } from "react";
+import { useEffect, useContext, useRef } from "react";
 import { JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaActions } from "../../context/jaia-actions";
 
@@ -18,7 +18,7 @@ import { styleControlButtons } from "../../openlayers/controls/controls";
 import { generateSurveyEndpoint } from "../../openlayers/features/survey/survey-endpoints";
 
 import { NodeTypes, TaskParameterKeys } from "../../types/jaia-system-types";
-import { ButtonNames, ButtonTypes, JaiaAction } from "../../types/context-types";
+import { ButtonNames, ButtonTypes, JaiaAction, WaypointSections } from "../../types/context-types";
 import { MapFeatureTypes, MapModes, SurveyEndpoints } from "../../types/openlayers-types";
 import { MAP_FEATURE_HIT_TOLERANCE, UNASSIGNED_ID } from "../../utils/constants";
 import { locationToConstantHeadingParams } from "../../utils/conversions";
@@ -28,6 +28,7 @@ import { gridPlan, GridPlanningStates } from "../../data/survey_planner/grid-pla
 
 import { usePlacementCheck } from "../PlacementDialog/PlacementDialog";
 
+import WaypointTools, { MapEditing } from "./WaypointTools";
 import "./Map.less";
 
 /**
@@ -35,17 +36,21 @@ import "./Map.less";
  *
  * @returns {JSX.Element} The map container, including any active dialogs
  */
-export default function Map() {
+export default function Map({ workspace = false }) {
+    const editing = useRef<MapEditing>(null);
     const jaiaDispatch = useContext(JaiaDispatchContext);
+    const canAppendWaypoint = () =>
+        workspace
+            ? editing.current?.canAppend
+            : missionSet.getMissionIDInEditMode() !== UNASSIGNED_ID;
     const { checkAndPlace, placementDialog } = usePlacementCheck();
 
     useEffect(() => {
         map.setTarget("map");
-        map.on("click", (event: MapBrowserEvent<PointerEvent>) => {
-            handleMapClick(event);
-        });
+        map.on("click", handleMapClick);
         styleControlButtons();
         initExclusionZoneDraw();
+        return () => map.un("click", handleMapClick);
     }, []);
 
     /**
@@ -83,7 +88,9 @@ export default function Map() {
                 return;
         }
 
-        if (jaiaGlobal.getSelectedWaypoint().isMoveable) {
+        if (editing.current?.placeInsertion(event.coordinate)) return;
+
+        if (!workspace && jaiaGlobal.getSelectedWaypoint().isMoveable) {
             handleMoveWaypointClick(event.coordinate);
             return;
         }
@@ -112,7 +119,7 @@ export default function Map() {
         }
 
         // Prevent generating false ADD_WAYPOINT actions
-        if (missionSet.getMissionIDInEditMode() !== UNASSIGNED_ID) {
+        if (canAppendWaypoint()) {
             handleAddWaypointClick(event.coordinate);
         }
     };
@@ -306,6 +313,7 @@ export default function Map() {
         if (feature.get("isDetour")) return;
         jaiaDispatch({
             type: JaiaActions.CLICKED_WAYPOINT,
+            waypointSection: workspace ? WaypointSections.TASK : undefined,
             clickedWaypoint: {
                 waypointNum: feature.get("waypointNum"),
                 missionID: feature.get("missionID"),
@@ -353,7 +361,7 @@ export default function Map() {
      * @returns {void}
      */
     const handleDepthContourClick = (event: MapBrowserEvent<PointerEvent>) => {
-        if (missionSet.getMissionIDInEditMode() !== UNASSIGNED_ID) {
+        if (canAppendWaypoint()) {
             handleAddWaypointClick(event.coordinate);
         } else {
             jaiaDispatch({
@@ -462,6 +470,7 @@ export default function Map() {
         <div>
             <div id="map" data-testid="map"></div>
 
+            {workspace && <WaypointTools ref={editing} />}
             {placementDialog}
         </div>
     );

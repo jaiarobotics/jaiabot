@@ -40,8 +40,14 @@ export function handleClosedWaypointPanel(mutableState: JaiaContextType, action:
             .revertWaypoint(selected.waypointNum, action.waypoint);
         missionLayer.updateFeatures();
     }
+    if (action.returnToMissions && jaiaGlobal.getMapMode() === MapModes.CONSTANT_HEADING_SELECT) {
+        handleMapModeChange(MapModes.DEFAULT);
+    }
     jaiaGlobal.resetSelectedWaypoint();
-    mutableState.visiblePanel = ButtonNames.NONE;
+    if (action.returnToMissions) missionLayer.updateFeatures();
+    mutableState.visiblePanel = action.returnToMissions
+        ? ButtonNames.MISSIONS_PANEL
+        : ButtonNames.NONE;
     return mutableState;
 }
 

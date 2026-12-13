@@ -271,6 +271,21 @@ export default class Mission {
         return index >= 0 ? index + 1 : undefined;
     }
 
+    insertWaypoint(waypointNum: number, side: "before" | "after", location: GeographicCoordinate) {
+        const anchor = this.storedIndex(waypointNum);
+        if (
+            anchor === undefined ||
+            this.waypoints[anchor].getIsDetour() ||
+            this.getLimitedWaypointCount() >= MAX_WAYPOINTS
+        )
+            return;
+        this.waypoints.splice(
+            anchor + (side === "after" ? 1 : 0),
+            0,
+            new MissionWaypoint(location),
+        );
+    }
+
     addWaypoint(location: GeographicCoordinate) {
         this.waypoints.push(new MissionWaypoint(location));
     }

@@ -8,6 +8,7 @@ import {
     useEffect,
     useImperativeHandle,
     useRef,
+    useMemo,
     useState,
 } from "react";
 
@@ -18,14 +19,12 @@ import { error } from "../../utils/notifications";
 import { JaiaActions } from "../../context/jaia-actions";
 import JaiaToggle from "../JaiaToggle/JaiaToggle";
 
-import { jaiaGlobal } from "../../data/jaia_global/jaia-global";
 import Waypoint from "../../data/waypoints/waypoint";
 
 import { selectTheme } from "../../utils/style";
 import { MGRS_PLACEHOLDER } from "../../utils/constants";
 import { snakeCaseToTitleCase, validateCoordinate } from "../../utils/input";
 import { mgrsToLonLat } from "../../utils/conversions";
-import { compareSelectedWaypoints } from "./waypoint-panel";
 
 import {
     CoordinateSystem,
@@ -60,13 +59,10 @@ interface LocationEditor {
 // At 5 decimal points we see slight variation between OL and MGRS coordinate calculations
 const COMPARE_DECIMALS = 4;
 
-// Stored outside of component to prevent unnecessary resetting of variable
-let originalSelectedWaypoint = { ...jaiaGlobal.getSelectedWaypoint() };
-
 /**
  * Displays information about the selected waypoint such as location and task selection
  */
-export default function WaypointPanel() {
+export default function WaypointPanel({ workspace = false }) {
     const jaiaContext = useContext(JaiaContext);
     const jaiaDispatch = useContext(JaiaDispatchContext);
 
@@ -81,30 +77,12 @@ export default function WaypointPanel() {
         return mission.getWaypoint(jaiaContext.jaiaGlobal.getSelectedWaypoint().waypointNum);
     };
 
-    // Use state to initalize to null on first render + prevent unnecessary updates
-    const [originalWaypoint, setOriginalWaypoint] = useState(null);
+    const waypoint = getWaypoint();
+    const originalWaypoint = useMemo(() => cloneDeep(waypoint), [waypoint]);
     const locationEditorRef = useRef<LocationEditor>(null);
     const isDisabled =
         jaiaContext.missionSet.getMissionIDInEditMode() !==
         jaiaContext.jaiaGlobal.getSelectedWaypoint().missionID;
-
-    useEffect(() => {
-        // Initial assignment on panel's first render
-        if (originalWaypoint === null) {
-            setOriginalWaypoint(cloneDeep(getWaypoint()));
-        }
-
-        // Handles subsequent waypoint switches
-        if (
-            !compareSelectedWaypoints(
-                originalSelectedWaypoint,
-                jaiaContext.jaiaGlobal.getSelectedWaypoint(),
-            )
-        ) {
-            originalSelectedWaypoint = { ...jaiaContext.jaiaGlobal.getSelectedWaypoint() };
-            setOriginalWaypoint(cloneDeep(getWaypoint()));
-        }
-    });
 
     /**
      * Dispatches action to toggle edit mode
@@ -147,7 +125,7 @@ export default function WaypointPanel() {
      */
     const handleDeleteWaypointClick = () => {
         if (!isDisabled) {
-            jaiaDispatch({ type: JaiaActions.DELETE_WAYPOINT });
+            jaiaDispatch({ type: JaiaActions.DELETE_WAYPOINT, returnToMissions: workspace });
         }
     };
 
@@ -187,18 +165,12 @@ export default function WaypointPanel() {
      * @returns {void}
      */
     const handleClosePanelClick = (panelAction: PanelActions) => {
-        if (panelAction === PanelActions.CANCEL) {
-            jaiaDispatch({
-                type: JaiaActions.CLOSED_WAYPOINT_PANEL,
-                panelAction: panelAction,
-                waypoint: originalWaypoint,
-            });
-        } else {
-            jaiaDispatch({
-                type: JaiaActions.CLOSED_WAYPOINT_PANEL,
-                panelAction: panelAction,
-            });
-        }
+        jaiaDispatch({
+            type: JaiaActions.CLOSED_WAYPOINT_PANEL,
+            panelAction,
+            returnToMissions: workspace,
+            waypoint: panelAction === PanelActions.CANCEL ? originalWaypoint : undefined,
+        });
     };
 
     /**
@@ -226,19 +198,34 @@ export default function WaypointPanel() {
                         jaiaContext.missionSet.getMissionIDInEditMode() ===
                         jaiaContext.jaiaGlobal.getSelectedWaypoint().missionID
                     }
+                    testLabel="Edit mission"
                     onClick={() => handleEditModeClick()}
                 />
-                <div className="label">Tap to Move:</div>
-                <JaiaToggle
-                    checked={() => jaiaContext.jaiaGlobal.getSelectedWaypoint().isMoveable}
-                    disabled={() => isTapToMoveDisabled()}
-                    onClick={() => handleTapToMoveClick()}
-                />
+                {!workspace && (
+                    <>
+                        <div className="label">Tap to Move:</div>
+                        <JaiaToggle
+                            checked={() => jaiaContext.jaiaGlobal.getSelectedWaypoint().isMoveable}
+                            disabled={() => isTapToMoveDisabled()}
+                            onClick={() => handleTapToMoveClick()}
+                        />
+                    </>
+                )}
                 <div>Delete:</div>
-                <div onClick={() => handleDeleteWaypointClick()} role="button">
+                <button
+                    className="delete-waypoint"
+                    aria-label="Delete waypoint"
+                    disabled={isDisabled}
+                    onClick={handleDeleteWaypointClick}
+                >
                     <Icon path={mdiDelete} color="white" />
-                </div>
+                </button>
             </div>
+            {workspace && isDisabled && (
+                <p className="edit-hint">
+                    Turn on Edit Mission to move this waypoint or change its task.
+                </p>
+            )}
             <div className="waypoint-button-container">
                 <button
                     className={getSectionTabClassName(WaypointSections.LOCATION)}
@@ -254,7 +241,7 @@ export default function WaypointPanel() {
                 </button>
             </div>
             <VisibleSection
-                waypoint={getWaypoint()}
+                waypoint={waypoint}
                 isDisabled={isDisabled}
                 visibleSection={jaiaContext.visibleWaypointSection}
                 coordinateSystem={jaiaContext.jaiaGlobal.getCoordinateSystem()}

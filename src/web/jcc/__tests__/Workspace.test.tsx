@@ -95,10 +95,10 @@ test("switching workspaces from minimized navigates once and opens the panel", (
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledWith({
         type: JaiaActions.CLICKED_BUTTON,
-        buttonName: ButtonNames.SURVEY_TOOL,
-        buttonType: ButtonTypes.MAP_MODE,
+        buttonName: ButtonNames.PLANNER,
+        buttonType: ButtonTypes.PANEL,
     });
-    state.visiblePanel = ButtonNames.SURVEY_TOOL;
+    state.visiblePanel = ButtonNames.PLANNER;
     refresh();
     expect(screen.getByRole("button", { name: "Planner", expanded: true })).toBeVisible();
 });
@@ -125,4 +125,30 @@ test("canceling a workspace change keeps an unfinished survey", () => {
     confirm.mockRestore();
     expect(dispatch).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Planner", expanded: true })).toBeVisible();
+});
+
+test("manual planning opens Missions before adding one editable route", () => {
+    const { dispatch } = setup(ButtonNames.PLANNER);
+    fireEvent.click(screen.getByRole("button", { name: /Manual mission/ }));
+    expect(dispatch.mock.calls).toEqual([
+        [
+            {
+                type: JaiaActions.CLICKED_BUTTON,
+                buttonName: ButtonNames.MISSIONS_PANEL,
+                buttonType: ButtonTypes.PANEL,
+            },
+        ],
+        [{ type: JaiaActions.ADD_MISSION }],
+    ]);
+});
+
+test("survey planning starts a grid without creating a manual mission", () => {
+    const { dispatch } = setup(ButtonNames.PLANNER);
+    fireEvent.click(screen.getByRole("button", { name: /Survey mission/ }));
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith({
+        type: JaiaActions.CLICKED_BUTTON,
+        buttonName: ButtonNames.SURVEY_TOOL,
+        buttonType: ButtonTypes.MAP_MODE,
+    });
 });

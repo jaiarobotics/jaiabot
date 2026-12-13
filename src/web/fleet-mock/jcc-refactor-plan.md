@@ -8,7 +8,13 @@ Use the [interactive mock](jaia-web-v2.html) as the interaction reference. Build
 
 On the feature branch, open the running JCC with `?layout=workspace` appended to its URL. The default local address is [http://127.0.0.1:40001/?layout=workspace](http://127.0.0.1:40001/?layout=workspace). Remove the query parameter to return to the original layout. This is the operational JCC with the same commands and permissions as the default view. Use a simulator for evaluation.
 
-Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner opens the survey planner, Data opens the map's task packet filters, and Offload opens the current offload panel. Tools holds the remaining commands, obstacle zones, measurement, help and undo. Settings includes offline maps.
+Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens the map's task packet filters, and Offload opens the current offload panel. Tools holds the remaining commands, obstacle zones, measurement, help and undo. Settings includes offline maps.
+
+### Check mission editing
+
+Start a manual mission in Planner. Tap the map to place three waypoints. Drag the middle pin and check both leg distances, then Undo. Tap the pin to open its task and the action menu. Choose Add before or Add after, then tap the new location. Expand a mission in Missions for the full waypoint list, including distances hidden on crowded map legs. A generated detour stays read-only.
+
+Use Save, load & mission settings to export and reimport the set. Verify waypoint order and tasks, then check assignments again. JCC assigns available bots on import. Starting a survey leaves the current set in place until approval.
 
 ## Interaction reference
 

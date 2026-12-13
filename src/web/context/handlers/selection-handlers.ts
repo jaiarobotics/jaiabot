@@ -167,6 +167,11 @@ function handleClickedFeature() {
 export function handleClickedWaypoint(mutableState: JaiaContextType, action: JaiaAction) {
     handleClickedFeature();
     jaiaGlobal.setSelectedWaypoint(action.clickedWaypoint);
+    if (action.waypointSection) {
+        mutableState.visibleWaypointSection = action.waypointSection;
+        mutableState.missionAccordionStates[action.clickedWaypoint.missionID] = true;
+        missionLayer.updateFeatures();
+    }
     mutableState.visiblePanel = ButtonNames.WAYPOINT_PANEL;
     return mutableState;
 }
