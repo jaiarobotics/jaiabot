@@ -1,0 +1,76 @@
+# JCC interface refactor for 3.y
+
+[SW-2871](https://jaia-innovation.atlassian.net/browse/SW-2871) · `feature/3.y/jcc-refactor-more-inline-with-atak-dev/SW-2871` · Base `3.y` at `2a895fabd`
+
+Use the [interactive mock](jaia-web-v2.html) as the interaction reference. Build the interface in the existing React JCC. Keep one OpenLayers map, one polling loop per data source, and the existing mission, command, and data services. The mock's simulated fleet, timers, route coordinates, and download generators stay in the mock.
+
+## Start here
+
+Open `src/web/fleet-mock/jaia-web-v2.html` directly in a browser. Try Fleet → Fleet → Missions → Missions → Missions. Check the [desktop](jaia-web-v2-minimized.png) and [phone](jaia-web-v2-minimized-phone.png) views. Both toolbar columns stay visible while minimized. Only an open workspace has a selection highlight.
+
+**First coding task.** Test that minimizing and restoring an open survey preserves its grid. Repeat with a waypoint editor and verify its selection survives. Then implement the layout transitions, connect the two toolbars, and show the existing Fleet details. Use the existing panels for subsequent workspaces. Defer new command targeting, route changes, and playback until the first layout review.
+
+| Where to start                                                                                                                             | Change or verify                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [App.tsx](../jcc/App.tsx) and [App.less](../jcc/App.less)                                                                                  | Put the opt-in layout inside the existing provider. Keep the map, global warnings, and notifications outside the workspace switch.                                           |
+| [Context types](../types/context-types.ts), [actions](../context/jaia-actions.ts), and [action registration](../context/action-configs.ts) | Give the workspace and layout mode separate state. Register layout-only actions with `tracked: false`. Cover repeated selection, direct switches, and full map in tests.     |
+| [ButtonList](../components/ButtonList/ButtonList.tsx) and [NodeList](../components/NodeList/NodeList.tsx)                                  | Preserve the existing command and node handlers. Give each workspace an accessible name and expanded state. Keep keyboard focus visible when the selection highlight clears. |
+| [Map](../components/Map/Map.tsx) and [polling](../jcc/index.tsx)                                                                           | Check map size and pointer coordinates after resizing. Count listeners and status requests before and after repeated toggles.                                                |
+
+### Development checks
+
+Run from `src/web` in the configured checkout. The focused tests cover existing behavior. Add the new layout tests alongside the code as it lands.
+
+```sh
+npm test -- --ci --runInBand --runTestsByPath context/handlers/__tests__/selection-handlers.test.ts components/Map/__tests__/Map.test.tsx components/MissionsPanel/__tests__/MissionsPanel.test.tsx jcc/__tests__/polling.test.ts
+./node_modules/.bin/tsc --noEmit --skipLibCheck
+npm test -- --ci --runInBand
+./node_modules/.bin/webpack --mode development --env OUTPUT_DIR="$(mktemp -d)"
+```
+
+For interactive work, use the [simulation setup](../../doc/markdown/page030_configuration.md) in a configured simulator environment and the [web launcher](../run.sh) from `src/web`. With its defaults, `./run.sh` serves JCC at `http://127.0.0.1:40001/` and expects the simulator REST API on port 9092. Confirm the simulator connection before exercising commands.
+
+**Baseline at the branch point.** The development build and 87 Jest suites passed, with 776 tests passed and 11 skipped. The application type-check passed with `--skipLibCheck`. Plain `tsc --noEmit` reported missing `arcgis-rest-api` and `topojson-specification` declarations in OpenLayers and a missing `JSX` namespace in `react-joystick-component`. The Flask test client served the JCC page and assets with a temporary tile cache and the GeoTIFF watcher disabled. Live simulator checks remain open.
+
+## First review — the layout with real fleet status
+
+An operator should be able to open Fleet, identify a bot that needs attention, inspect it, minimize to [two toolbars](jaia-web-v2-minimized.png), and reopen the same view. The map should stay centered and telemetry should continue updating throughout.
+
+1. Add an opt-in layout at [App.tsx](../jcc/App.tsx) under the existing context provider. Keep the map, connection warnings, notifications, simulation indicator, take-control flow, and remote control available. Mount one layout at a time. Leave the existing layout as the default during evaluation.
+2. Add presentation state for the current workspace, panel size, and display mode. Keep that separate from the selected node, selected waypoint, and map editing mode. Connect the existing panels to Fleet, Missions, Planner, Data, and Offload before redesigning their contents.
+3. Reuse [NodeList](../components/NodeList/NodeList.tsx), bot and hub details, and the existing command buttons. Start with existing command behavior. Keep Activate, Undo, Measure, Rally, Help, and Settings reachable.
+4. Test the transitions below with the simulator, including a phone, a tablet, and desktop. Check that map hit targets still line up after resizing, that one click generates one event, and that changing layouts sends no commands.
+
+| Operator action                      | Expected result                                                                                            |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Tap the active workspace or Minimize | Hide the content panel and selection highlight. Keep fleet controls and workspace navigation side by side. |
+| Tap the same workspace again         | Restore the previous view, including expanded mission rows, filters, edits, and scroll position.           |
+| Tap a different workspace            | Open it directly. Handle any unsaved work explicitly before leaving an editor.                             |
+| Select Full map                      | Hide both toolbars. Keep a visible way back and preserve the map view.                                     |
+| Choose a bot or hub                  | Open that unit's details with the target clearly named. Keep fleet commands visually separate.             |
+
+Minimizing must bypass the cleanup in [handleClickedButton](../context/handlers/selection-handlers.ts). That handler can reset a waypoint, a selected packet, a survey grid, or a zone edit. Use an untracked layout action so minimizing also leaves mission undo intact. Keep the map mounted and resize its viewport when the panel changes.
+
+## Subsequent reviews
+
+The [base map picker](jaia-concept-map.png), [offline area](jaia-concept-offline.png), [zone conflict](jaia-concept-conflict.png), and [reroute preview](jaia-concept-preview.png) are static design proposals. Use the [current routing behavior](../../doc/markdown/page113_obstacle_avoidance.md) as the reference for what happens when a plan changes.
+
+| Order | Deliverable                                       | Acceptance check                                                                                                                                                                                                                                                                                                     |
+| ----- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2     | Fleet and individual commands                     | The confirmation lists actual target IDs and explains unavailable bots. Reuse existing control ownership, command availability, battery checks, route warnings, and command dispatch. Verify single-bot, selected-bot, and fleet requests against simulator logs, including a change of control during confirmation. |
+| 3     | [Missions](jaia-web-v2-missions.png) and Planner  | Show status, name, and assigned bots first. Expand for progress, routes, and tasks. Support manual and survey creation, drag in edit mode, tap for before/after/delete/settings, and leg distances. Verify undo, save/reload, unassigned routes, and partially started surveys.                                      |
+| 4     | Maps and routing                                  | Move existing layer choices, saved areas, hub storage, and GeoTIFF imports into Map. Show exclusion-zone conflicts in Planner. Preview the distance change and skipped tasks before applying a reroute. Verify restore and offline fallback. A zone edit must leave a running bot's transmitted plan unchanged.      |
+| 5     | Data and Offload                                  | Add resizable charts and linked sample selection. Show KMZ, CSV, and CTD downloads with their actual scope. Keep bot-to-hub transfers, progress, and failures separate from downloading files to the operator's device. Test empty, partial, and failed transfers.                                                   |
+| 6     | Bot trails and [History](jaia-web-v2-history.png) | Establish what timestamped positions are available and how long they are retained. Start with a bounded session trail if necessary. Label gaps and estimates. Playback is read-only, keeps live polling separate, and returns to fresh live status.                                                                  |
+
+## Decisions that protect existing behavior
+
+- **Assignments.** [MissionsManager](../data/missions_manager/missions-manager.ts) maps a mission to a bot. Use a mission set to summarize multiple assigned routes and show each route's actual assignment on expansion. Keep the distinction between a saved plan and the mission the bot reports running.
+- **Downloads.** [DataOffloadPanel](../components/DataOffloadPanel/DataOffloadPanel.tsx) uses included packets for KMZ and CSV. The [CTD request](../utils/download/download.ts) currently targets the hub's available profiles. Label that scope until filtered CTD export is supported.
+- **Playback.** The existing [history manager](../data/history/histroy-manager.ts) stores undo snapshots. Validate a separate telemetry source before promising replay across sessions. Keep playback time out of live command state.
+
+## Release check
+
+Add Jest and React Testing Library coverage beside the changed components and handlers. Run the web tests and development build, then exercise the simulator with a second client, a connection loss and recovery, and a long-running session. Compare outbound commands and exported files with the current JCC for equivalent inputs.
+
+Before changing the default, ask operators to identify an unhealthy bot, create a survey, inspect a reading, offload and download data, and explain who will receive a command before confirming it. Record wrong selections and points where they need help. Keep the original layout available until those checks pass.
