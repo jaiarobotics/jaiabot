@@ -184,3 +184,38 @@ test("tapping a mission's routing status does not expand or collapse its accordi
     await userEvent.click(screen.getByText(`Mission-${missionID}`));
     expect(isAccordionAction()).toBe(true);
 });
+
+test("each waypoint list collapses independently while mission controls stay available", async () => {
+    resetHandlerSingletons();
+    const state = makeMutableState();
+    const first = new Mission();
+    const second = new Mission();
+    for (const mission of [first, second]) {
+        mission.addWaypoint(locationA);
+        const id = missionSet.addMission(mission);
+        state.missionAccordionStates[id] = true;
+    }
+    const dispatch = jest.fn();
+    const view = () => (
+        <JaiaContext.Provider value={{ ...state }}>
+            <JaiaDispatchContext.Provider value={dispatch}>
+                <MissionsList workspace routingLevels={new Map()} />
+            </JaiaDispatchContext.Provider>
+        </JaiaContext.Provider>
+    );
+    const { rerender } = render(view());
+    const [toggle] = screen.getAllByText("Waypoints (1)");
+    const [firstTask, secondTask] = screen.getAllByText("No task");
+    expect(firstTask).toBeVisible();
+    await userEvent.click(toggle);
+    expect(firstTask).not.toBeVisible();
+    expect(secondTask).toBeVisible();
+    expect(screen.getByTestId(`duplicate-mission-${first.getMissionID()}`)).toBeVisible();
+    first.addWaypoint({ lat: 41, lon: -72 });
+    rerender(view());
+    expect(toggle).toHaveTextContent("Waypoints (2)");
+    expect(firstTask).not.toBeVisible();
+    await userEvent.click(toggle);
+    expect(firstTask).toBeVisible();
+    expect(dispatch).not.toHaveBeenCalled();
+});

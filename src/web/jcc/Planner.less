@@ -44,7 +44,7 @@
     .edit-hint,
     .route-summary,
     .route-options,
-    .route-stops p {
+    .waypoint-hint {
         font: 14px/1.45 sans-serif;
         color: #e0ebf2;
     }
@@ -99,9 +99,20 @@
     .mission-accordion-details {
         padding: 12px !important;
     }
-    .route-stops p {
+    .waypoint-hint {
         color: #203748;
         margin: 6px 2px;
+    }
+    .route-stops summary {
+        padding: 12px 2px;
+        min-height: 44px;
+        border-top: 1px solid #a5b2bc;
+        color: #172f40;
+        font: 600 15px/20px sans-serif;
+        cursor: pointer;
+        &:focus-visible {
+            outline: 2px solid #175574;
+        }
     }
     .route-stops button {
         margin-top: 4px;

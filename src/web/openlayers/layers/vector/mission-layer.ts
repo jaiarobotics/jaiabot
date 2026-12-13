@@ -18,6 +18,12 @@ import {
 
 class MissionLayer extends JaiaVectorLayer {
     private compact = false;
+    private dragPreview?: Mission;
+
+    setDragPreview(route?: Mission) {
+        this.dragPreview = route;
+        this.updateFeatures();
+    }
 
     setCompactMarkers(compact: boolean) {
         this.compact = compact;
@@ -91,7 +97,7 @@ class MissionLayer extends JaiaVectorLayer {
      *
      * @returns {void}
      */
-    updateFeatures(preview?: Mission) {
+    updateFeatures() {
         this.getVectorLayer().getSource().clear();
 
         const layerTitle = this.getVectorLayer().getProperties()["title"];
@@ -105,7 +111,8 @@ class MissionLayer extends JaiaVectorLayer {
         }
 
         for (const [missionID, stored] of missions) {
-            const mission = preview?.getMissionID() === missionID ? preview : stored;
+            const mission =
+                this.dragPreview?.getMissionID() === missionID ? this.dragPreview : stored;
             for (const index of mission.getWaypoints().keys()) {
                 this.buildMission(mission, index + 1, geometry);
             }

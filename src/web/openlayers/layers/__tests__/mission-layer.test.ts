@@ -1,4 +1,6 @@
+import cloneDeep from "lodash/cloneDeep";
 import { Feature } from "ol";
+import { fromLonLat } from "ol/proj";
 import { asArray } from "ol/color";
 import { Icon, Style } from "ol/style";
 
@@ -79,6 +81,34 @@ beforeEach(() => {
 });
 
 describe("mission layer waypoint markers", () => {
+    test("refreshing during a drag keeps the preview until the interaction clears it", () => {
+        const mission = addMission([{ location: WEST }, { location: EAST }]);
+        const preview = cloneDeep(mission);
+        preview.moveWaypoint(2, INSIDE);
+        const source = missionLayer.getVectorLayer().getSource();
+        function secondPin() {
+            return source
+                .getFeatures()
+                .find((feature) => feature.get("waypointNum") === 2)
+                .getGeometry()
+                .getExtent();
+        }
+        const position = (location: typeof EAST) => {
+            const [x, y] = fromLonLat([location.lon, location.lat]);
+            return [x, y, x, y];
+        };
+        missionLayer.setDragPreview(preview);
+        try {
+            missionLayer.updateFeatures();
+            expect(secondPin()).toEqual(position(INSIDE));
+            expect(markers()[1].color).toEqual(color(OpenLayersColors.BLOCKED));
+            expect(mission.getWaypoint(2).getLocation()).toEqual(EAST);
+        } finally {
+            missionLayer.setDragPreview(undefined);
+        }
+        expect(secondPin()).toEqual(position(EAST));
+    });
+
     test("number detours like every other waypoint", () => {
         addMission([
             { location: WEST },

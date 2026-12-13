@@ -30,10 +30,16 @@ export default function RouteStops({ mission, editing }: { mission: Mission; edi
             waypointSection: WaypointSections.TASK,
         });
     }
+    if (!points.length) {
+        return editing ? <p className="waypoint-hint">Tap the map to add a waypoint.</p> : null;
+    }
     return (
-        <div className="route-stops">
+        <details className="route-stops" open>
+            <summary>Waypoints ({points.length})</summary>
             {editing && (
-                <p>Tap the map to add a waypoint. Drag a pin to move it or tap to edit its task.</p>
+                <p className="waypoint-hint">
+                    Tap the map to add a waypoint. Drag a pin to move it or tap to edit its task.
+                </p>
             )}
             {points.map((point, i) => {
                 const task = point.getTask().getType();
@@ -57,6 +63,6 @@ export default function RouteStops({ mission, editing }: { mission: Mission; edi
                     </button>
                 );
             })}
-        </div>
+        </details>
     );
 }

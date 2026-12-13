@@ -91,7 +91,7 @@ export default function WaypointTools({ ref }: { ref: Ref<MapEditing> }) {
         return waypointDrag(
             mission,
             (route) => {
-                missionLayer.updateFeatures(route);
+                missionLayer.setDragPreview(route);
                 setPreview(route);
                 if (route) setDismissed(selected);
                 setFrame((value) => value + 1);
