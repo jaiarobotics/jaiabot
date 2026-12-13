@@ -200,6 +200,7 @@ test("an offline download shows the estimate but cannot be confirmed without eno
 test("Data expands and restores the resized split without remounting the map", () => {
     setup(ButtonNames.TASK_PACKET_FILTER);
     const map = screen.getByTestId("map");
+    expect(screen.queryByRole("button", { name: /^(Widen|Narrow)$/ })).toBeNull();
     const divider = screen.getByRole("separator", { name: "Resize workspace panel" });
     const root = map.closest<HTMLElement>(".jcc-workspace");
     fireEvent.keyDown(divider, { key: "ArrowLeft" });

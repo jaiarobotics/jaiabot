@@ -6,7 +6,8 @@
 
 .jcc-workspace {
     --panel-min: 340px;
-    --panel: clamp(360px, 30vw, 440px);
+    --detail-width: 440px;
+    --panel: clamp(360px, 30vw, var(--detail-width));
     --rail: 76px;
     display: grid;
     height: 100dvh;
@@ -21,10 +22,6 @@
         )
         var(--rail);
     background: @surface;
-
-    &[data-wide="true"] {
-        --panel: min(54vw, 780px);
-    }
 
     &[data-minimized="true"] {
         grid-template:
@@ -347,6 +344,11 @@
         .node-details {
             background: @surface;
         }
+        .workspace-fleet,
+        .node-details {
+            max-width: var(--detail-width);
+            margin-inline: auto;
+        }
     }
 
     .workspace-fleet {
@@ -530,7 +532,6 @@
             font-size: 12px;
             padding: 0 6px;
             gap: 5px;
-            .workspace-width,
             .workspace-connection {
                 display: none;
             }

@@ -12,7 +12,6 @@ import {
     mdiTools,
     mdiFullscreen,
     mdiFullscreenExit,
-    mdiDockRight,
     mdiChevronLeft,
 } from "@mdi/js";
 import { JaiaContext, JaiaDispatchContext } from "../context/JaiaContext";
@@ -77,7 +76,6 @@ export default function Workspace({ map, panel, details }: Props) {
     const [minimized, setMinimized] = useState(false);
     const [fullMap, setFullMap] = useState(false);
     const [meters, setMeters] = useState(100);
-    const [wide, setWide] = useState(false);
     const [fullData, setFullData] = useState(false);
     const content = useRef<HTMLElement>(null);
     const visiblePanel = context?.visiblePanel;
@@ -169,7 +167,6 @@ export default function Workspace({ map, panel, details }: Props) {
         <div
             className="jcc-workspace"
             data-minimized={minimized}
-            data-wide={wide}
             data-full-data={expanded}
             data-full-map={fullMap}
         >
@@ -185,18 +182,6 @@ export default function Workspace({ map, panel, details }: Props) {
                           ? "Hub link lost"
                           : "Hub connected"}
                 </div>
-                {open && !expanded && (
-                    <button
-                        className="workspace-width"
-                        onClick={() => {
-                            content.current.parentElement.style.removeProperty("--panel-size");
-                            setWide(!wide);
-                        }}
-                    >
-                        <Icon path={mdiDockRight} size={0.8} />
-                        {wide ? "Narrow" : "Widen"}
-                    </button>
-                )}
                 <button onClick={() => setFullMap(!fullMap)}>
                     <Icon path={fullMap ? mdiFullscreenExit : mdiFullscreen} size={0.85} />
                     {fullMap ? "Show controls" : "Full map"}
