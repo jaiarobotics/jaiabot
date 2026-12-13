@@ -13,7 +13,7 @@ import ZoneStorageButton from "./ZoneStorage/ZoneStorageButton";
 
 import "./ExclusionZonesPanel.less";
 
-export default function ExclusionZonesPanel() {
+export default function ExclusionZonesPanel({ workspace = false }) {
     const jaiaContext = useContext(JaiaContext);
     const jaiaDispatch = useContext(JaiaDispatchContext);
 
@@ -32,10 +32,28 @@ export default function ExclusionZonesPanel() {
     return (
         <div className="jaia-panel exclusion-zones-panel">
             <div className="jaia-panel-title">Exclusion Zones</div>
+            {workspace && (
+                <p className="edit-hint">
+                    {isDrawing
+                        ? "Tap the map to draw the boundary. Tap the first corner to finish."
+                        : "Include room for turns and GPS error. Editing zones leaves existing routes unchanged."}
+                </p>
+            )}
             <div className="jaia-button-row">
                 <Button
                     className={"jaia-button" + (isDrawing ? " selected" : "")}
-                    aria-label="draw-exclusion-zone"
+                    style={
+                        workspace
+                            ? { width: "auto", textTransform: "none", color: "#101a23" }
+                            : undefined
+                    }
+                    aria-label={
+                        workspace
+                            ? isDrawing
+                                ? "Cancel drawing"
+                                : "Draw zone"
+                            : "draw-exclusion-zone"
+                    }
                     onClick={handleDrawClick}
                 >
                     <Icon
@@ -43,6 +61,7 @@ export default function ExclusionZonesPanel() {
                         size={MDI_BUTTON_SIZE}
                         title="Draw exclusion zone"
                     />
+                    {workspace && (isDrawing ? "Cancel drawing" : "Draw zone")}
                 </Button>
                 <Button
                     className="jaia-button"

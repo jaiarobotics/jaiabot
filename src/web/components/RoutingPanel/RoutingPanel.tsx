@@ -1,5 +1,6 @@
 import { useContext } from "react";
 
+import RoutingReview from "./RoutingReview";
 import MissionRoutingView from "./MissionRoutingView";
 import MissionSetRoutingView from "./MissionSetRoutingView";
 
@@ -13,7 +14,7 @@ import "./RoutingPanel.less";
  * Shows the routing status of one mission, or of the whole mission set, with its reroute and
  * restore actions. Close opens the Missions panel.
  */
-export default function RoutingPanel() {
+export default function RoutingPanel({ workspace = false }) {
     const jaiaContext = useContext(JaiaContext);
     const jaiaDispatch = useContext(JaiaDispatchContext);
 
@@ -36,7 +37,13 @@ export default function RoutingPanel() {
 
     return (
         <div className="jaia-panel routing-panel">
-            {target.kind === "missionSet" ? (
+            {workspace && (target.kind === "missionSet" || mission) ? (
+                <RoutingReview
+                    key={mission?.getMissionID() ?? "set"}
+                    mission={mission}
+                    onClose={handleClose}
+                />
+            ) : target.kind === "missionSet" ? (
                 <MissionSetRoutingView onClose={handleClose} />
             ) : mission ? (
                 <MissionRoutingView

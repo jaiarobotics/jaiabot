@@ -285,3 +285,75 @@
         gap: 4px;
     }
 }
+
+.jcc-workspace {
+    .planner-choices .manage-zones,
+    .route-notice,
+    .planner-choices .route-notice {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        gap: 10px;
+        padding: 12px;
+        background: #253d4c;
+        border: 1px solid #486170;
+        border-radius: 8px;
+        color: #a4e7ef;
+        cursor: pointer;
+        text-align: left;
+        font: 14px/1.4 sans-serif;
+        strong {
+            margin-left: auto;
+            white-space: nowrap;
+        }
+        &[data-conflict="true"] {
+            border-color: #cb8355;
+            color: #ffcd88;
+            background: #473329;
+        }
+    }
+    .routing-review {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        color: white;
+        font: 15px/1.4 sans-serif;
+        h2 {
+            font-size: 20px;
+            font-weight: bold;
+        }
+        article {
+            border-top: 1px solid #405360;
+            padding-top: 12px;
+        }
+        p {
+            color: #cadae5;
+            text-align: left;
+            margin: 4px 0;
+        }
+        .route-key {
+            color: #46f4ff;
+        }
+        .conflict,
+        [role="alert"] {
+            color: #ffcb83;
+        }
+        .route-actions button {
+            flex: 1;
+            min-height: 44px;
+        }
+        .preview-actions button:first-child {
+            background: #273c4c;
+            color: white;
+            font-weight: 400;
+        }
+        .preview-actions button:last-child {
+            background: #ffbf48;
+            color: #101a23;
+            font-weight: bold;
+        }
+        .routing-close {
+            color: #95deee;
+        }
+    }
+}

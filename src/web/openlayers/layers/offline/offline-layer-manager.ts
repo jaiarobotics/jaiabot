@@ -1,47 +1,77 @@
 import TileLayer from "ol/layer/Tile";
 import { XYZ, TileImage } from "ol/source";
-import { Collection, View } from "ol";
+import { Collection } from "ol";
 import { map } from "../../maps/map";
 import { view } from "../../views/view";
 import { jaiaAPI } from "../../../utils/jaia-api";
 
-interface TileDescriptior {
-    layerTitle: string;
-    zoom: number;
-    x: number;
-    y: number;
-    url: string;
-}
-
 const MAX_ZOOM = 19;
 const CONCURRENT_TILES_COUNT = 4;
 
+// Keep the area fixed between the size estimate and confirmation, even if the viewport changes.
+export function planTiles(layer: TileLayer<TileImage>) {
+    const extent = view.calculateExtent();
+    const projection = view.getProjection();
+    const source = layer.getSource();
+    const grid = source.getTileGridForProjection(projection);
+    const ranges: { z: number; minX: number; minY: number; maxX: number; maxY: number }[] = [];
+    let count = 0;
+    for (let z = grid.getMinZoom(); z <= Math.min(MAX_ZOOM, grid.getMaxZoom()); z++) {
+        const range = grid.getTileRangeForExtentAndZ(extent, z);
+        const full = grid.getFullTileRange(z);
+        const minX = Math.max(range.minX, full?.minX ?? range.minX);
+        const minY = Math.max(range.minY, full?.minY ?? range.minY);
+        const maxX = Math.min(range.maxX, full?.maxX ?? range.maxX);
+        const maxY = Math.min(range.maxY, full?.maxY ?? range.maxY);
+        if (minX > maxX || minY > maxY) continue;
+        count += (maxX - minX + 1) * (maxY - minY + 1);
+        ranges.push({ z, minX, minY, maxX, maxY });
+    }
+
+    function* tiles() {
+        for (const { z, minX, minY, maxX, maxY } of ranges) {
+            for (let x = minX; x <= maxX; x++) {
+                for (let y = minY; y <= maxY; y++) {
+                    yield { z, x, y };
+                }
+            }
+        }
+    }
+    return { title: layer.get("title") as string, count, tiles, source, projection };
+}
+
+export type TilePlan = ReturnType<typeof planTiles>;
+
+async function saveTile(plan: TilePlan, z: number, x: number, y: number) {
+    const existing = await fetch(`/maps/${plan.title}/${z}/${x}/${y}`, { method: "HEAD" });
+    if (existing.ok) return;
+    if (existing.status !== 404) throw new Error("Cannot check hub tiles");
+    const url = plan.source.tileUrlFunction([z, x, y], window.devicePixelRatio, plan.projection);
+    if (!url) throw new Error("Missing tile URL");
+    const tile = await fetch(url);
+    if (!tile.ok) throw new Error("Tile unavailable");
+    const saved = await jaiaAPI.putOfflineTile(plan.title, z, x, y, await tile.blob());
+    if (!saved.ok) throw new Error("Tile upload failed");
+}
+
 class OfflineLayerManager {
-    private tileDescriptors: TileDescriptior[];
-    private isRunning: boolean;
-    private completedTiles: number;
-    private layers: Collection<TileLayer<TileImage>>;
-    private availableDiskBytes: number;
+    private layers = new Collection<TileLayer<TileImage>>();
+    private availableDiskBytes: number | undefined;
+    private download: {
+        title: string;
+        total: number;
+        completed: number;
+        failed: number;
+        canceled: boolean;
+        running: boolean;
+    };
 
     constructor() {
-        this.tileDescriptors = [];
-        this.isRunning = false;
-        this.completedTiles = 0;
-        this.layers = new Collection<TileLayer<TileImage>>();
-        this.availableDiskBytes = 0;
         this.createOfflineLayers();
     }
 
-    getTileDescriptors() {
-        return this.tileDescriptors;
-    }
-
-    getIsRunning() {
-        return this.isRunning;
-    }
-
-    getCompletedTiles() {
-        return this.completedTiles;
+    getDownload() {
+        return this.download;
     }
 
     getLayers() {
@@ -49,196 +79,85 @@ class OfflineLayerManager {
     }
 
     getLayer(title: string) {
-        for (const layer of this.layers.getArray()) {
-            if (layer.get("title") === title) {
-                return layer;
-            }
-        }
+        return this.layers.getArray().find((layer) => layer.get("title") === title);
     }
 
     getAvailableDiskBytes() {
         return this.availableDiskBytes;
     }
 
-    setAvailableDiskBytes(bytes: number) {
-        this.availableDiskBytes = bytes;
-    }
-
-    /**
-     * Stops the download of map tiles
-     *
-     * @returns {void}
-     */
     clear() {
-        this.tileDescriptors = [];
+        if (this.download?.running) this.download.canceled = true;
     }
 
-    /**
-     * Collects the layer's tiles from the viewport and begins the download
-     *
-     * @param {TileLayer<TileImage>} layer Which layer to save to Hub
-     * @returns {void}
-     */
-    async add(layer: TileLayer<TileImage>) {
-        for (const tile of tileGenerator(view, layer)) {
-            this.tileDescriptors.push(tile);
-        }
-        this.startDownloading();
-    }
-
-    /**
-     * Removes a saved layer from the Hub
-     *
-     * @param {string} layerTitle Which layer to remove from Hub
-     * @returns {void}
-     */
-    async delete(layerTitle: string) {
-        await jaiaAPI.deleteOfflineMap(layerTitle);
-        const layersArray = this.layers.getArray();
-        for (let i = 0; i < layersArray.length; i++) {
-            if (layersArray[i].get("title") === layerTitle) {
-                map.removeLayer(layersArray[i]);
-                this.layers.removeAt(i);
+    async add(plan: TilePlan) {
+        if (this.download?.running || plan.count === 0) return;
+        this.download = {
+            title: plan.title,
+            total: plan.count,
+            completed: 0,
+            failed: 0,
+            canceled: false,
+            running: true,
+        };
+        const progress = this.download;
+        const tiles = plan.tiles();
+        async function worker() {
+            while (!progress.canceled) {
+                const next = tiles.next();
+                if (next.done === true) return;
+                const { z, x, y } = next.value;
+                try {
+                    await saveTile(plan, z, x, y);
+                    progress.completed++;
+                } catch {
+                    progress.failed++;
+                }
             }
         }
+        try {
+            await Promise.all(Array.from({ length: CONCURRENT_TILES_COUNT }, worker));
+            await this.createOfflineLayers();
+            this.getLayer(plan.title)?.getSource().refresh();
+        } finally {
+            progress.running = false;
+        }
     }
 
-    /**
-     * Calculates the number of tiles to be downloaded in the viewport
-     *
-     * @param {string} layerTitle Layer of interest
-     * @returns {void}
-     */
-    getTileCount(layer: TileLayer<TileImage>) {
-        let tileCount = 0;
-        for (const tile of tileGenerator(view, layer)) {
-            tileCount += 1;
+    async delete(layerTitle: string) {
+        const result = await jaiaAPI.deleteOfflineMap(encodeURIComponent(layerTitle));
+        if (!result.ok) return false;
+        const layer = this.getLayer(layerTitle);
+        if (layer) {
+            map.removeLayer(layer);
+            this.layers.remove(layer);
         }
-        return tileCount;
+        await this.createOfflineLayers();
+        return true;
     }
 
-    /**
-     * Distributes the tile downloading work
-     *
-     * @returns {void}
-     */
-    private async startDownloading() {
-        if (this.isRunning) {
-            return;
-        }
-
-        this.isRunning = true;
-        this.completedTiles = 0;
-
-        while (true) {
-            const tiles = this.tileDescriptors.splice(0, CONCURRENT_TILES_COUNT);
-            if (tiles.length == 0) break;
-
-            const tileJobs = tiles.map((tile) => this.donwloadTile(tile));
-
-            const res = await Promise.allSettled(tileJobs)
-                .then((results) => {
-                    this.completedTiles += results.length;
-                })
-                .catch((error) => console.error(error));
-        }
-        this.createOfflineLayers();
-        this.isRunning = false;
-    }
-
-    /**
-     * Stores the tile on the Hub's tile server
-     *
-     * @param {TileDescriptior} tile Contains data for tile storage
-     * @returns {number} Number of tiles downloaded
-     */
-    private async donwloadTile(tile: TileDescriptior) {
-        const existingTile = await fetch(
-            `/maps/${tile.layerTitle}/${tile.zoom}/${tile.x}/${tile.y}`,
-            { method: "HEAD" },
-        );
-        if (!existingTile.ok) {
-            const tileBlob = await fetch(tile.url).then((response) => response.blob());
-            jaiaAPI.putOfflineTile(tile.layerTitle, tile.zoom, tile.x, tile.y, tileBlob);
-        }
-        // Number of tiles
-        return 1;
-    }
-
-    /**
-     * Takes the tile data from the server and converts it into a layer for use in the JCC
-     *
-     * @returns {void}
-     */
     async createOfflineLayers() {
         const res = await jaiaAPI.getOfflineMaps();
-        if (res.available_disk_bytes) {
-            this.setAvailableDiskBytes(res.available_disk_bytes);
+        if (!Array.isArray(res?.maps)) {
+            this.availableDiskBytes = undefined;
+            return;
         }
-        if (res.maps) {
-            for (const tileSet of res.maps) {
-                if (this.getLayer(tileSet.name)) {
-                    continue;
-                }
-                const layer = new TileLayer({
-                    properties: {
-                        title: tileSet.name,
-                        size: tileSet.size,
-                    },
-                    visible: false,
-                    source: new XYZ({
-                        url: `/maps/${tileSet.name}/{z}/{x}/{y}`,
-                    }),
-                });
-                this.layers.push(layer);
-                map.addLayer(layer);
+        this.availableDiskBytes = res.available_disk_bytes;
+        for (const tileSet of res.maps) {
+            const saved = this.getLayer(tileSet.name);
+            if (saved) {
+                saved.set("size", tileSet.size);
+                continue;
             }
+            const layer = new TileLayer({
+                properties: { title: tileSet.name, size: tileSet.size },
+                visible: false,
+                source: new XYZ({ url: `/maps/${encodeURIComponent(tileSet.name)}/{z}/{x}/{y}` }),
+            });
+            this.layers.push(layer);
+            map.addLayer(layer);
         }
     }
 }
 
 export const offlineLayerManager = new OfflineLayerManager();
-
-/**
- * A generator function that creates TileDescriptors containing
- * URLs to download each tile up to the max zoom level
- *
- * @param {View} view Contains the extent and projection for identifying tile area
- * @param {TileLayer<TileImage>} layer Contains the source for getting tile data
- * @returns {Generator<TileDescriptor>} A generator of TileDescriptors which can be used to download the tiles
- */
-function* tileGenerator(view: View, layer: TileLayer<TileImage>) {
-    const extent = view.calculateExtent();
-    const projection = view.getProjection();
-    const source = layer.getSource();
-    const tileGrid = source.getTileGridForProjection(view.getProjection());
-
-    for (let z = 0; z <= MAX_ZOOM; z++) {
-        const corner1 = tileGrid.getTileCoordForCoordAndZ([extent[0], extent[1]], z);
-        const corner2 = tileGrid.getTileCoordForCoordAndZ([extent[2], extent[3]], z);
-
-        const xRange = [corner1[1], corner2[1]].sort();
-        const yRange = [corner1[2], corner2[2]].sort();
-
-        for (let x = xRange[0]; x <= xRange[1]; x++) {
-            for (let y = yRange[0]; y <= yRange[1]; y++) {
-                const tileCoordAdjusted = source.getTileCoordForTileUrlFunction(
-                    [z, x, y],
-                    projection,
-                );
-                const url = source.tileUrlFunction(
-                    tileCoordAdjusted,
-                    window.devicePixelRatio,
-                    projection,
-                );
-                yield {
-                    layerTitle: layer.get("title"),
-                    zoom: z,
-                    x: x,
-                    y: y,
-                    url: url,
-                };
-            }
-        }
-    }
-}

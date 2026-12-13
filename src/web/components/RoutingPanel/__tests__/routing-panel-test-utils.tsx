@@ -19,7 +19,7 @@ import {
  * the last dispatched action through its handler and re-renders with the result, as the
  * reducer would; `reopen` opens the panel again after it was closed.
  */
-export function renderRoutingPanel(routingTarget: RoutingTarget) {
+export function renderRoutingPanel(routingTarget: RoutingTarget, workspace = false) {
     let state: JaiaContextType = makeMutableState();
     const dispatch = jest.fn();
     const open = () => {
@@ -36,7 +36,9 @@ export function renderRoutingPanel(routingTarget: RoutingTarget) {
     const view = () => (
         <JaiaContext.Provider value={state}>
             <JaiaDispatchContext.Provider value={dispatch}>
-                {state.visiblePanel === ButtonNames.ROUTING_PANEL && <RoutingPanel />}
+                {state.visiblePanel === ButtonNames.ROUTING_PANEL && (
+                    <RoutingPanel workspace={workspace} />
+                )}
             </JaiaDispatchContext.Provider>
         </JaiaContext.Provider>
     );

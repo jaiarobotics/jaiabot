@@ -1,3 +1,5 @@
+import { offlineLayerManager } from "../../openlayers/layers/offline/offline-layer-manager";
+import { LayerTitles } from "../../types/openlayers-types";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaActions } from "../../context/jaia-actions";
@@ -151,4 +153,42 @@ test("survey planning starts a grid without creating a manual mission", () => {
         buttonName: ButtonNames.SURVEY_TOOL,
         buttonType: ButtonTypes.MAP_MODE,
     });
+});
+
+test("Map switches the base layer exclusively and retains overlay selections when minimized", () => {
+    const { dispatch } = setup(ButtonNames.WORKSPACE_MAP);
+    const satellite = screen.getByRole("radio", { name: "Satellite" });
+    const natural = screen.getByRole("radio", { name: "Natural Earth" });
+    fireEvent.click(satellite);
+    expect(satellite).toBeChecked();
+    expect(natural).not.toBeChecked();
+    fireEvent.click(natural);
+    expect(satellite).not.toBeChecked();
+    fireEvent.click(screen.getByText("Map overlays"));
+    const range = screen.getByLabelText("Hub range");
+    const checked = (range as HTMLInputElement).checked;
+    fireEvent.click(range);
+    click("Map");
+    click("Map");
+    expect((range as HTMLInputElement).checked).toBe(!checked);
+    expect(natural).toBeChecked();
+    expect(dispatch).not.toHaveBeenCalled();
+});
+
+test("an offline download shows the estimate but cannot be confirmed without enough space", () => {
+    const storage = jest.spyOn(offlineLayerManager, "getAvailableDiskBytes").mockReturnValue(0);
+    const save = jest.spyOn(offlineLayerManager, "add").mockResolvedValue(undefined);
+    setup(ButtonNames.WORKSPACE_MAP);
+    fireEvent.click(screen.getByText("Save visible area to hub"));
+    fireEvent.change(screen.getByLabelText("Tile source"), {
+        target: { value: LayerTitles.OSM_LAYER },
+    });
+    click("Review download");
+    expect(screen.getByText(/Estimated download/)).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(/exceeds free hub storage/);
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    click("Cancel");
+    expect(save).not.toHaveBeenCalled();
+    storage.mockRestore();
+    save.mockRestore();
 });

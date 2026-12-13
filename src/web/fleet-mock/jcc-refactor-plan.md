@@ -8,7 +8,13 @@ Use the [interactive mock](jaia-web-v2.html) as the interaction reference. Build
 
 On the feature branch, open the running JCC with `?layout=workspace` appended to its URL. The default local address is [http://127.0.0.1:40001/?layout=workspace](http://127.0.0.1:40001/?layout=workspace). Remove the query parameter to return to the original layout. This is the operational JCC with the same commands and permissions as the default view. Use a simulator for evaluation.
 
-Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens the map's task packet filters, and Offload opens the current offload panel. Tools holds the remaining commands, obstacle zones, measurement, help and undo. Settings includes offline maps.
+Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens the map's task packet filters, and Offload opens the current offload panel. Map holds base maps, overlays, obstacle zones and offline maps. Tools includes the remaining commands, measurement, help and undo.
+
+### Check maps and routing
+
+Open **Map** and switch between Streets, Satellite, NOAA charts and Natural Earth. Check that the street map falls back to Natural Earth on startup without internet. Toggle a saved layer and a mission overlay independently. Pan and zoom, then choose **Save visible area to hub** and review the source, tile count and estimated download. Check available hub storage before saving. Test a partial download, cancel a transfer and import a GeoTIFF on a test hub.
+
+Create a three-stop manual mission with a dive at stop 2. In **Map → Obstacle zones**, draw a polygon around that stop. Open **Planner → Zone conflict → Preview reroute**. Compare the dashed cyan legs with the original route. The distances count legs between stops for one pass. Check the skipped dive, cancel and verify the original route. Repeat and apply the change, then preview restoring the original waypoints and check the conflict warning. Check Undo in Missions. Compare a running bot's transmitted plan before and after the edit.
 
 ### Check command targeting
 

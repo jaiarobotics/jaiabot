@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useReducer, useState } from "react";
 import Icon from "@mdi/react";
 import { mdiArrowRight, mdiDelete } from "@mdi/js";
 import {
@@ -12,7 +12,11 @@ import {
 import TileLayer from "ol/layer/Tile";
 import { TileImage } from "ol/source";
 import { layers } from "../../../openlayers/layers/layers";
-import { offlineLayerManager } from "../../../openlayers/layers/offline/offline-layer-manager";
+import {
+    offlineLayerManager,
+    planTiles,
+    TilePlan,
+} from "../../../openlayers/layers/offline/offline-layer-manager";
 import { LayerTitles } from "../../../types/openlayers-types";
 import { DialogActions } from "../../../types/context-types";
 import { jaiaAPI } from "../../../utils/jaia-api";
@@ -41,13 +45,18 @@ const EXTRACTION_DELAY = 30_000; // ms
 /**
  *  Renders the section for managing offline maps in the JCC
  */
-export default function OfflineMaps() {
+export default function OfflineMaps({ workspace = false }) {
     const [selectedOnlineLayerTitle, setSelectedOnlineLayerTitle] = useState(LayerTitles.NONE);
     const [isUploadingGeoTIFF, setIsUploadingGeoTIFF] = useState(false);
     const [geoTIFFBytesUploaded, setGeoTIFFBytesUploaded] = useState(0);
     const [geoTIFFTotalBytes, setGeoTIFFTotalBytes] = useState(0);
-    const [isDialogVisible, setIsDialogVisible] = useState(false);
-    const [estimatedDownloadSize, setEstimatedDownloadSize] = useState("");
+    const [plan, setPlan] = useState<TilePlan>();
+    const [error, setError] = useState("");
+    const [, refresh] = useReducer((value) => value + 1, 0);
+    const available = offlineLayerManager.getAvailableDiskBytes();
+    const download = offlineLayerManager.getDownload();
+    const saved = offlineLayerManager.getLayers().getArray();
+    const canSave = selectedOnlineLayerTitle !== LayerTitles.NONE && !download?.running;
 
     /**
      * Loops through the base maps (ONLINE_TILE_LAYERS) to
@@ -69,26 +78,47 @@ export default function OfflineMaps() {
      * @returns {void}
      */
     const handleDownloadTileLayerClick = () => {
+        if (!canSave) return;
         const layer = layers.getLayer(selectedOnlineLayerTitle) as TileLayer<TileImage>;
-        const tileCount = offlineLayerManager.getTileCount(layer);
-        const esimatedSize = tileCount * ESTIMATED_TILE_SIZE;
-        setIsDialogVisible(true);
-        setEstimatedDownloadSize(bytesString(esimatedSize));
+        const area = planTiles(layer);
+        if (!area.count) {
+            setError("Move the map to an area with tile coverage.");
+            return;
+        }
+        setError("");
+        setPlan(area);
     };
 
-    /**
-     * Starts the layer download if the operator clicks confirm
-     *
-     * @param {DialogActions} dialogAction Action taken on the dialog
-     * @returns {void}
-     */
-    const onDownloadDialogClose = (dialogAction: DialogActions) => {
-        setIsDialogVisible(false);
-        if (dialogAction === DialogActions.CONFIRMED) {
-            const layer = layers.getLayer(selectedOnlineLayerTitle) as TileLayer<TileImage>;
-            offlineLayerManager.add(layer);
+    const confirmation = plan && (
+        <DownloadTilesDialog
+            workspace={workspace}
+            insufficientSpace={
+                available !== undefined && plan.count * ESTIMATED_TILE_SIZE > available
+            }
+            estimatedSize={bytesString(plan.count * ESTIMATED_TILE_SIZE)}
+            layer={layerName(plan.title)}
+            tileCount={plan.count}
+            onClose={(action) => {
+                if (action === DialogActions.CONFIRMED)
+                    offlineLayerManager
+                        .add(plan)
+                        .catch(() => setError("Could not refresh the hub map list."))
+                        .finally(refresh);
+                setPlan(undefined);
+            }}
+        />
+    );
+
+    async function remove(title: string) {
+        if (!window.confirm(`Delete ${layerName(title)} from the hub for all operators?`)) return;
+        setError("");
+        try {
+            if (!(await offlineLayerManager.delete(title))) setError("Could not delete the layer.");
+        } catch {
+            setError("Could not delete the layer.");
         }
-    };
+        refresh();
+    }
 
     /**
      * Opens the file explorer for geoTIFF selection
@@ -110,32 +140,123 @@ export default function OfflineMaps() {
      * @returns {void}
      */
     const uploadGeoTIFF = async (geoTIFF: File) => {
+        if (isUploadingGeoTIFF) return;
         if (offlineLayerManager.getLayer(geoTIFF.name)) {
+            setError("A layer with this name is already on the hub.");
             return;
         }
-        const reader = geoTIFF.stream().getReader();
+        setError("");
+        setGeoTIFFBytesUploaded(0);
         setIsUploadingGeoTIFF(true);
         setGeoTIFFTotalBytes(geoTIFF.size);
         let bytesUploaded = 0;
         let chunkIndex = 0;
-
-        while (true) {
-            const result = await reader.read();
-            if (result.done) {
-                await jaiaAPI.putOfflineGeoTiffChunk(geoTIFF.name, chunkIndex, new Uint8Array());
-                break;
+        try {
+            const reader = geoTIFF.stream().getReader();
+            while (true) {
+                const result = await reader.read();
+                const response = await jaiaAPI.putOfflineGeoTiffChunk(
+                    encodeURIComponent(geoTIFF.name),
+                    chunkIndex++,
+                    result.done ? new Uint8Array() : result.value,
+                );
+                if (!response.ok) throw new Error("Upload failed");
+                if (result.done) break;
+                bytesUploaded += result.value.length;
+                setGeoTIFFBytesUploaded(bytesUploaded);
             }
-            await jaiaAPI.putOfflineGeoTiffChunk(geoTIFF.name, chunkIndex, result.value);
-            bytesUploaded += result.value.length;
-            setGeoTIFFBytesUploaded(bytesUploaded);
-            chunkIndex += 1;
-        }
-        setTimeout(() => {
-            // After the geoTIFF upload, the server extracts a tileset of PNGs from the geoTIFF
-            offlineLayerManager.createOfflineLayers();
+            setTimeout(async () => {
+                await offlineLayerManager.createOfflineLayers();
+                setIsUploadingGeoTIFF(false);
+            }, EXTRACTION_DELAY);
+        } catch {
+            setError("GeoTIFF upload failed. Check the hub connection and available storage.");
             setIsUploadingGeoTIFF(false);
-        }, EXTRACTION_DELAY);
+        }
     };
+
+    const upload = (
+        <GeoTIFFUploadStatus
+            isUploading={isUploadingGeoTIFF}
+            bytesUploaded={geoTIFFBytesUploaded}
+            totalBytes={geoTIFFTotalBytes}
+        />
+    );
+    if (workspace)
+        return (
+            <>
+                <div className="storage">
+                    <h2>Offline maps</h2>
+                    <small>
+                        {available === undefined
+                            ? "Storage unavailable"
+                            : bytesString(available) + " free on hub"}
+                    </small>
+                </div>
+                {!saved.length && available !== undefined && <p>No saved layers on this hub.</p>}
+                {saved.map((layer) => {
+                    const title = layer.get("title");
+                    return (
+                        <div className="saved-layer" key={title}>
+                            <label>
+                                <input
+                                    type="checkbox"
+                                    checked={layer.getVisible()}
+                                    onChange={(e) => {
+                                        layer.setVisible(e.target.checked);
+                                        refresh();
+                                    }}
+                                />
+                                <span>
+                                    {layerName(title)}
+                                    <small>{bytesString(layer.get("size"))}</small>
+                                </span>
+                            </label>
+                            <button
+                                aria-label={`Delete ${layerName(title)}`}
+                                onClick={() => remove(title)}
+                                disabled={download?.running && download.title === title}
+                            >
+                                <Icon path={mdiDelete} size={0.9} />
+                            </button>
+                        </div>
+                    );
+                })}
+                <details>
+                    <summary>Save visible area to hub</summary>
+                    <p>Pan and zoom to frame the area. Choose a source to estimate the download.</p>
+                    <select
+                        aria-label="Tile source"
+                        value={selectedOnlineLayerTitle}
+                        onChange={(e) => {
+                            setSelectedOnlineLayerTitle(e.target.value as LayerTitles);
+                            setError("");
+                        }}
+                    >
+                        <option value={LayerTitles.NONE}>Choose map tiles</option>
+                        {ONLINE_TILE_LAYERS.map((key) => (
+                            <option key={key} value={key}>
+                                {layerName(layers.getLayer(key).get("title"))}
+                            </option>
+                        ))}
+                    </select>
+                    <button
+                        className="save-area"
+                        disabled={!canSave}
+                        onClick={handleDownloadTileLayerClick}
+                    >
+                        Review download
+                    </button>
+                </details>
+                <TileDownloadStatus />
+                <button onClick={clickedUploadGeoTiFF} disabled={isUploadingGeoTIFF}>
+                    Import GeoTIFF to hub
+                </button>
+                {upload}
+                {error && <p role="alert">{error}</p>}
+                {confirmation}
+            </>
+        );
 
     return (
         <div className="offline-maps-container">
@@ -146,11 +267,7 @@ export default function OfflineMaps() {
                         <Icon path={mdiArrowRight} />
                     </div>
                 </div>
-                <GeoTIFFUploadStatus
-                    isUploading={isUploadingGeoTIFF}
-                    bytesUploaded={geoTIFFBytesUploaded}
-                    totalBytes={geoTIFFTotalBytes}
-                />
+                {upload}
             </div>
             <div className="save-tiles-container">
                 <div className="heading">Save Map to Hub</div>
@@ -179,18 +296,13 @@ export default function OfflineMaps() {
                 <div className="heading-container">
                     <div className="heading">Offline Layers</div>
                     <div className="disk-space">
-                        Available: {bytesString(offlineLayerManager.getAvailableDiskBytes())}
+                        Available: {available === undefined ? "Unknown" : bytesString(available)}
                     </div>
                 </div>
-                <ul>
-                    <OfflineLayerList />
-                </ul>
+                <OfflineLayerList />
             </div>
-            <DownloadTilesDialog
-                isVisible={isDialogVisible}
-                onClose={onDownloadDialogClose}
-                estimatedSize={estimatedDownloadSize}
-            />
+            {error && <p role="alert">{error}</p>}
+            {confirmation}
         </div>
     );
 }
@@ -199,28 +311,28 @@ export default function OfflineMaps() {
  * Creates the section to display the progress of the layer download
  */
 function TileDownloadStatus() {
-    const tile = offlineLayerManager.getTileDescriptors().at(0);
-    if (!tile) {
-        return null;
-    }
-
-    if (!offlineLayerManager.getIsRunning()) {
-        return null;
-    }
-
-    const remainingTileCount = offlineLayerManager.getTileDescriptors().length;
-    const totalTileCount = offlineLayerManager.getCompletedTiles() + remainingTileCount;
-    const percent = Math.round((100 * offlineLayerManager.getCompletedTiles()) / totalTileCount);
-
+    const status = offlineLayerManager.getDownload();
+    if (!status) return null;
+    const { title, completed, failed, total, canceled, running } = status;
     return (
         <div className="progress-section">
-            <div>
-                <p>{`Downloading ${tile.layerTitle}`}</p>
-                <p>{`${offlineLayerManager.getCompletedTiles()} / ${totalTileCount} (${percent}%)`}</p>
-            </div>
-            <button onClick={() => offlineLayerManager.clear()}>Cancel</button>
+            <p>
+                {layerName(title)} · {completed} of {total} tiles saved{canceled && " · Canceled"}
+            </p>
+            {failed > 0 && <p role="alert">{failed} tiles failed. Coverage is incomplete.</p>}
+            {running && !canceled && (
+                <button onClick={() => offlineLayerManager.clear()}>Cancel download</button>
+            )}
         </div>
     );
+}
+
+function layerName(title: string) {
+    const key = ONLINE_TILE_LAYERS.find((key) => layers.getLayer(key).get("title") === title);
+    if (key === LayerTitles.OSM_LAYER) return "OpenStreetMap";
+    if (key === LayerTitles.ARC_GIS_SATELLITE_LAYER) return "ArcGIS satellite";
+    if (key === LayerTitles.NOAA_ENC_LAYER) return "NOAA charts";
+    return title;
 }
 
 /**

@@ -382,9 +382,12 @@
                 > button {
                     flex: 1;
                     min-height: 0;
-                    min-width: 48px;
+                    min-width: 46px;
                     font-size: 11px;
-                    padding: 0 2px;
+                    padding: 0;
+                    &:nth-last-child(2) {
+                        margin-top: 0;
+                    }
                 }
             }
             .workspace-controls {

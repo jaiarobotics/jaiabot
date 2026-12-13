@@ -28,7 +28,7 @@ interface Props {
  * Contains general configurations for the JCC and Jaia System
  */
 
-export default function SettingsPanel() {
+export default function SettingsPanel({ workspace = false }) {
     const jaiaContext = useContext(JaiaContext);
     const jaiaDispatch = useContext(JaiaDispatchContext);
     const [isTrackingPod, setIsTrackingPod] = useState(trackPod.isTracking());
@@ -110,32 +110,36 @@ export default function SettingsPanel() {
             </div>
             <div className="accordions-container" id="settings-accordions-container">
                 <ThemeProvider theme={accordionTheme}>
-                    <Accordion
-                        className="accordion-container"
-                        slotProps={{ transition: { unmountOnExit: true } }}
-                    >
-                        <AccordionSummary
-                            expandIcon={<ExpandMoreIcon />}
-                            className="accordion-summary"
+                    {!workspace && (
+                        <Accordion
+                            className="accordion-container"
+                            slotProps={{ transition: { unmountOnExit: true } }}
                         >
-                            <Typography>Task Packet Filter</Typography>
-                        </AccordionSummary>
-                        <AccordionDetails>
-                            <TaskPacketFilter />
-                        </AccordionDetails>
-                    </Accordion>
+                            <AccordionSummary
+                                expandIcon={<ExpandMoreIcon />}
+                                className="accordion-summary"
+                            >
+                                <Typography>Task Packet Filter</Typography>
+                            </AccordionSummary>
+                            <AccordionDetails>
+                                <TaskPacketFilter />
+                            </AccordionDetails>
+                        </Accordion>
+                    )}
 
-                    <Accordion className="accordion-container">
-                        <AccordionSummary
-                            expandIcon={<ExpandMoreIcon />}
-                            className="accordion-summary"
-                        >
-                            <Typography>Map Layers</Typography>
-                        </AccordionSummary>
-                        <AccordionDetails>
-                            <LayerSwitcherMenu />
-                        </AccordionDetails>
-                    </Accordion>
+                    {!workspace && (
+                        <Accordion className="accordion-container">
+                            <AccordionSummary
+                                expandIcon={<ExpandMoreIcon />}
+                                className="accordion-summary"
+                            >
+                                <Typography>Map Layers</Typography>
+                            </AccordionSummary>
+                            <AccordionDetails>
+                                <LayerSwitcherMenu />
+                            </AccordionDetails>
+                        </Accordion>
+                    )}
 
                     <Accordion className="accordion-container-engineering">
                         <AccordionSummary
@@ -154,17 +158,19 @@ export default function SettingsPanel() {
                         </AccordionDetails>
                     </Accordion>
 
-                    <Accordion className="accordion-container">
-                        <AccordionSummary
-                            expandIcon={<ExpandMoreIcon />}
-                            className="accordion-summary"
-                        >
-                            <Typography>Offline Maps</Typography>
-                        </AccordionSummary>
-                        <AccordionDetails>
-                            <OfflineMaps />
-                        </AccordionDetails>
-                    </Accordion>
+                    {!workspace && (
+                        <Accordion className="accordion-container">
+                            <AccordionSummary
+                                expandIcon={<ExpandMoreIcon />}
+                                className="accordion-summary"
+                            >
+                                <Typography>Offline Maps</Typography>
+                            </AccordionSummary>
+                            <AccordionDetails>
+                                <OfflineMaps />
+                            </AccordionDetails>
+                        </Accordion>
+                    )}
 
                     <SimulationAccordion
                         isSimulation={jaiaContext.jaiaGlobal.getMetadata()?.is_simulation}

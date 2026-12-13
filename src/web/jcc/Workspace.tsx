@@ -7,6 +7,7 @@ import {
     mdiCog,
     mdiDownload,
     mdiMapMarkerPath,
+    mdiLayersOutline,
     mdiViewList,
     mdiTools,
     mdiFullscreen,
@@ -27,6 +28,7 @@ import NotificationDot from "../components/NotificationDot/NotificationDot";
 import TaskPacketFilter from "../components/SettingsPanel/TaskPacketFilter/TaskPacketFilter";
 import MissionCommandButton from "./MissionCommandButton";
 import Planner from "./Planner";
+import MapWorkspace from "./MapWorkspace";
 import WorkspaceTools from "./WorkspaceTools";
 import "./Workspace.less";
 
@@ -36,6 +38,7 @@ const workspaces = [
     { name: "Planner", icon: mdiMapMarkerPath, panel: ButtonNames.PLANNER },
     { name: "Data", icon: mdiChartLine, panel: ButtonNames.TASK_PACKET_FILTER },
     { name: "Offload", icon: mdiDownload, panel: ButtonNames.DATA_OFFLOAD_PANEL },
+    { name: "Map", icon: mdiLayersOutline, panel: ButtonNames.WORKSPACE_MAP },
     { name: "Tools", icon: mdiTools, panel: ButtonNames.WORKSPACE_TOOLS },
     { name: "Settings", icon: mdiCog, panel: ButtonNames.SETTINGS_PANEL },
 ];
@@ -47,6 +50,9 @@ function workspaceFor(panel: ButtonNames) {
         case ButtonNames.WAYPOINT_PANEL:
         case ButtonNames.ROUTING_PANEL:
             return ButtonNames.MISSIONS_PANEL;
+        case ButtonNames.EXCLUSION_ZONES_PANEL:
+        case ButtonNames.ZONE_VERTEX_PANEL:
+            return ButtonNames.WORKSPACE_MAP;
         case ButtonNames.TASK_PACKET_PANEL:
         case ButtonNames.DEPTH_MAP_3D:
             return ButtonNames.TASK_PACKET_FILTER;
@@ -235,6 +241,21 @@ export default function Workspace({ map, panel, details }: Props) {
                                 </div>
                             )}
                             {visiblePanel === ButtonNames.WORKSPACE_TOOLS && <WorkspaceTools />}
+                            {visiblePanel === ButtonNames.WORKSPACE_MAP && <MapWorkspace />}
+                            {visiblePanel === ButtonNames.EXCLUSION_ZONES_PANEL && (
+                                <button
+                                    className="back-to-tools"
+                                    onClick={() =>
+                                        dispatch({
+                                            type: JaiaActions.CLICKED_BUTTON,
+                                            buttonType: ButtonTypes.PANEL,
+                                            buttonName: ButtonNames.WORKSPACE_MAP,
+                                        })
+                                    }
+                                >
+                                    <Icon path={mdiChevronLeft} size={0.9} /> Back to map
+                                </button>
+                            )}
                             {visiblePanel === ButtonNames.PLANNER && <Planner />}
                             {visiblePanel === ButtonNames.SURVEY_TOOL && (
                                 <button

@@ -139,13 +139,13 @@ function Panel({ workspace = false }) {
         case ButtonNames.MISSIONS_PANEL:
             return <MissionsPanel workspace={workspace} />;
         case ButtonNames.EXCLUSION_ZONES_PANEL:
-            return <ExclusionZonesPanel />;
+            return <ExclusionZonesPanel workspace={workspace} />;
         case ButtonNames.WAYPOINT_PANEL:
             return <WaypointPanel workspace={workspace} />;
         case ButtonNames.ZONE_VERTEX_PANEL:
             return <ZoneVertexPanel />;
         case ButtonNames.ROUTING_PANEL:
-            return <RoutingPanel />;
+            return <RoutingPanel workspace={workspace} />;
         case ButtonNames.HELP_PANEL:
             return <HelpWindow />;
         case ButtonNames.JAIA_ABOUT_PANEL:
@@ -162,7 +162,7 @@ function Panel({ workspace = false }) {
         case ButtonNames.DATA_OFFLOAD_PANEL:
             return <DataOffloadPanel />;
         case ButtonNames.SETTINGS_PANEL:
-            return <SettingsPanel />;
+            return <SettingsPanel workspace={workspace} />;
         case ButtonNames.MEASURE_TOOL:
             return <MeasurePanel />;
         case ButtonNames.SURVEY_TOOL:

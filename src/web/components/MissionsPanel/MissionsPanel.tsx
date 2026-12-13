@@ -9,6 +9,7 @@ import DeleteMissionButton from "../../components/__buttons__/DeleteMissionButto
 import MissionSpeedSliders from "./MissionSpeedSliders/MissionSpeedSliders";
 import MissionSetStorageButton from "./MissionSetStorage/MissionSetStorageButton";
 import MissionSetEditorButton from "./MissionSetEditor/MissionSetEditorButton";
+import RouteNotice from "../RoutingPanel/RouteNotice";
 import MissionSetRoutingButton from "./MissionSetRoutingButton/MissionSetRoutingButton";
 import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaActions } from "../../context/jaia-actions";
@@ -134,6 +135,7 @@ export default function MissionsPanel({ workspace = false }) {
                             Undo
                         </button>
                     </div>
+                    <RouteNotice levels={routingLevels} />
                     <p className="route-summary">
                         {missions.length === 0
                             ? "No missions yet. Create one or load a saved set."

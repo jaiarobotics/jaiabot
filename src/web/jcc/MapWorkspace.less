@@ -1,0 +1,122 @@
+.jcc-workspace .map-workspace {
+    color: #f1f7fa;
+    padding: 16px;
+    font: 15px/1.4 sans-serif;
+    h2 {
+        font-size: 19px;
+        margin-bottom: 12px;
+    }
+    p,
+    small {
+        display: block;
+        font-size: 14px;
+        color: #bed0dc;
+        margin: 6px 0;
+    }
+    .base-picker,
+    .overlay-picker {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    label,
+    .zone-link,
+    .saved-layer,
+    .storage {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .base-picker label,
+    button,
+    select {
+        background: #243847;
+        color: white;
+        border: 1px solid #425766;
+        border-radius: 9px;
+        padding: 10px;
+        font: 600 14px sans-serif;
+        min-height: 44px;
+    }
+    button,
+    input,
+    select,
+    summary,
+    label {
+        cursor: pointer;
+    }
+    button:disabled {
+        opacity: 0.55;
+        cursor: default;
+    }
+    .base-picker label {
+        padding: 10px 7px;
+        gap: 6px;
+    }
+    .base-picker label:has(:checked) {
+        background: #173c4b;
+        border-color: #61d8ed;
+    }
+    .base-picker small {
+        margin: 5px 0 0;
+        font-weight: 400;
+        font-size: 12px;
+    }
+    input {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        accent-color: #ffbf48;
+    }
+    .zone-link,
+    .storage,
+    .saved-layer {
+        justify-content: space-between;
+    }
+    .zone-link {
+        width: 100%;
+        margin: 14px 0;
+        font-size: 16px;
+    }
+    .zone-link span,
+    summary {
+        color: #86deed;
+    }
+    details,
+    .storage {
+        border-top: 1px solid #40525e;
+    }
+    summary {
+        padding: 13px 0;
+        font-weight: bold;
+    }
+    .storage {
+        padding-top: 14px;
+    }
+    .storage h2 {
+        font-size: 17px;
+        margin: 0;
+    }
+    .saved-layer button {
+        display: flex;
+        align-items: center;
+    }
+    select,
+    .save-area {
+        width: 100%;
+        margin-bottom: 10px;
+    }
+    .save-area {
+        background: #ffbf48;
+        color: #101a23;
+    }
+    [role="alert"] {
+        color: #ffcc82;
+    }
+    .progress-section {
+        padding: 8px 0;
+    }
+}

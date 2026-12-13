@@ -4,6 +4,7 @@ import { mdiChevronRight, mdiMapMarkerPath, mdiGrid } from "@mdi/js";
 import { JaiaContext, JaiaDispatchContext } from "../context/JaiaContext";
 import { JaiaActions } from "../context/jaia-actions";
 import { ButtonNames, ButtonTypes } from "../types/context-types";
+import RouteNotice from "../components/RoutingPanel/RouteNotice";
 import "./Planner.less";
 
 export default function Planner() {
@@ -27,6 +28,7 @@ export default function Planner() {
     return (
         <section className="planner-choices">
             <h2>New mission</h2>
+            <RouteNotice />
             <button onClick={manual}>
                 <Icon path={mdiMapMarkerPath} size={1.3} />
                 <span>
@@ -46,6 +48,18 @@ export default function Planner() {
                     A manual mission adds a route to this set. Approving a survey replaces the set.
                 </p>
             )}
+            <button
+                className="manage-zones"
+                onClick={() =>
+                    dispatch({
+                        type: JaiaActions.CLICKED_BUTTON,
+                        buttonType: ButtonTypes.PANEL,
+                        buttonName: ButtonNames.EXCLUSION_ZONES_PANEL,
+                    })
+                }
+            >
+                Manage obstacle zones
+            </button>
         </section>
     );
 }
