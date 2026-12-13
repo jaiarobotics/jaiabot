@@ -4,6 +4,13 @@ Guidance for AI coding agents working in this repository. Where a rule below say
 
 Subdirectories can have their own `AGENTS.md`. Before changing files, also read any `AGENTS.md` in the directories between them and the repository root; the nearest one takes precedence.
 
+## Tests and implementation
+
+- Add or update focused unit tests for new or changed behavior. For bug fixes, include a regression test that fails before the fix.
+- Run the relevant tests before handing off. Report any checks you couldn't run and why.
+- Look for existing code to reuse first. Extract shared logic when it removes meaningful duplication or keeps behavior consistent.
+- Keep changes small and focused. Avoid speculative abstractions, unused code, and unrelated refactors.
+
 ## Code comments
 
 - Default to no comments. Well-named identifiers and clear code should speak for themselves.
