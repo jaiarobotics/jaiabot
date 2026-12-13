@@ -12,7 +12,7 @@ import { getKMZ } from "../../utils/download/kmz-export";
 import { downloadFile, getCTDFiles } from "../../utils/download/download";
 import { error } from "../../utils/notifications";
 import DataWorkspace from "../DataWorkspace";
-import { diveSamples } from "../../data/task_packets/dive-samples";
+import { diveSamples } from "../DiveCharts";
 
 jest.mock("../../utils/download/csv-export");
 jest.mock("../../utils/download/kmz-export");

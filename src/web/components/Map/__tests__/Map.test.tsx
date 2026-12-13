@@ -291,18 +291,3 @@ test("A survey corner inside an exclusion zone asks to confirm", () => {
         expect.objectContaining({ lat: expect.any(Number) }),
     );
 });
-
-test("clicks on the playback map do not enter the live feature handlers", () => {
-    const hit = jest.spyOn(map, "forEachFeatureAtPixel");
-    const target = map.getTarget();
-    try {
-        map.setTarget(document.createElement("div"));
-        act(() => {
-            map.dispatchEvent(mapBrowserEventMock);
-        });
-        expect(hit).not.toHaveBeenCalled();
-    } finally {
-        map.setTarget(target);
-        hit.mockRestore();
-    }
-});

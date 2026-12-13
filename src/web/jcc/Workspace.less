@@ -353,16 +353,6 @@
             display: none;
         }
     }
-    @media (max-width: 365px) {
-        > header > button svg {
-            display: none;
-        }
-    }
-    @media (max-width: 420px) {
-        > header strong {
-            display: none;
-        }
-    }
     @media (max-width: 740px) {
         --rail: 68px;
         > header {
@@ -379,7 +369,7 @@
             > button {
                 padding: 0 5px;
             }
-            .open-history,
+            > button:nth-last-child(2),
             > button:only-of-type {
                 margin-left: auto;
             }

@@ -1,4 +1,4 @@
-import { Tracks, recordStatus } from "./history/tracks";
+import { Tracks, recordStatus } from "./bot-paths";
 import { bots } from "../data/bots/bots";
 import { hubs } from "../data/hubs/hubs";
 import { jaiaGlobal } from "../data/jaia_global/jaia-global";

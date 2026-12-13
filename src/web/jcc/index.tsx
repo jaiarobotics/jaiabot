@@ -1,6 +1,6 @@
 import * as ReactDOM from "react-dom/client";
 import App from "./App";
-import { sessionTracks } from "./history/tracks";
+import { sessionTracks } from "./bot-paths";
 import {
     DATA_MODEL_POLL_TIME,
     GITHUB_POLL_TIME,

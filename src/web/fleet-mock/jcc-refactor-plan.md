@@ -22,11 +22,11 @@ Open **Offload**. Check the hub, queue position and progress for each transfer. 
 
 Use **Retry** on a failed bot and confirm its ID. A sent request acknowledges submission only. Watch the queue for the result. Test a partial failure and a dropped hub link. **Download to this device** exports KMZ and CSV for all included packets in the loaded dates. Choose **View data** for filtered exports. CTD always requests the available hub profiles.
 
-### Check History and bot paths (5C)
+### Check live bot paths (5C)
 
 Open **Map → Bot paths**. Shorten or lengthen the 100 m trail, choose **Full** for the continuous track or **Off** to hide it. The workspace keeps the latest 3,600 valid positions per bot in the current tab. A gap over 30 seconds breaks the path. Reloading clears the session.
 
-Open **History** and scrub, step or play at different speeds. Switch bots and readings. Each point shows the last report at or before the playback time. Select a dive in **Data**, then open **History** to review filtered dives with locations. Dives appear as separate points. **Back to live** or Escape restores the live map. Check that polling continued and that reopening History includes new positions.
+Minimize and reopen **Map** to check that the length stays selected. Toggle the bot overlay and confirm that the markers and paths hide and return together.
 
 ### Check maps and routing
 
@@ -52,7 +52,7 @@ Use Save, load & mission settings to export and reimport the set. Verify waypoin
 
 Open `src/web/fleet-mock/jaia-web-v2.html` directly in a browser. Try Fleet → Fleet → Missions → Missions → Missions. Check the [desktop](jaia-web-v2-minimized.png) and [phone](jaia-web-v2-minimized-phone.png) views. Both toolbar columns stay visible while minimized. Only an open workspace has a selection highlight.
 
-**First review.** Minimize and restore a survey with a grid, then repeat with a waypoint editor. Check that the grid, selection and draft survive. Defer new command targeting, route changes, and playback until the first layout review.
+**First review.** Minimize and restore a survey with a grid, then repeat with a waypoint editor. Check that the grid, selection and draft survive. Defer new command targeting and route changes until the first layout review.
 
 | Where to start                                                                                                                             | Change or verify                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -99,19 +99,19 @@ Minimizing must bypass the cleanup in [handleClickedButton](../context/handlers/
 
 The [base map picker](jaia-concept-map.png), [offline area](jaia-concept-offline.png), [zone conflict](jaia-concept-conflict.png), and [reroute preview](jaia-concept-preview.png) are static design proposals. Use the [current routing behavior](../../doc/markdown/page113_obstacle_avoidance.md) as the reference for what happens when a plan changes.
 
-| Order | Deliverable                                       | Acceptance check                                                                                                                                                                                                                                                                                                     |
-| ----- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2     | Fleet and individual commands                     | The confirmation lists actual target IDs and explains unavailable bots. Reuse existing control ownership, command availability, battery checks, route warnings, and command dispatch. Verify single-bot, selected-bot, and fleet requests against simulator logs, including a change of control during confirmation. |
-| 3     | [Missions](jaia-web-v2-missions.png) and Planner  | Show status, name, and assigned bots first. Expand for progress, routes, and tasks. Support manual and survey creation, drag in edit mode, tap for before/after/delete/settings, and leg distances. Verify undo, save/reload, unassigned routes, and partially started surveys.                                      |
-| 4     | Maps and routing                                  | Move existing layer choices, saved areas, hub storage, and GeoTIFF imports into Map. Show exclusion-zone conflicts in Planner. Preview the distance change and skipped tasks before applying a reroute. Verify restore and offline fallback. A zone edit must leave a running bot's transmitted plan unchanged.      |
-| 5     | Data and Offload                                  | Add resizable charts and linked sample selection. Show KMZ, CSV, and CTD downloads with their actual scope. Keep bot-to-hub transfers, progress, and failures separate from downloading files to the operator's device. Test empty, partial, and failed transfers.                                                   |
-| 6     | Bot trails and [History](jaia-web-v2-history.png) | Establish what timestamped positions are available and how long they are retained. Start with a bounded session trail if necessary. Label gaps and estimates. Playback is read-only, keeps live polling separate, and returns to fresh live status.                                                                  |
+| Order | Deliverable                                      | Acceptance check                                                                                                                                                                                                                                                                                                     |
+| ----- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2     | Fleet and individual commands                    | The confirmation lists actual target IDs and explains unavailable bots. Reuse existing control ownership, command availability, battery checks, route warnings, and command dispatch. Verify single-bot, selected-bot, and fleet requests against simulator logs, including a change of control during confirmation. |
+| 3     | [Missions](jaia-web-v2-missions.png) and Planner | Show status, name, and assigned bots first. Expand for progress, routes, and tasks. Support manual and survey creation, drag in edit mode, tap for before/after/delete/settings, and leg distances. Verify undo, save/reload, unassigned routes, and partially started surveys.                                      |
+| 4     | Maps and routing                                 | Move existing layer choices, saved areas, hub storage, and GeoTIFF imports into Map. Show exclusion-zone conflicts in Planner. Preview the distance change and skipped tasks before applying a reroute. Verify restore and offline fallback. A zone edit must leave a running bot's transmitted plan unchanged.      |
+| 5     | Data and Offload                                 | Add resizable charts and linked sample selection. Show KMZ, CSV, and CTD downloads with their actual scope. Keep bot-to-hub transfers, progress, and failures separate from downloading files to the operator's device. Test empty, partial, and failed transfers.                                                   |
+| 6     | Live bot paths                                   | Adjust path length in Map. Check that a reconnect after a long gap starts a fresh trail.                                                                                                                                                                                                                             |
 
 ## Decisions that protect existing behavior
 
 - **Assignments.** [MissionsManager](../data/missions_manager/missions-manager.ts) maps a mission to a bot. Use a mission set to summarize multiple assigned routes and show each route's actual assignment on expansion. Keep the distinction between a saved plan and the mission the bot reports running.
 - **Downloads.** [DataOffloadPanel](../components/DataOffloadPanel/DataOffloadPanel.tsx) uses included packets for KMZ and CSV. The [CTD request](../utils/download/download.ts) currently targets the hub's available profiles. Label that scope until filtered CTD export is supported.
-- **Playback.** The existing [history manager](../data/history/histroy-manager.ts) stores undo snapshots. Validate a separate telemetry source before promising replay across sessions. Keep playback time out of live command state.
+- **Scope.** Keep historical playback in JDV. Server-side track storage is deferred. JCC still supports filtered dive charts and downloads.
 
 ## Release check
 

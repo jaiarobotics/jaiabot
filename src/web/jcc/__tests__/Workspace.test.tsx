@@ -212,8 +212,9 @@ test("Data expands and restores the resized split without remounting the map", (
     expect(root.style.getPropertyValue("--panel-size")).toBe("");
 });
 
-test("bot path changes survive minimizing and cover off through full history", () => {
+test("bot path changes survive minimizing and cover Off through Full", () => {
     setup(ButtonNames.WORKSPACE_MAP);
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
     const length = screen.getByLabelText("Bot paths");
     expect(length).toHaveValue("100");
     click("Lengthen bot paths");

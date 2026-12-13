@@ -1,7 +1,7 @@
 import { fromLonLat } from "ol/proj";
 
 import { bots } from "../../data/bots/bots";
-import { view } from "../views/view";
+import { map } from "../maps/map";
 
 import { GeographicCoordinate } from "@proto/jaiabot/messages/geographic_coordinate";
 import { DATA_MODEL_POLL_TIME } from "../../utils/constants";
@@ -70,10 +70,13 @@ class TrackPod {
      * @returns {void}
      */
     private panToPodCenter(location: GeographicCoordinate) {
-        const mapCoordinate = fromLonLat([location.lon, location.lat], view.getProjection());
+        const mapCoordinate = fromLonLat(
+            [location.lon, location.lat],
+            map.getView().getProjection(),
+        );
 
         if (mapCoordinate) {
-            view.animate({
+            map.getView().animate({
                 center: mapCoordinate,
                 duration: 200,
             });

@@ -9,8 +9,7 @@ import { layers } from "../openlayers/layers/layers";
 import { WorkspaceDownloads } from "../components/DataOffloadPanel/DataOffloadPanel";
 import TaskPacketFilter from "../components/SettingsPanel/TaskPacketFilter/TaskPacketFilter";
 import { formatUtime } from "../components/SettingsPanel/TaskPacketFilter/task-packet-filter-helpers";
-import DiveCharts from "./DiveCharts";
-import { diveSamples } from "../data/task_packets/dive-samples";
+import DiveCharts, { diveSamples } from "./DiveCharts";
 import "./DataWorkspace.less";
 
 interface Props {

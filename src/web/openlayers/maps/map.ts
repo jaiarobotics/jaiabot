@@ -153,20 +153,20 @@ const saveSettings = debounce(() => {
 }, WRITE_DELAY);
 
 // Persist map center
-view.on("change:center", () => {
-    mapSettings.center = view.getCenter();
+map.getView().on("change:center", () => {
+    mapSettings.center = map.getView().getCenter();
     saveSettings();
 });
 
 // Persist map zoom
-view.on("change:resolution", () => {
-    mapSettings.zoomLevel = Math.min(view.getZoom(), OSM_MAX_ZOOM);
+map.getView().on("change:resolution", () => {
+    mapSettings.zoomLevel = Math.min(map.getView().getZoom(), OSM_MAX_ZOOM);
     saveSettings();
 });
 
 // Persist map rotation
-view.on("change:rotation", () => {
-    mapSettings.rotation = view.getRotation();
+map.getView().on("change:rotation", () => {
+    mapSettings.rotation = map.getView().getRotation();
     saveSettings();
 });
 

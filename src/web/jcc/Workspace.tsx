@@ -30,8 +30,7 @@ import PanelDivider from "./PanelDivider";
 import MissionCommandButton from "./MissionCommandButton";
 import Planner from "./Planner";
 import MapWorkspace from "./MapWorkspace";
-import HistoryButton from "./history/HistoryButton";
-import LivePaths from "./history/LivePaths";
+import LivePaths from "./LivePaths";
 import WorkspaceTools from "./WorkspaceTools";
 import "./Workspace.less";
 
@@ -182,7 +181,6 @@ export default function Workspace({ map, panel, details }: Props) {
                           ? "Hub link lost"
                           : "Hub connected"}
                 </div>
-                {context && <HistoryButton />}
                 {open && !expanded && (
                     <button
                         className="workspace-width"
