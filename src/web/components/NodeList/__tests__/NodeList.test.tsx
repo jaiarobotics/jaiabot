@@ -57,17 +57,14 @@ beforeEach(() => {
 test("Verify all nodes are displayed correctly", () => {
     const nodeList = screen.getByTestId("nodeList");
 
-    // Query only the direct top-level node items to avoid matching inner hub-label spans
-    const nodeItems = within(nodeList)
-        .getAllByRole("generic")
-        .filter((el) => el.classList.contains("node-item"));
+    const nodeItems = within(nodeList).getAllByRole("button");
 
     expect(nodeItems).toHaveLength(4);
 
     // Hub textContent is now "HUB1" (hub-text "HUB" + hub-number "1" concatenated)
-    expect(nodeItems.map((div) => div.textContent)).toEqual(["HUB1", "1", "2", "5"]);
+    expect(nodeItems.map((node) => node.textContent)).toEqual(["HUB1", "1", "2", "5"]);
 
-    expect(nodeItems.map((div) => div.className)).toEqual([
+    expect(nodeItems.map((node) => node.className)).toEqual([
         "node-item hub-item faultLevel0  ",
         "node-item bot-item faultLevel0  ",
         "node-item bot-item faultLevel1  ",
@@ -78,15 +75,12 @@ test("Verify all nodes are displayed correctly", () => {
 test("Verify node selection updates style", async () => {
     const nodeList = screen.getByTestId("nodeList");
 
-    // Filter to only top-level node items, same as above
-    const nodeItems = within(nodeList)
-        .getAllByRole("generic")
-        .filter((el) => el.classList.contains("node-item"));
+    const nodeItems = within(nodeList).getAllByRole("button");
 
     expect(nodeItems).toHaveLength(4);
 
     // Verify nothing is selected
-    expect(nodeItems.map((div) => div.className)).not.toContain("selected");
+    expect(nodeList.querySelector(".selected")).toBeNull();
 
     // Select the Hub and verify it is selected
     await userEvent.click(nodeItems[0]);
@@ -99,18 +93,15 @@ test("Verify node selection updates style", async () => {
 
     // Deselect the Bot and verify nothing is selected
     await userEvent.click(nodeItems[3]);
-    expect(nodeItems.map((div) => div.className)).not.toContain("selected");
+    expect(nodeList.querySelector(".selected")).toBeNull();
 });
 
 test("Nodes should be displayed in correct order (Hub first, then Bots sorted by ID)", () => {
     const nodeList = screen.getByTestId("nodeList");
 
-    // Filter to only top-level node items
-    const nodeItems = within(nodeList)
-        .getAllByRole("generic")
-        .filter((el) => el.classList.contains("node-item"));
+    const nodeItems = within(nodeList).getAllByRole("button");
 
-    const textContent = nodeItems.map((div) => div.textContent);
+    const textContent = nodeItems.map((node) => node.textContent);
 
     // Hub now renders "HUB" + hub ID concatenated via child spans
     expect(textContent[0]).toBe("HUB1");

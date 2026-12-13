@@ -31,7 +31,14 @@ import { gridPlan, GridPlanningStates } from "../../data/survey_planner/grid-pla
  * data used by OpenLayers is in sync with JaiaContext
  */
 export function handleClickedNode(mutableState: JaiaContextType, action: JaiaAction) {
-    jaiaGlobal.setSelectedNode(action.clickedNode);
+    const selected = jaiaGlobal.getSelectedNode();
+    if (
+        !action.openDetails ||
+        selected.type !== action.clickedNode.type ||
+        selected.id !== action.clickedNode.id
+    ) {
+        jaiaGlobal.setSelectedNode(action.clickedNode);
+    }
     mutableState.visibleDetails = jaiaGlobal.getSelectedNode().type;
 
     syncOpenLayers();

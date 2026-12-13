@@ -1,0 +1,308 @@
+import { ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
+import Icon from "@mdi/react";
+import {
+    mdiAccessPoint,
+    mdiChartLine,
+    mdiChevronRight,
+    mdiCog,
+    mdiDownload,
+    mdiMapMarkerPath,
+    mdiViewList,
+    mdiTools,
+    mdiFullscreen,
+    mdiFullscreenExit,
+    mdiDockRight,
+    mdiChevronLeft,
+} from "@mdi/js";
+import { HealthState } from "@proto/goby/middleware/protobuf/coroner";
+import { JaiaContext, JaiaDispatchContext } from "../context/JaiaContext";
+import { JaiaActions } from "../context/jaia-actions";
+import { ButtonNames, ButtonTypes } from "../types/context-types";
+import { MapModes } from "../types/openlayers-types";
+import { NodeTypes } from "../types/jaia-system-types";
+import { GridPlanningStates } from "../data/survey_planner/grid-plan";
+import { CLOUD_HUB_ID, UNASSIGNED_ID } from "../utils/constants";
+import NodeList from "../components/NodeList/NodeList";
+import NotificationDot from "../components/NotificationDot/NotificationDot";
+import TaskPacketFilter from "../components/SettingsPanel/TaskPacketFilter/TaskPacketFilter";
+import StartAllMissionsButton from "../components/__buttons__/StartAllMissionsButton/StartAllMissionsButton";
+import StopAllBotsButton from "../components/__buttons__/StopAllBotsButton/StopAllBotsButton";
+import WorkspaceTools from "./WorkspaceTools";
+import "./Workspace.less";
+
+const workspaces = [
+    { name: "Fleet", icon: mdiAccessPoint, panel: ButtonNames.NONE },
+    { name: "Missions", icon: mdiViewList, panel: ButtonNames.MISSIONS_PANEL },
+    { name: "Planner", icon: mdiMapMarkerPath, panel: ButtonNames.SURVEY_TOOL },
+    { name: "Data", icon: mdiChartLine, panel: ButtonNames.TASK_PACKET_FILTER },
+    { name: "Offload", icon: mdiDownload, panel: ButtonNames.DATA_OFFLOAD_PANEL },
+    { name: "Tools", icon: mdiTools, panel: ButtonNames.WORKSPACE_TOOLS },
+    { name: "Settings", icon: mdiCog, panel: ButtonNames.SETTINGS_PANEL },
+];
+
+function workspaceFor(panel: ButtonNames) {
+    switch (panel) {
+        case ButtonNames.WAYPOINT_PANEL:
+        case ButtonNames.ROUTING_PANEL:
+            return ButtonNames.MISSIONS_PANEL;
+        case ButtonNames.TASK_PACKET_PANEL:
+        case ButtonNames.DEPTH_MAP_3D:
+            return ButtonNames.TASK_PACKET_FILTER;
+        default:
+            return workspaces.some((item) => item.panel === panel)
+                ? panel
+                : ButtonNames.WORKSPACE_TOOLS;
+    }
+}
+
+interface Props {
+    map: ReactNode;
+    panel: ReactNode;
+    details: ReactNode;
+}
+
+export default function Workspace({ map, panel, details }: Props) {
+    const context = useContext(JaiaContext);
+    const dispatch = useContext(JaiaDispatchContext);
+    const [minimized, setMinimized] = useState(false);
+    const [fullMap, setFullMap] = useState(false);
+    const [wide, setWide] = useState(false);
+    const visiblePanel = context?.visiblePanel;
+    const selectedNode = context?.jaiaGlobal.getSelectedNode();
+    const inspecting = context && context.visibleDetails !== NodeTypes.NONE;
+    const waypoint = context?.jaiaGlobal.getSelectedWaypoint();
+    const packet = context?.jaiaGlobal.getSelectedTaskPacket();
+
+    const panelKey = [
+        visiblePanel,
+        waypoint?.missionID,
+        waypoint?.waypointNum,
+        packet?.botID,
+        packet?.startTime,
+        packet?.type,
+    ].join("/");
+    const previousPanel = useRef(panelKey);
+
+    function restore() {
+        setMinimized(false);
+        setFullMap(false);
+    }
+
+    useLayoutEffect(() => {
+        if (previousPanel.current !== panelKey && inspecting) {
+            dispatch({ type: JaiaActions.CLOSED_DETAILS });
+        }
+        previousPanel.current = panelKey;
+        restore();
+    }, [panelKey, inspecting, selectedNode?.id, selectedNode?.type, dispatch]);
+
+    function inspect(type: NodeTypes, id: number) {
+        dispatch({
+            type: JaiaActions.CLICKED_NODE,
+            clickedNode: { type, id },
+            openDetails: minimized || !inspecting,
+        });
+        restore();
+    }
+
+    const active = inspecting ? ButtonNames.NONE : workspaceFor(visiblePanel);
+    function navigate(target: ButtonNames) {
+        if (target === active) {
+            setMinimized(!minimized);
+            return;
+        }
+        if (workspaceFor(visiblePanel) !== target) {
+            if (
+                visiblePanel === ButtonNames.WAYPOINT_PANEL ||
+                visiblePanel === ButtonNames.ZONE_VERTEX_PANEL
+            ) {
+                if (inspecting) dispatch({ type: JaiaActions.CLOSED_DETAILS });
+                window.alert("Choose Done or Cancel in the editor before switching workspaces.");
+                restore();
+                return;
+            }
+            if (
+                context.gridPlan.getState() !==
+                    GridPlanningStates.ACCEPTING_MISSION_START_LOCATION &&
+                !window.confirm("Discard this survey draft and switch workspaces?")
+            ) {
+                return;
+            }
+            dispatch({
+                type: JaiaActions.CLICKED_BUTTON,
+                buttonName: target,
+                buttonType:
+                    target === ButtonNames.SURVEY_TOOL ? ButtonTypes.MAP_MODE : ButtonTypes.PANEL,
+            });
+        }
+        if (inspecting) dispatch({ type: JaiaActions.CLOSED_DETAILS });
+        restore();
+    }
+
+    const hubs = Array.from(context?.hubs.getHubs().values() ?? []);
+    const bots = context?.bots.getBots();
+    const fleet = hubs[0]?.getFleetID();
+    const open = !minimized && !fullMap;
+    return (
+        <div
+            className="jcc-workspace"
+            data-minimized={minimized}
+            data-wide={wide}
+            data-full-map={fullMap}
+        >
+            <header>
+                <strong>
+                    JAIA <span>Command &amp; Control</span>
+                </strong>
+                {fleet != null && fleet !== UNASSIGNED_ID && <b>Fleet {fleet}</b>}
+                <div className="workspace-connection">
+                    {hubs.length === 0
+                        ? "Waiting for hub"
+                        : hubs.some((hub) => hub.isCommsDropped())
+                          ? "Hub link lost"
+                          : "Hub connected"}
+                </div>
+                {open && (
+                    <button className="workspace-width" onClick={() => setWide(!wide)}>
+                        <Icon path={mdiDockRight} size={0.8} />
+                        {wide ? "Narrow" : "Widen"}
+                    </button>
+                )}
+                {!fullMap && (
+                    <button onClick={() => setMinimized(!minimized)}>
+                        <Icon path={minimized ? mdiChevronLeft : mdiChevronRight} size={0.8} />
+                        {minimized ? "Restore" : "Minimize"}
+                    </button>
+                )}
+                <button onClick={() => setFullMap(!fullMap)}>
+                    <Icon path={fullMap ? mdiFullscreenExit : mdiFullscreen} size={0.85} />
+                    {fullMap ? "Show controls" : "Full map"}
+                </button>
+            </header>
+            <div className="workspace-map">
+                {map}
+                {context?.jaiaGlobal.getMapMode() === MapModes.RALLY && (
+                    <button
+                        className="cancel-rally"
+                        onClick={() => navigate(ButtonNames.WORKSPACE_TOOLS)}
+                    >
+                        Cancel rally placement
+                    </button>
+                )}
+            </div>
+            {context && (
+                <>
+                    <section
+                        aria-label="Fleet controls"
+                        className="workspace-controls"
+                        hidden={fullMap}
+                    >
+                        <div className="fleet-actions">
+                            <StopAllBotsButton
+                                bots={bots}
+                                label={minimized ? "Stop" : "Stop all bots"}
+                            />
+                            <StartAllMissionsButton
+                                bots={bots}
+                                missions={context.missionSet.getMissions()}
+                                missionSetName={context.missionSet.getName()}
+                                label={minimized ? "Start" : "Start all missions"}
+                            />
+                        </div>
+                        <NodeList onSelect={inspect} />
+                    </section>
+                    <aside className="workspace-content" hidden={!open}>
+                        {inspecting && details}
+                        <div hidden={inspecting}>
+                            {active === ButtonNames.WORKSPACE_TOOLS &&
+                                visiblePanel !== ButtonNames.WORKSPACE_TOOLS &&
+                                visiblePanel !== ButtonNames.ZONE_VERTEX_PANEL && (
+                                    <button
+                                        className="back-to-tools"
+                                        onClick={() =>
+                                            dispatch({
+                                                type: JaiaActions.CLICKED_BUTTON,
+                                                buttonType: ButtonTypes.PANEL,
+                                                buttonName: ButtonNames.WORKSPACE_TOOLS,
+                                            })
+                                        }
+                                    >
+                                        <Icon path={mdiChevronLeft} size={0.9} />
+                                        All tools
+                                    </button>
+                                )}
+                            {visiblePanel === ButtonNames.NONE && (
+                                <FleetOverview inspect={inspect} />
+                            )}
+                            {visiblePanel === ButtonNames.TASK_PACKET_FILTER && (
+                                <div className="workspace-data">
+                                    <h2>Task packet data</h2>
+                                    <TaskPacketFilter />
+                                </div>
+                            )}
+                            {visiblePanel === ButtonNames.WORKSPACE_TOOLS && <WorkspaceTools />}
+                            {panel}
+                        </div>
+                    </aside>
+                    <nav aria-label="Workspaces" hidden={fullMap}>
+                        {workspaces.map(({ name, icon, panel }) => (
+                            <button
+                                key={name}
+                                aria-expanded={open && active === panel}
+                                onClick={() => navigate(panel)}
+                            >
+                                <Icon path={icon} size={1.1} />
+                                {name}
+                                {panel === ButtonNames.WORKSPACE_TOOLS && (
+                                    <NotificationDot className="jaia-about-button" />
+                                )}
+                            </button>
+                        ))}
+                    </nav>
+                </>
+            )}
+        </div>
+    );
+}
+
+const healthLabels: Partial<Record<HealthState, string>> = {
+    [HealthState.HEALTH__OK]: "Healthy",
+    [HealthState.HEALTH__DEGRADED]: "Degraded",
+    [HealthState.HEALTH__FAILED]: "Failed",
+};
+
+function FleetOverview({ inspect }: { inspect: (type: NodeTypes, id: number) => void }) {
+    const { bots, hubs } = useContext(JaiaContext);
+    const units = [
+        ...Array.from(hubs.getHubs().values(), (hub) => ({
+            type: NodeTypes.HUB,
+            id: hub.getHubID(),
+            node: hub,
+            name: `Hub ${hub.getHubID() === CLOUD_HUB_ID ? "Cloud" : hub.getHubID()}`,
+        })),
+        ...Array.from(bots.getBots().values(), (bot) => ({
+            type: NodeTypes.BOT,
+            id: bot.getBotID(),
+            node: bot,
+            name: `Bot ${bot.getBotID()}`,
+        })),
+    ];
+    return (
+        <div className="workspace-fleet">
+            <h2>Fleet status</h2>
+            {units.length === 0 && <p>Waiting for fleet status…</p>}
+            {units.map(({ type, id, node, name }) => {
+                const status = node.isCommsDropped()
+                    ? "Disconnected"
+                    : (healthLabels[node.getHealthState()] ?? "Unknown");
+                return (
+                    <button key={name} onClick={() => inspect(type, id)}>
+                        <strong>{name}</strong>
+                        <span data-status={status}>{status}</span>
+                        <Icon path={mdiChevronRight} size={0.9} />
+                    </button>
+                );
+            })}
+        </div>
+    );
+}

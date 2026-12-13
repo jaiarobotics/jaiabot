@@ -1,0 +1,128 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
+import { JaiaActions } from "../../context/jaia-actions";
+import {
+    makeMutableState,
+    resetHandlerSingletons,
+} from "../../context/handlers/__tests__/handler-test-utils";
+import { GridPlanningStates } from "../../data/survey_planner/grid-plan";
+import { ButtonNames, ButtonTypes, WaypointSections } from "../../types/context-types";
+import { NodeTypes, CoordinateTypes } from "../../types/jaia-system-types";
+import Mission from "../../data/mission_set/mission";
+import { missionSet } from "../../data/mission_set/mission-set";
+import { jaiaGlobal } from "../../data/jaia_global/jaia-global";
+import SurveyPlanner from "../../components/SurveyPlanner/SurveyPlanner";
+import WaypointPanel from "../../components/WaypointPanel/WaypointPanel";
+import Workspace from "../Workspace";
+
+beforeEach(resetHandlerSingletons);
+
+function setup(visiblePanel: ButtonNames) {
+    const state = makeMutableState();
+    state.visiblePanel = visiblePanel;
+    state.visibleWaypointSection = WaypointSections.LOCATION;
+    const dispatch = jest.fn();
+    const view = () => (
+        <JaiaContext.Provider value={{ ...state }}>
+            <JaiaDispatchContext.Provider value={dispatch}>
+                <Workspace
+                    map={<div data-testid="map" />}
+                    details={null}
+                    panel={
+                        state.visiblePanel === ButtonNames.WAYPOINT_PANEL ? (
+                            <WaypointPanel />
+                        ) : state.visiblePanel === ButtonNames.SURVEY_TOOL ? (
+                            <SurveyPlanner gridPlanDetails={state.gridPlan.getGridPlanDetails()} />
+                        ) : null
+                    }
+                />
+            </JaiaDispatchContext.Provider>
+        </JaiaContext.Provider>
+    );
+    const { rerender } = render(view());
+    return { state, dispatch, refresh: () => rerender(view()) };
+}
+
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+test("minimizing and restoring Planner preserves the survey and mounted editor", () => {
+    const { state, dispatch, refresh } = setup(ButtonNames.SURVEY_TOOL);
+    state.gridPlan.setMissionStart({ lat: 41, lon: -71 });
+    state.gridPlan.setState(GridPlanningStates.ACCEPTING_MISSION_END_LOCATION);
+    refresh();
+    const draft = screen.getByText("Tap map for end location");
+    click("Planner");
+    refresh();
+    expect(draft).not.toBeVisible();
+    expect(screen.queryAllByRole("button", { expanded: true })).toHaveLength(0);
+    expect(screen.getByLabelText("stop-all-bots")).toBeVisible();
+    click("Planner");
+    expect(screen.getByText("Tap map for end location")).toBe(draft);
+    expect(draft).toBeVisible();
+
+    expect(state.gridPlan.getMissionStart()).toEqual({ lat: 41, lon: -71 });
+    expect(state.gridPlan.getState()).toBe(GridPlanningStates.ACCEPTING_MISSION_END_LOCATION);
+    expect(dispatch).not.toHaveBeenCalled();
+});
+
+test("full map keeps the map and waypoint selection and returns to the previous layout", () => {
+    const mission = new Mission();
+    mission.addWaypoint({ lat: 41, lon: -71 });
+    const missionID = missionSet.addMission(mission);
+    const waypoint = { missionID, waypointNum: 1, isMoveable: false };
+    jaiaGlobal.setSelectedWaypoint(waypoint);
+    const { state, dispatch, refresh } = setup(ButtonNames.WAYPOINT_PANEL);
+    const latitude = document.querySelector(`input[name="${CoordinateTypes.LAT}"]`);
+    expect(latitude).toBeVisible();
+    const map = screen.getByTestId("map");
+    click("Minimize");
+    click("Full map");
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.getByTestId("map")).toBe(map);
+    click("Show controls");
+    expect(screen.getByRole("button", { name: "Missions", expanded: false })).toBeVisible();
+    click("Missions");
+    refresh();
+    expect(latitude).toBeVisible();
+    expect(state.jaiaGlobal.getSelectedWaypoint()).toEqual(waypoint);
+    expect(dispatch).not.toHaveBeenCalled();
+});
+
+test("switching workspaces from minimized navigates once and opens the panel", () => {
+    const { state, dispatch, refresh } = setup(ButtonNames.NONE);
+    click("Fleet");
+    click("Planner");
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith({
+        type: JaiaActions.CLICKED_BUTTON,
+        buttonName: ButtonNames.SURVEY_TOOL,
+        buttonType: ButtonTypes.MAP_MODE,
+    });
+    state.visiblePanel = ButtonNames.SURVEY_TOOL;
+    refresh();
+    expect(screen.getByRole("button", { name: "Planner", expanded: true })).toBeVisible();
+});
+
+test("a map selection replaces bot details and opens the new editor", () => {
+    const { state, dispatch, refresh } = setup(ButtonNames.NONE);
+    state.visibleDetails = NodeTypes.BOT;
+    refresh();
+    click("Minimize");
+    state.visiblePanel = ButtonNames.TASK_PACKET_PANEL;
+    refresh();
+    expect(dispatch).toHaveBeenCalledWith({ type: JaiaActions.CLOSED_DETAILS });
+    state.visibleDetails = NodeTypes.NONE;
+    refresh();
+    expect(screen.getByRole("button", { name: "Data", expanded: true })).toBeVisible();
+});
+
+test("canceling a workspace change keeps an unfinished survey", () => {
+    const { state, dispatch } = setup(ButtonNames.SURVEY_TOOL);
+    state.gridPlan.setState(GridPlanningStates.ACCEPTING_MISSION_END_LOCATION);
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
+    click("Offload");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    confirm.mockRestore();
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Planner", expanded: true })).toBeVisible();
+});

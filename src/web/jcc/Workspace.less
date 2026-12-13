@@ -1,0 +1,396 @@
+@surface: #192631;
+@chrome: #101a23;
+@line: #364652;
+@accent: #ffbf48;
+@focus: #61d8ed;
+
+.jcc-workspace {
+    --panel: clamp(360px, 30vw, 440px);
+    --rail: 76px;
+    display: grid;
+    height: 100dvh;
+    grid-template:
+        "header header header" 50px
+        "map controls nav" auto
+        "map content nav" minmax(0, 1fr)
+        / minmax(0, 1fr) var(--panel) var(--rail);
+    background: @surface;
+
+    &[data-wide="true"] {
+        --panel: min(54vw, 780px);
+    }
+
+    &[data-minimized="true"] {
+        grid-template:
+            "header header header" 50px
+            "map controls nav" minmax(0, 1fr)
+            / minmax(0, 1fr) 68px var(--rail);
+    }
+
+    &[data-full-map="true"] {
+        grid-template:
+            "header" 50px
+            "map" minmax(0, 1fr) / 100%;
+    }
+
+    > .workspace-controls[hidden],
+    > [hidden] {
+        display: none;
+    }
+
+    > header,
+    > nav,
+    .workspace-fleet,
+    .workspace-tools {
+        color: white;
+        > button {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+            &:hover {
+                background: #2c3b46;
+            }
+            &:disabled {
+                opacity: 0.5;
+                cursor: default;
+            }
+        }
+    }
+
+    button:focus-visible,
+    #nodeList button.node-item:focus-visible {
+        outline: 3px solid @focus;
+        outline-offset: -3px;
+    }
+
+    > header {
+        grid-area: header;
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        gap: 10px;
+        background: @chrome;
+        border-bottom: 1px solid @line;
+        font-size: 14px;
+        strong {
+            font-size: 18px;
+            font-weight: 700;
+        }
+        strong span {
+            font-weight: 400;
+            margin: 0 12px 0 6px;
+        }
+        b {
+            color: @accent;
+        }
+        .workspace-connection {
+            flex: 1;
+            color: #c3d0d9;
+        }
+        > button {
+            padding: 0 10px;
+            min-height: 36px;
+            border-color: @line;
+        }
+    }
+
+    > nav {
+        grid-area: nav;
+        display: flex;
+        flex-direction: column;
+        background: @chrome;
+        padding: 5px;
+        gap: 4px;
+        overflow: auto;
+        > button {
+            flex-direction: column;
+            flex: none;
+            min-height: 64px;
+            font-size: 13px;
+            svg {
+                color: @accent;
+            }
+            &[aria-expanded="true"] {
+                background: #173c4b;
+                border-color: @focus;
+                color: @focus;
+                svg {
+                    color: inherit;
+                }
+            }
+        }
+        > button:nth-last-child(2) {
+            margin-top: auto;
+        }
+    }
+
+    .workspace-map {
+        grid-area: map;
+        position: relative;
+        background: #b6d7e1;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .back-to-tools,
+    .cancel-rally {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        border: none;
+        background: @chrome;
+        color: white;
+        font: inherit;
+        padding: 12px;
+        cursor: pointer;
+    }
+    .cancel-rally {
+        position: absolute;
+        top: 6px;
+        left: 6px;
+    }
+
+    .workspace-map {
+        .ol-attribution {
+            bottom: 4px;
+            left: 6px;
+        }
+        .ol-scale-line-inner {
+            white-space: nowrap;
+        }
+        .ol-mouse-position:empty {
+            display: none;
+        }
+        #take-control {
+            left: 8px;
+            bottom: 42px;
+            padding: 12px;
+        }
+    }
+
+    .workspace-controls {
+        grid-area: controls;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+        min-height: 0;
+        padding: 10px;
+        border-bottom: 1px solid @line;
+        .fleet-actions {
+            display: flex;
+            gap: 8px;
+            > div {
+                flex: 1;
+            }
+            .jaia-button {
+                width: 100%;
+                height: 46px;
+                background: @accent !important;
+                color: @chrome;
+                font: bold 14px sans-serif;
+                text-transform: none;
+                box-shadow: none;
+                line-height: 1.2;
+                svg {
+                    flex-shrink: 0;
+                }
+                &.stop {
+                    background: #bd3537 !important;
+                    color: white;
+                }
+                &.stop svg {
+                    color: white !important;
+                }
+            }
+        }
+
+        #nodeList {
+            position: static;
+            flex-direction: row;
+            gap: 8px;
+            padding: 4px;
+            background: transparent;
+            max-height: none;
+            overflow: auto;
+            .node-item {
+                min-width: 43px;
+                min-height: 43px;
+                border: none;
+                font-weight: 600;
+                font-size: 18px;
+            }
+            .hub-item {
+                font-size: 12px;
+            }
+            .selected {
+                outline-width: 3px;
+            }
+        }
+    }
+
+    &[data-minimized="true"] .workspace-controls {
+        padding: 8px;
+        .fleet-actions,
+        #nodeList {
+            flex-direction: column;
+        }
+        #nodeList button.selected:not(:focus-visible) {
+            outline: none;
+        }
+        .fleet-actions .jaia-button {
+            flex-direction: column;
+            height: 54px;
+            font-size: 12px;
+        }
+    }
+
+    .workspace-content {
+        grid-area: content;
+        overflow: auto;
+        scrollbar-color: #718694 @surface;
+        .jaia-panel,
+        .node-details,
+        .task-packet-panel-container,
+        .waypoint-panel-container,
+        .zone-vertex-panel-container,
+        .rally-panel-container,
+        .help-window-outer,
+        .jaia-about {
+            position: relative;
+            inset: auto;
+            transform: none;
+            width: 100%;
+            max-width: none;
+            max-height: none;
+            z-index: auto;
+        }
+        .jaia-panel,
+        .node-details {
+            background: @surface;
+        }
+    }
+
+    .workspace-data,
+    .workspace-tools,
+    .workspace-fleet {
+        padding: 16px;
+        h2 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
+        > button,
+        > div:not(.task-packet-filter) {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: flex-start;
+            border-bottom: 1px solid @line;
+            border-radius: 0;
+            width: 100%;
+            padding: 10px 4px;
+            min-height: 52px;
+            text-align: left;
+        }
+        strong {
+            flex: 1;
+            font-weight: 600;
+        }
+        span[data-status] {
+            color: @accent;
+        }
+        span[data-status="Healthy"] {
+            color: #79dda5;
+        }
+        span[data-status="Failed"],
+        span[data-status="Disconnected"] {
+            color: #ff9593;
+        }
+    }
+    .workspace-data {
+        background: #f3f6f8;
+        .task-packet-filter {
+            width: 100%;
+        }
+    }
+
+    @media (max-width: 900px) {
+        > header strong span {
+            display: none;
+        }
+    }
+    @media (max-width: 740px) {
+        --rail: 68px;
+        > header {
+            font-size: 12px;
+            padding: 0 6px;
+            gap: 5px;
+            .workspace-width,
+            .workspace-connection {
+                display: none;
+            }
+            strong {
+                font-size: 15px;
+            }
+            > button {
+                padding: 0 5px;
+            }
+            > button:nth-last-child(2),
+            > button:only-of-type {
+                margin-left: auto;
+            }
+        }
+        .workspace-map {
+            .ol-mouse-position {
+                display: none;
+            }
+            .simulation-banner {
+                top: 6px;
+                left: 6px;
+                height: 30px;
+            }
+            .cancel-rally {
+                top: 42px;
+            }
+            #take-control {
+                bottom: 78px;
+            }
+        }
+        .workspace-controls .fleet-actions .jaia-button {
+            font-size: 12px;
+        }
+        &:not([data-minimized="true"]):not([data-full-map="true"]) {
+            grid-template:
+                "header" 50px
+                "controls" auto
+                "map" minmax(0, 1fr)
+                "content" min(39dvh, 400px)
+                "nav" 66px / 100%;
+            > nav {
+                flex-direction: row;
+                gap: 0;
+                padding: 3px;
+                > button {
+                    flex: 1;
+                    min-height: 0;
+                    min-width: 48px;
+                    font-size: 11px;
+                    padding: 0 2px;
+                }
+            }
+            .workspace-controls {
+                padding: 4px 8px;
+                gap: 0;
+            }
+        }
+    }
+}

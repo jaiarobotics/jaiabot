@@ -11,7 +11,11 @@ import "./NodeList.less";
 /**
  * Displays the Hub and Bot tabs on the left side of the JCC
  */
-export default function NodeList() {
+export default function NodeList({
+    onSelect,
+}: {
+    onSelect?: (type: NodeTypes, id: number) => void;
+}) {
     const jaiaContext: JaiaContextType = useContext(JaiaContext);
     const JaiaDispatch: React.Dispatch<JaiaAction> = useContext(JaiaDispatchContext);
 
@@ -30,6 +34,7 @@ export default function NodeList() {
      * @returns {void}
      */
     const handleClick = (nodeType: NodeTypes, nodeID: number) => {
+        if (onSelect) return onSelect(nodeType, nodeID);
         JaiaDispatch({
             type: JaiaActions.CLICKED_NODE,
             clickedNode: { type: nodeType, id: nodeID },
@@ -76,7 +81,8 @@ export default function NodeList() {
     return (
         <div id="nodeList" data-testid="nodeList">
             {hubs.map((hub) => (
-                <div
+                <button
+                    aria-label={`Hub ${hub.getHubID() === CLOUD_HUB_ID ? "Cloud" : hub.getHubID()}`}
                     key={`hub-${hub.getHubID()}`}
                     onClick={() => handleClick(NodeTypes.HUB, hub.getHubID())}
                     className={getClassName(
@@ -86,16 +92,17 @@ export default function NodeList() {
                         hub.isCommsDropped(),
                     )}
                 >
-                    <div className="hub-label">
+                    <span className="hub-label">
                         <span className="hub-text">HUB</span>
                         <span className="hub-number">
                             {hub.getHubID() === CLOUD_HUB_ID ? "Cloud" : hub.getHubID()}
                         </span>
-                    </div>
-                </div>
+                    </span>
+                </button>
             ))}
             {bots.map((bot) => (
-                <div
+                <button
+                    aria-label={`Bot ${bot.getBotID()}`}
                     key={`bot-${bot.getBotID()}`}
                     onClick={() => handleClick(NodeTypes.BOT, bot.getBotID())}
                     className={getClassName(
@@ -106,7 +113,7 @@ export default function NodeList() {
                     )}
                 >
                     {bot.getBotID()}
-                </div>
+                </button>
             ))}
         </div>
     );

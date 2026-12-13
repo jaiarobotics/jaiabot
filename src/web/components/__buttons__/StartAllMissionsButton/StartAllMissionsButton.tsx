@@ -25,6 +25,7 @@ import { isCommandAvailable, isControllingClient, sendBotCommand } from "../../.
 import { MDI_BUTTON_SIZE, MIN_BATTERY_PERCENT, UNASSIGNED_ID } from "../../../utils/constants";
 
 interface Props {
+    label?: string;
     bots: Map<number, Bot>;
     missions: Map<number, Mission>;
     missionSetName: string;
@@ -170,6 +171,7 @@ export default function StartAllMissionsButton(props: Props) {
                 onClick={() => handleClick()}
             >
                 <Icon path={mdiPlay} size={MDI_BUTTON_SIZE} title="Start All Missions" />
+                {props.label}
             </Button>
             <StartAllMissionsDialog
                 isVisible={isDialogVisible}

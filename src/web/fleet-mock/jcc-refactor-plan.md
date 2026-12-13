@@ -4,25 +4,31 @@
 
 Use the [interactive mock](jaia-web-v2.html) as the interaction reference. Build the interface in the existing React JCC. Keep one OpenLayers map, one polling loop per data source, and the existing mission, command, and data services. The mock's simulated fleet, timers, route coordinates, and download generators stay in the mock.
 
-## Start here
+## Try the first JCC implementation
+
+On the feature branch, open the running JCC with `?layout=workspace` appended to its URL. The default local address is [http://127.0.0.1:40001/?layout=workspace](http://127.0.0.1:40001/?layout=workspace). Remove the query parameter to return to the original layout. This is the operational JCC with the same commands and permissions as the default view. Use a simulator for evaluation.
+
+Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner opens the survey planner, Data opens the map's task packet filters, and Offload opens the current offload panel. Tools holds the remaining commands, obstacle zones, measurement, help and undo. Settings includes offline maps.
+
+## Interaction reference
 
 Open `src/web/fleet-mock/jaia-web-v2.html` directly in a browser. Try Fleet → Fleet → Missions → Missions → Missions. Check the [desktop](jaia-web-v2-minimized.png) and [phone](jaia-web-v2-minimized-phone.png) views. Both toolbar columns stay visible while minimized. Only an open workspace has a selection highlight.
 
-**First coding task.** Test that minimizing and restoring an open survey preserves its grid. Repeat with a waypoint editor and verify its selection survives. Then implement the layout transitions, connect the two toolbars, and show the existing Fleet details. Use the existing panels for subsequent workspaces. Defer new command targeting, route changes, and playback until the first layout review.
+**First review.** Minimize and restore a survey with a grid, then repeat with a waypoint editor. Check that the grid, selection and draft survive. Defer new command targeting, route changes, and playback until the first layout review.
 
-| Where to start                                                                                                                             | Change or verify                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [App.tsx](../jcc/App.tsx) and [App.less](../jcc/App.less)                                                                                  | Put the opt-in layout inside the existing provider. Keep the map, global warnings, and notifications outside the workspace switch.                                           |
-| [Context types](../types/context-types.ts), [actions](../context/jaia-actions.ts), and [action registration](../context/action-configs.ts) | Give the workspace and layout mode separate state. Register layout-only actions with `tracked: false`. Cover repeated selection, direct switches, and full map in tests.     |
-| [ButtonList](../components/ButtonList/ButtonList.tsx) and [NodeList](../components/NodeList/NodeList.tsx)                                  | Preserve the existing command and node handlers. Give each workspace an accessible name and expanded state. Keep keyboard focus visible when the selection highlight clears. |
-| [Map](../components/Map/Map.tsx) and [polling](../jcc/index.tsx)                                                                           | Check map size and pointer coordinates after resizing. Count listeners and status requests before and after repeated toggles.                                                |
+| Where to start                                                                                                                             | Change or verify                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [App.tsx](../jcc/App.tsx) and [App.less](../jcc/App.less)                                                                                  | Put the opt-in layout inside the existing provider. Keep the map, global warnings, and notifications outside the workspace switch.                                                  |
+| [Context types](../types/context-types.ts), [actions](../context/jaia-actions.ts), and [action registration](../context/action-configs.ts) | Give the workspace and layout mode separate state. Keep layout state local to Workspace and outside mission undo. Cover repeated selection, direct switches, and full map in tests. |
+| [ButtonList](../components/ButtonList/ButtonList.tsx) and [NodeList](../components/NodeList/NodeList.tsx)                                  | Preserve the existing command and node handlers. Give each workspace an accessible name and expanded state. Keep keyboard focus visible when the selection highlight clears.        |
+| [Map](../components/Map/Map.tsx) and [polling](../jcc/index.tsx)                                                                           | Check map size and pointer coordinates after resizing. Count listeners and status requests before and after repeated toggles.                                                       |
 
 ### Development checks
 
-Run from `src/web` in the configured checkout. The focused tests cover existing behavior. Add the new layout tests alongside the code as it lands.
+Run from `src/web` in the configured checkout. The focused tests cover the workspace and the components it reuses.
 
 ```sh
-npm test -- --ci --runInBand --runTestsByPath context/handlers/__tests__/selection-handlers.test.ts components/Map/__tests__/Map.test.tsx components/MissionsPanel/__tests__/MissionsPanel.test.tsx jcc/__tests__/polling.test.ts
+npm test -- --ci --runInBand --runTestsByPath jcc/__tests__/Workspace.test.tsx context/handlers/__tests__/selection-handlers.test.ts components/Map/__tests__/Map.test.tsx components/MissionsPanel/__tests__/MissionsPanel.test.tsx jcc/__tests__/polling.test.ts
 ./node_modules/.bin/tsc --noEmit --skipLibCheck
 npm test -- --ci --runInBand
 ./node_modules/.bin/webpack --mode development --env OUTPUT_DIR="$(mktemp -d)"
@@ -49,7 +55,7 @@ An operator should be able to open Fleet, identify a bot that needs attention, i
 | Select Full map                      | Hide both toolbars. Keep a visible way back and preserve the map view.                                     |
 | Choose a bot or hub                  | Open that unit's details with the target clearly named. Keep fleet commands visually separate.             |
 
-Minimizing must bypass the cleanup in [handleClickedButton](../context/handlers/selection-handlers.ts). That handler can reset a waypoint, a selected packet, a survey grid, or a zone edit. Use an untracked layout action so minimizing also leaves mission undo intact. Keep the map mounted and resize its viewport when the panel changes.
+Minimizing must bypass the cleanup in [handleClickedButton](../context/handlers/selection-handlers.ts). That handler can reset a waypoint, a selected packet, a survey grid, or a zone edit. Local display state in [Workspace](../jcc/Workspace.tsx) keeps these changes out of mission undo. Keep the map mounted and resize its viewport when the panel changes.
 
 ## Subsequent reviews
 

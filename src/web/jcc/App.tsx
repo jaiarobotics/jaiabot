@@ -34,6 +34,7 @@ import TakeControlButton from "../components/__buttons__/TakeControl/TakeControl
 import RemoteControlPanel from "../components/RemoteControlPanel/RemoteControlPanel";
 import LoadingPanel from "../components/RemoteControlPanel/LoadingPanel/LoadingPanel";
 
+import Workspace from "./Workspace";
 import "./App.less";
 
 // 400 ms is intentionally conservative to avoid flicker or partially rendered content on slower devices.
@@ -44,6 +45,8 @@ const RC_STATE = MissionState.IN_MISSION__UNDERWAY__MOVEMENT__REMOTE_CONTROL__SU
  * The root of the JCC interface
  */
 export default function App() {
+    const workspaceLayout =
+        new URLSearchParams(window.location.search).get("layout") === "workspace";
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
     useEffect(() => {
@@ -68,16 +71,32 @@ export default function App() {
     return (
         <div id={JCC_CONTAINER} onClick={() => handleJCCClick()}>
             <JaiaContextProvider>
-                <Map />
-                <NodeList />
-                <ButtonList buttonListType={ButtonListTypes.TOP} />
-                <ButtonList buttonListType={ButtonListTypes.SIDE} />
-                <Details />
-                <Panel />
+                {workspaceLayout ? (
+                    <Workspace
+                        map={
+                            <>
+                                <Map />
+                                <SimulationBanner />
+                                <TakeControl />
+                            </>
+                        }
+                        details={<Details />}
+                        panel={<Panel />}
+                    />
+                ) : (
+                    <>
+                        <Map />
+                        <NodeList />
+                        <ButtonList buttonListType={ButtonListTypes.TOP} />
+                        <ButtonList buttonListType={ButtonListTypes.SIDE} />
+                        <Details />
+                        <Panel />
+                        <SimulationBanner />
+                        <NotificationDot className="jaia-about-button" />
+                        <TakeControl />
+                    </>
+                )}
                 <RemoteControl />
-                <SimulationBanner />
-                <NotificationDot className="jaia-about-button" />
-                <TakeControl />
                 <NotificationHost />
             </JaiaContextProvider>
             <div id="connection-warning">Connection to Hub Dropped</div>

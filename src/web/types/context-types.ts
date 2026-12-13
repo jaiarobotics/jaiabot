@@ -89,6 +89,7 @@ export interface JaiaAction {
     zoneID?: number;
 
     clickedNode?: SelectedNode;
+    openDetails?: boolean;
     clickedWaypoint?: SelectedWaypoint;
     clickedTaskPacket?: SelectedTaskPacket;
 
@@ -204,6 +205,8 @@ export const enum ButtonNames {
     SETTINGS_PANEL = "settings_panel",
     SURVEY_TOOL = "survey_tool",
     START_ALL_MISSIONS = "start_all_missions",
+    TASK_PACKET_FILTER = "task_packet_filter",
+    WORKSPACE_TOOLS = "workspace_tools",
     TASK_PACKET_PANEL = "task_packet_panel",
     WAYPOINT_PANEL = "waypoint_panel",
     ZONE_VERTEX_PANEL = "zone_vertex_panel",

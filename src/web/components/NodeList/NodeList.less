@@ -20,6 +20,7 @@
     padding: 6px;
 
     .node-item {
+        font: inherit;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -51,22 +52,22 @@
     }
 
     // The order of these matters
-    > div.node-item.tracked {
+    > button.node-item.tracked {
         .node-bgcolor(@tracked-color);
     }
-    > div.node-item.faultLevel1 {
+    > button.node-item.faultLevel1 {
         .node-bgcolor(@warning-color);
     }
-    > div.node-item.faultLevel2 {
+    > button.node-item.faultLevel2 {
         .node-bgcolor(@error-color);
     }
-    > div.node-item.disconnected {
+    > button.node-item.disconnected {
         .node-bgcolor(@disconnected);
     }
-    > div.node-item.selected {
+    > button.node-item.selected {
         outline: 5px solid @selected-color;
     }
-    > div.node-item.controlled {
+    > button.node-item.controlled {
         .node-bgcolor(@controlled-color);
     }
 }

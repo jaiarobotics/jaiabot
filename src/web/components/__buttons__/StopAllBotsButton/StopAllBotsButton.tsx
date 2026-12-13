@@ -18,6 +18,7 @@ import { isCommandAvailable, isControllingClient, sendBotCommand } from "../../.
 import { MDI_BUTTON_SIZE } from "../../../utils/constants";
 
 interface Props {
+    label?: string;
     bots: Map<number, Bot>;
 }
 
@@ -115,6 +116,7 @@ export default function StopAllBotsButton(props: Props) {
                 onClick={() => handleClick()}
             >
                 <Icon path={mdiStop} size={MDI_BUTTON_SIZE} title="Stop All Bots" />
+                {props.label}
             </Button>
             <StopAllBotsDialog
                 isVisible={isDialogVisible}
