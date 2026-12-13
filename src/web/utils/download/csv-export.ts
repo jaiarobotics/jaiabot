@@ -30,9 +30,9 @@ export async function getCSV(taskPackets: TaskPacket[]) {
         const row: string[] = [
             id.toString(),
             taskPacket.bot_id?.toString() ?? "",
-            taskPacket.type.toString() ?? "",
-            startLocation.lat?.toString() ?? "",
-            startLocation.lon?.toString() ?? "",
+            taskPacket.type?.toString() ?? "",
+            startLocation?.lat?.toString() ?? "",
+            startLocation?.lon?.toString() ?? "",
             timestampToISOString(Number(taskPacket.start_time)),
             String(taskPacket.dive?.bottom_dive ?? false),
             taskPacket.dive?.depth_achieved?.toFixed(3) ?? "",

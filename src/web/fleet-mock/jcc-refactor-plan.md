@@ -8,7 +8,13 @@ Use the [interactive mock](jaia-web-v2.html) as the interaction reference. Build
 
 On the feature branch, open the running JCC with `?layout=workspace` appended to its URL. The default local address is [http://127.0.0.1:40001/?layout=workspace](http://127.0.0.1:40001/?layout=workspace). Remove the query parameter to return to the original layout. This is the operational JCC with the same commands and permissions as the default view. Use a simulator for evaluation.
 
-Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens the map's task packet filters, and Offload opens the current offload panel. Map holds base maps, overlays, obstacle zones and offline maps. Tools includes the remaining commands, measurement, help and undo.
+Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens task packet charts and downloads, and Offload opens the current offload panel. Map holds base maps, overlays, obstacle zones and offline maps. Tools includes the remaining commands, measurement, help and undo.
+
+### Check data visualization (5A)
+
+Open **Data** with task packets loaded. Drag the divider to resize the panel or use its arrow keys. Double-click it or press Enter to reset. Switch between **Full data** and **Split view**. Select a dive on the map or a chart and check that the same bot and time are highlighted. Depth is the depth achieved. Temperature and salinity are unweighted means of the available measurement values for each dive. Missing readings leave gaps.
+
+Filter by bot and open **Mission & time** to narrow the selection. Check that **KMZ** and **CSV** use only matching included packets. **CTD** requests all available hub profiles, even when the filtered selection is empty. **Offload** keeps its existing download scope and transfer queue.
 
 ### Check maps and routing
 

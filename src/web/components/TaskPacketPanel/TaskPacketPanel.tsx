@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext } from "react";
 import { JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaActions } from "../../context/jaia-actions";
 import { TaskPackets } from "../../data/task_packets/task-packets";
@@ -10,6 +10,7 @@ import { SelectedTaskPacket } from "../../types/jaia-system-types";
 import "./TaskPacketPanel.less";
 
 interface Props {
+    workspace?: boolean;
     selectedTaskPacket?: SelectedTaskPacket;
     taskPackets?: TaskPackets;
     taskPacketID?: string;
@@ -22,26 +23,11 @@ const DECIMALS = 2;
  */
 export default function TaskPacketPanel(props: Props) {
     const jaiaDispatch = useContext(JaiaDispatchContext);
-    const [prevSelected, setPrevSelected] = useState({ ...props.selectedTaskPacket });
-
-    const getTaskPacket = () => {
-        return props.taskPackets.getTaskPacket(
-            props.selectedTaskPacket.botID,
-            props.selectedTaskPacket.startTime,
-        );
-    };
-
-    const taskPacket = useMemo(() => getTaskPacket(), [prevSelected]);
-
-    useEffect(() => {
-        if (
-            prevSelected.botID !== props.selectedTaskPacket.botID ||
-            prevSelected.startTime !== props.selectedTaskPacket.startTime ||
-            prevSelected.type !== props.selectedTaskPacket.type
-        ) {
-            setPrevSelected({ ...props.selectedTaskPacket });
-        }
-    });
+    const taskPacket = props.taskPackets.getTaskPacket(
+        props.selectedTaskPacket.botID,
+        props.selectedTaskPacket.startTime,
+    );
+    if (!taskPacket) return null;
 
     /**
      * Gets the ID used by the server for querying task packet data
@@ -80,10 +66,8 @@ export default function TaskPacketPanel(props: Props) {
     };
 
     const startTime = formatDate(Number(taskPacket.start_time));
-    const endTime = formatDate(Number(taskPacket.end_time));
+    const endTime = taskPacket.end_time ? formatDate(Number(taskPacket.end_time)) : "—";
 
-    // We use the guards because props.selectedTaskPacket is one step
-    // ahead of the taskPacket variable when a task icon is clicked
     switch (props.selectedTaskPacket.type) {
         case MapFeatureTypes.DIVE:
             if (!taskPacket.dive) {
@@ -96,10 +80,10 @@ export default function TaskPacketPanel(props: Props) {
                         <div>{taskPacket.bot_id}</div>
                         <div className="line-break"></div>
                         <div className="label">Depth Achieved:</div>
-                        <div>{taskPacket.dive.depth_achieved.toFixed(DECIMALS) ?? ""} m</div>
+                        <div>{taskPacket.dive.depth_achieved?.toFixed(DECIMALS) ?? "—"} m</div>
                         <div className="line-break"></div>
                         <div className="label">Dive Rate:</div>
-                        <div>{taskPacket.dive.dive_rate.toFixed(DECIMALS) ?? ""} m/s</div>
+                        <div>{taskPacket.dive.dive_rate?.toFixed(DECIMALS) ?? "—"} m/s</div>
                         <div className="line-break"></div>
                         <div className="label">Bottom Dive:</div>
                         <div>{taskPacket.dive.bottom_dive ? "Yes" : "No"}</div>
@@ -122,7 +106,7 @@ export default function TaskPacketPanel(props: Props) {
                         <div>{endTime}</div>
                     </div>
                     <VisibilityButtons taskPacketID={getTaskPacketID(taskPacket)} />
-                    <button onClick={() => handleCloseClick()}>Close</button>
+                    {!props.workspace && <button onClick={handleCloseClick}>Close</button>}
                 </div>
             );
 
@@ -137,23 +121,23 @@ export default function TaskPacketPanel(props: Props) {
                         <div>{taskPacket.bot_id}</div>
                         <div className="line-break"></div>
                         <div className="label">Duration:</div>
-                        <div>{taskPacket.drift.drift_duration.toFixed(DECIMALS) ?? ""} s</div>
+                        <div>{taskPacket.drift.drift_duration?.toFixed(DECIMALS) ?? "—"} s</div>
                         <div className="line-break"></div>
                         <div className="label">Speed:</div>
                         <div>
-                            {taskPacket.drift.estimated_drift.speed.toFixed(DECIMALS) ?? ""} m/s
+                            {taskPacket.drift.estimated_drift.speed?.toFixed(DECIMALS) ?? "—"} m/s
                         </div>
                         <div className="line-break"></div>
                         <div className="label">Direction:</div>
                         <div>
-                            {taskPacket.drift.estimated_drift.heading.toFixed(DECIMALS) ?? ""} deg
+                            {taskPacket.drift.estimated_drift.heading?.toFixed(DECIMALS) ?? "—"} deg
                         </div>
                         <div className="line-break"></div>
                         <div className="label">
                             Sig Wave Height<br></br>Beta:
                         </div>
                         <div>
-                            {taskPacket.drift.significant_wave_height.toFixed(DECIMALS) ?? ""} m
+                            {taskPacket.drift.significant_wave_height?.toFixed(DECIMALS) ?? "—"} m
                         </div>
                         <div className="line-break"></div>
                         <div className="label">Start Time:</div>
@@ -163,7 +147,7 @@ export default function TaskPacketPanel(props: Props) {
                         <div>{endTime}</div>
                     </div>
                     <VisibilityButtons taskPacketID={getTaskPacketID(taskPacket)} />
-                    <button onClick={() => handleCloseClick()}>Close</button>
+                    {!props.workspace && <button onClick={handleCloseClick}>Close</button>}
                 </div>
             );
     }

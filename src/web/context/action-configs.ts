@@ -33,6 +33,7 @@ import {
 } from "./handlers/rally-point-handlers";
 import {
     handleChangeTaskPacketWindow,
+    handleChangeTaskPacketBot,
     handleChangeTaskPacketSelection,
     handleChangeTaskPacketSlider,
     handleCommitTaskPacketSlider,
@@ -137,6 +138,7 @@ export const actionConfigs: Map<JaiaActions, ActionConfig> = new Map([
         JaiaActions.CHANGE_TASK_PACKET_WINDOW,
         { handler: handleChangeTaskPacketWindow, tracked: false },
     ],
+    [JaiaActions.CHANGE_TASK_PACKET_BOT, { handler: handleChangeTaskPacketBot, tracked: false }],
     [
         JaiaActions.CHANGE_TASK_PACKET_SELECTION,
         { handler: handleChangeTaskPacketSelection, tracked: false },

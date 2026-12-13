@@ -31,7 +31,7 @@ const WINDOW_CHANGE_DEBOUNCE_TIME = 400; // milliseconds
  * selection and time window are read from the filter in the data model, so the panel always
  * matches the map.
  */
-export default function TaskPacketFilter() {
+export default function TaskPacketFilter({ workspace = false }: { workspace?: boolean }) {
     const jaiaContext = useContext(JaiaContext);
     const jaiaDispatch = useContext(JaiaDispatchContext);
     const taskPacketFilter = jaiaContext.taskPacketFilter;
@@ -213,7 +213,11 @@ export default function TaskPacketFilter() {
 
     return (
         <div className="task-packet-filter">
-            <p className="task-packet-filter-intro">Filter task packets displayed on the map.</p>
+            <p className="task-packet-filter-intro">
+                {workspace
+                    ? "Filters apply to the map, charts, KMZ and CSV."
+                    : "Filter task packets displayed on the map."}
+            </p>
 
             <div className="task-packet-filter-step">
                 <div className="task-packet-filter-step-label">Choose a date range</div>
@@ -252,6 +256,10 @@ export default function TaskPacketFilter() {
                         <span>{hasSliderData ? formatUtime(sliderValue[1]) : "--"}</span>
                     </div>
                     <Slider
+                        getAriaLabel={(index) =>
+                            index === 0 ? "Earliest packet" : "Latest packet"
+                        }
+                        getAriaValueText={formatUtime}
                         value={sliderValue}
                         min={sliderMin}
                         max={sliderMax}
@@ -267,7 +275,9 @@ export default function TaskPacketFilter() {
                 <div className="task-packet-filter-step task-packet-filter-results-step">
                     <div className="task-packet-filter-step-header">
                         <div className="task-packet-filter-step-label">
-                            Select mission sets to show on the map
+                            {workspace
+                                ? "Mission sets · all bots"
+                                : "Select mission sets to show on the map"}
                         </div>
                         <Button size="small" color="inherit" onClick={handleToggleSelectAll}>
                             {areAllMissionSetsChecked ? "Deselect all" : "Select all"}

@@ -23,6 +23,12 @@ export function handleChangeTaskPacketWindow(mutableState: JaiaContextType, acti
     return mutableState;
 }
 
+export function handleChangeTaskPacketBot(mutableState: JaiaContextType, action: JaiaAction) {
+    taskPacketFilter.setBotID(action.botID);
+    syncTaskLayers();
+    return mutableState;
+}
+
 /**
  * Updates which mission sets are hidden, resets the slider to span the new selection, and
  * repaints the task layers.

@@ -98,6 +98,7 @@ export function getTodayWindow(now: Date = new Date()) {
  * appears after the filter was set is shown without any bookkeeping.
  */
 export class TaskPacketFilter {
+    private botID?: number;
     private startDate: Date;
     private endDate: Date;
     private deselectedMissionSetKeys: Set<string>;
@@ -118,6 +119,7 @@ export class TaskPacketFilter {
      * The window does not roll over at midnight; the operator presses Reset to move to the new day.
      */
     reset() {
+        this.botID = undefined;
         const { start, end } = getTodayWindow();
         this.startDate = start;
         this.endDate = end;
@@ -125,6 +127,14 @@ export class TaskPacketFilter {
         this.sliderLowerUtime = 0;
         this.sliderUpperUtime = 0;
         this.autoFollowUpper = true;
+    }
+
+    getBotID() {
+        return this.botID;
+    }
+
+    setBotID(botID?: number) {
+        this.botID = botID;
     }
 
     getStartDate() {
@@ -177,6 +187,7 @@ export class TaskPacketFilter {
      * @returns {boolean} Whether the packet is visible under the current filter
      */
     passes(taskPacket: TaskPacket): boolean {
+        if (this.botID !== undefined && taskPacket.bot_id !== this.botID) return false;
         if (this.deselectedMissionSetKeys.has(missionSetKeyOf(taskPacket))) {
             return false;
         }

@@ -1,0 +1,201 @@
+.jcc-workspace .workspace-data {
+    display: grid;
+    gap: 12px;
+    padding: 14px;
+    font: 14px/1.4 sans-serif;
+    color: #eff7fc;
+    container-type: inline-size;
+    header,
+    figcaption,
+    .time-axis {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+    }
+    header {
+        position: sticky;
+        top: 0;
+        background: #192631;
+        z-index: 2;
+    }
+    h2 {
+        font-size: 18px;
+        font-weight: 600;
+    }
+    header button,
+    .button-row button,
+    > button,
+    select,
+    summary {
+        padding: 8px 12px;
+        min-height: 40px;
+        border: 1px solid #506573;
+        border-radius: 6px;
+        background: #253643;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        &:hover {
+            border-color: #61d8ed;
+        }
+        &:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+    }
+    header button,
+    .button-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .button-row button {
+        flex: 1;
+        color: #61d8ed;
+        font-weight: 600;
+    }
+    .data-filters {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: auto 1fr;
+        align-items: start;
+        &:has(details[open]) {
+            grid-template-columns: 1fr;
+        }
+    }
+    .task-packet-filter {
+        width: 100%;
+        height: auto;
+        padding: 12px;
+        background: #f3f6f8;
+        color: #13212b;
+        border-radius: 6px;
+        margin-top: 6px;
+        .task-packet-filter-results {
+            max-height: 180px;
+            flex: auto;
+        }
+    }
+    > p,
+    .packet-downloads p,
+    figure p {
+        color: #bdd1de;
+    }
+    .packet-downloads {
+        display: grid;
+        gap: 8px 16px;
+        font-size: 13px;
+        align-items: center;
+        @container (min-width: 550px) {
+            grid-template-columns: minmax(260px, 360px) 1fr;
+        }
+    }
+    .packet-details {
+        summary {
+            color: #ffbf48;
+            border-color: currentColor;
+        }
+        .task-packet-panel-container {
+            color: #101a23;
+            max-width: 500px;
+        }
+        .task-packet-panel {
+            grid-template-columns: auto 1fr;
+            gap: 8px;
+            font-size: 14px;
+        }
+    }
+    .dive-charts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+        gap: 12px;
+    }
+    figure {
+        --dot: #61d8ed;
+        &.temperature {
+            --dot: #ff9983;
+        }
+        &.salinity {
+            --dot: #79dda5;
+        }
+        background: #101a23;
+        border: 1px solid #364652;
+        border-radius: 8px;
+        padding: 12px;
+        figcaption {
+            color: var(--dot);
+            font-weight: 600;
+        }
+        strong {
+            color: #ffbf48;
+        }
+        p {
+            padding: 12px 0;
+        }
+    }
+    .time-axis,
+    .dive-plot {
+        font-size: 12px;
+        color: #b5c7d3;
+        font-variant-numeric: tabular-nums;
+    }
+    .dive-plot {
+        position: relative;
+        margin: 20px 10px 16px 48px;
+        height: clamp(76px, 12dvh, 130px);
+        border-block: 1px solid #364652;
+        background: linear-gradient(#364652, #364652) center / 100% 1px no-repeat;
+        span {
+            position: absolute;
+            right: calc(100% + 12px);
+            top: 0;
+            transform: translateY(-50%);
+            &:nth-child(2) {
+                top: 100%;
+            }
+            &:only-of-type {
+                top: 50%;
+            }
+        }
+        i {
+            position: absolute;
+            height: 100%;
+            border-left: 1px dashed #ffbf48;
+        }
+        button {
+            position: absolute;
+            display: grid;
+            place-items: center;
+            transform: translate(-50%, 50%);
+            border: 0;
+            background: none;
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            border-radius: 50%;
+            &::before {
+                content: "";
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: var(--dot);
+                box-shadow: 0 0 0 1px #101a23;
+            }
+            &:hover,
+            &:focus-visible,
+            &[aria-pressed="true"] {
+                z-index: 1;
+                &::before {
+                    background: #ffbf48;
+                    box-shadow:
+                        0 0 0 2px #101a23,
+                        0 0 0 4px #ffbf48;
+                }
+            }
+        }
+    }
+}
+.jcc-workspace[data-full-data="true"] .workspace-data .dive-plot {
+    height: clamp(128px, 36dvh, 440px);
+}

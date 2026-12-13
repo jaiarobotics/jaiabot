@@ -60,15 +60,15 @@ function taskPacketToKMLPlacemarks(taskPacket: TaskPacket) {
     }
 
     const dive = taskPacket.dive;
-    if (dive && dive.depth_achieved !== 0) {
+    if (dive?.start_location && dive.depth_achieved) {
         const depthString = `${dive.depth_achieved.toFixed(2)} m`;
         let depthMeasurements = ``;
-        for (let i = 0; i < dive.measurement.length; i++) {
+        for (const [i, reading] of (dive.measurement ?? []).entries()) {
             depthMeasurements += `
                 Index: ${i + 1} <br />
-                Mean-Depth: ${dive.measurement.at(i)?.mean_depth?.toFixed(2)} m <br />
-                Mean-Temperature: ${dive.measurement.at(i)?.mean_temperature?.toFixed(2)} Celsius <br />
-                Mean-Salinity: ${dive.measurement?.at(i)?.mean_salinity?.toFixed(2)} PSS <br />
+                Mean-Depth: ${reading.mean_depth?.toFixed(2) ?? "—"} m <br />
+                Mean-Temperature: ${reading.mean_temperature?.toFixed(2) ?? "—"} Celsius <br />
+                Mean-Salinity: ${reading.mean_salinity?.toFixed(2) ?? "—"} PSS <br />
             `;
         }
 
@@ -81,9 +81,9 @@ function taskPacketToKMLPlacemarks(taskPacket: TaskPacket) {
                     Start: ${startTimeString}<br />
                     Depth: ${depthString}<br />
                     Bottom-Dive: ${dive.bottom_dive ? "Yes" : "No"}<br />
-                    Duration-to-GPS: ${dive.duration_to_acquire_gps.toFixed(2)} s<br />
-                    Unpowered-Rise-Rate: ${dive?.unpowered_rise_rate?.toFixed(2)} m/s<br />
-                    Powered-Rise-Rate: ${dive?.powered_rise_rate?.toFixed(2)} m/s<br />
+                    Duration-to-GPS: ${dive.duration_to_acquire_gps?.toFixed(2) ?? "—"} s<br />
+                    Unpowered-Rise-Rate: ${dive?.unpowered_rise_rate?.toFixed(2) ?? "—"} m/s<br />
+                    Powered-Rise-Rate: ${dive?.powered_rise_rate?.toFixed(2) ?? "—"} m/s<br />
                     ${dive.bottom_dive ? `Bottom-Type: ${dive.bottom_type} <br />` : ""}
                     ${depthMeasurements}
                 </description>
@@ -103,7 +103,7 @@ function taskPacketToKMLPlacemarks(taskPacket: TaskPacket) {
     }
 
     const drift = taskPacket.drift;
-    if (drift && drift.drift_duration !== 0) {
+    if (drift?.end_location && drift.estimated_drift?.speed != null && drift.drift_duration !== 0) {
         const speedString = `${drift.estimated_drift.speed.toFixed(2)} m/s`;
         const heading = drift.estimated_drift.heading ?? 0.0;
 
@@ -113,8 +113,8 @@ function taskPacketToKMLPlacemarks(taskPacket: TaskPacket) {
             Start: ${startTimeString}<br />
             Duration: ${drift.drift_duration} s<br />
             Speed: ${speedString}<br />
-            Heading: ${drift.estimated_drift.heading.toFixed(2)} deg<br />
-            Significant-Wave-Height: ${drift.significant_wave_height.toFixed(2)} m<br />
+            Heading: ${drift.estimated_drift.heading?.toFixed(2) ?? "—"} deg<br />
+            Significant-Wave-Height: ${drift.significant_wave_height?.toFixed(2) ?? "—"} m<br />
             Wave-Period: N/A<br />
         `;
 
@@ -155,7 +155,7 @@ function getKML(taskPackets: TaskPacket[]) {
 
     for (const taskPacket of taskPackets) {
         const taskPacketKML = taskPacketToKMLPlacemarks(taskPacket);
-        placemarks += taskPacketKML;
+        placemarks += taskPacketKML.join("");
     }
 
     return `<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/kml/2.2 https://developers.google.com/kml/schema/kml22gx.xsd">

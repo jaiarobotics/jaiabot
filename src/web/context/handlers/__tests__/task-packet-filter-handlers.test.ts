@@ -1,5 +1,6 @@
 import {
     handleChangeTaskPacketWindow,
+    handleChangeTaskPacketBot,
     handleChangeTaskPacketSelection,
     handleChangeTaskPacketSlider,
     handleCommitTaskPacketSlider,
@@ -162,4 +163,15 @@ describe("handleResetTaskPacketFilter", () => {
         expect(taskPacketFilter.getSliderUpperUtime()).toBe(0);
         expect(refreshTaskPacketsForWindow).toHaveBeenCalledTimes(1);
     });
+});
+
+test("bot selection refreshes the map without dropping the time window, reset includes every bot", () => {
+    taskPacketFilter.setSliderWindow(1000, 2000);
+    handleChangeTaskPacketBot(mutableState, { type: JaiaActions.CHANGE_TASK_PACKET_BOT, botID: 0 });
+    expect(taskPacketFilter.getBotID()).toBe(0);
+    expect(taskPacketFilter.getSliderLowerUtime()).toBe(1000);
+    expect(syncTaskLayers).toHaveBeenCalledTimes(1);
+    expect(refreshTaskPacketsForWindow).not.toHaveBeenCalled();
+    handleResetTaskPacketFilter(mutableState);
+    expect(taskPacketFilter.getBotID()).toBeUndefined();
 });

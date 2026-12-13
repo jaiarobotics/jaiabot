@@ -13,7 +13,9 @@
         "header header header" 50px
         "map controls nav" auto
         "map content nav" minmax(0, 1fr)
-        / minmax(0, 1fr) var(--panel) var(--rail);
+        / minmax(0, 1fr) clamp(340px, var(--panel-size, var(--panel)), calc(100vw - 300px)) var(
+            --rail
+        );
     background: @surface;
 
     &[data-wide="true"] {
@@ -279,7 +281,6 @@
         }
     }
 
-    .workspace-data,
     .workspace-tools,
     .workspace-fleet {
         padding: 16px;
@@ -289,7 +290,7 @@
             margin-bottom: 14px;
         }
         > button,
-        > div:not(.task-packet-filter) {
+        > div {
             display: flex;
             gap: 12px;
             align-items: center;
@@ -316,10 +317,34 @@
             color: #ff9593;
         }
     }
-    .workspace-data {
-        background: #f3f6f8;
-        .task-packet-filter {
-            width: 100%;
+    &[data-full-data="true"] {
+        grid-template:
+            "header header" 50px
+            "content nav" minmax(0, 1fr) / minmax(0, 1fr) var(--rail);
+    }
+    .panel-divider {
+        grid-area: map;
+        z-index: 2;
+        justify-self: end;
+        align-self: center;
+        width: 16px;
+        height: 88px;
+        background: @surface;
+        border-radius: 8px 0 0 8px;
+        display: grid;
+        place-items: center;
+        touch-action: none;
+        cursor: col-resize;
+        &::before {
+            content: "";
+            width: 4px;
+            height: 50%;
+            border-radius: 4px;
+            background: #94adbc;
+        }
+        &:hover::before,
+        &:focus::before {
+            background: @focus;
         }
     }
 
@@ -373,8 +398,26 @@
                 "header" 50px
                 "controls" auto
                 "map" minmax(0, 1fr)
-                "content" min(39dvh, 400px)
+                "content" clamp(140px, var(--sheet-size, min(39dvh, 400px)), calc(100dvh - 340px))
                 "nav" 66px / 100%;
+            &[data-full-data="true"] {
+                grid-template:
+                    "header" 50px
+                    "content" minmax(0, 1fr)
+                    "nav" 66px / 100%;
+            }
+            .panel-divider {
+                justify-self: center;
+                align-self: end;
+                width: 88px;
+                height: 16px;
+                border-radius: 8px 8px 0 0;
+                cursor: row-resize;
+                &::before {
+                    width: 50%;
+                    height: 4px;
+                }
+            }
             > nav {
                 flex-direction: row;
                 gap: 0;

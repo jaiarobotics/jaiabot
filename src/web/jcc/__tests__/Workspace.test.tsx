@@ -192,3 +192,22 @@ test("an offline download shows the estimate but cannot be confirmed without eno
     storage.mockRestore();
     save.mockRestore();
 });
+
+test("Data expands and restores the resized split without remounting the map", () => {
+    setup(ButtonNames.TASK_PACKET_FILTER);
+    const map = screen.getByTestId("map");
+    const divider = screen.getByRole("separator", { name: "Resize workspace panel" });
+    const root = map.closest<HTMLElement>(".jcc-workspace");
+    fireEvent.keyDown(divider, { key: "ArrowLeft" });
+    expect(root.style.getPropertyValue("--panel-size")).toBe("32px");
+    click("Full data");
+    expect(map).not.toBeVisible();
+    expect(screen.queryByRole("separator")).toBeNull();
+    expect(screen.getByLabelText("Fleet controls")).not.toBeVisible();
+    click("Split view");
+    expect(screen.getByTestId("map")).toBe(map);
+    expect(map).toBeVisible();
+    expect(root.style.getPropertyValue("--panel-size")).toBe("32px");
+    fireEvent.doubleClick(screen.getByRole("separator"));
+    expect(root.style.getPropertyValue("--panel-size")).toBe("");
+});

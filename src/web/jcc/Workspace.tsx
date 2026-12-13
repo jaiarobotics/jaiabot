@@ -25,7 +25,8 @@ import { GridPlanningStates } from "../data/survey_planner/grid-plan";
 import { CLOUD_HUB_ID, UNASSIGNED_ID } from "../utils/constants";
 import NodeList from "../components/NodeList/NodeList";
 import NotificationDot from "../components/NotificationDot/NotificationDot";
-import TaskPacketFilter from "../components/SettingsPanel/TaskPacketFilter/TaskPacketFilter";
+import DataWorkspace from "./DataWorkspace";
+import PanelDivider from "./PanelDivider";
 import MissionCommandButton from "./MissionCommandButton";
 import Planner from "./Planner";
 import MapWorkspace from "./MapWorkspace";
@@ -75,7 +76,12 @@ export default function Workspace({ map, panel, details }: Props) {
     const [minimized, setMinimized] = useState(false);
     const [fullMap, setFullMap] = useState(false);
     const [wide, setWide] = useState(false);
+    const [fullData, setFullData] = useState(false);
+    const content = useRef<HTMLElement>(null);
     const visiblePanel = context?.visiblePanel;
+    const data =
+        visiblePanel === ButtonNames.TASK_PACKET_FILTER ||
+        visiblePanel === ButtonNames.TASK_PACKET_PANEL;
     const selectedNode = context?.jaiaGlobal.getSelectedNode();
     const inspecting = context && context.visibleDetails !== NodeTypes.NONE;
     const waypoint = context?.jaiaGlobal.getSelectedWaypoint();
@@ -100,6 +106,7 @@ export default function Workspace({ map, panel, details }: Props) {
         if (previousPanel.current !== panelKey && inspecting) {
             dispatch({ type: JaiaActions.CLOSED_DETAILS });
         }
+        if (!data || inspecting) setFullData(false);
         previousPanel.current = panelKey;
         restore();
     }, [panelKey, inspecting, selectedNode?.id, selectedNode?.type, waypoint, dispatch]);
@@ -151,11 +158,13 @@ export default function Workspace({ map, panel, details }: Props) {
     const hubs = Array.from(context?.hubs.getHubs().values() ?? []);
     const fleet = hubs[0]?.getFleetID();
     const open = !minimized && !fullMap;
+    const expanded = data && fullData && open && !inspecting;
     return (
         <div
             className="jcc-workspace"
             data-minimized={minimized}
             data-wide={wide}
+            data-full-data={expanded}
             data-full-map={fullMap}
         >
             <header>
@@ -170,8 +179,14 @@ export default function Workspace({ map, panel, details }: Props) {
                           ? "Hub link lost"
                           : "Hub connected"}
                 </div>
-                {open && (
-                    <button className="workspace-width" onClick={() => setWide(!wide)}>
+                {open && !expanded && (
+                    <button
+                        className="workspace-width"
+                        onClick={() => {
+                            content.current.parentElement.style.removeProperty("--panel-size");
+                            setWide(!wide);
+                        }}
+                    >
                         <Icon path={mdiDockRight} size={0.8} />
                         {wide ? "Narrow" : "Widen"}
                     </button>
@@ -187,7 +202,7 @@ export default function Workspace({ map, panel, details }: Props) {
                     {fullMap ? "Show controls" : "Full map"}
                 </button>
             </header>
-            <div className="workspace-map">
+            <div className="workspace-map" hidden={expanded}>
                 {map}
                 {context?.jaiaGlobal.getMapMode() === MapModes.RALLY && (
                     <button
@@ -200,10 +215,11 @@ export default function Workspace({ map, panel, details }: Props) {
             </div>
             {context && (
                 <>
+                    {open && !expanded && <PanelDivider panel={content} />}
                     <section
                         aria-label="Fleet controls"
                         className="workspace-controls"
-                        hidden={fullMap}
+                        hidden={fullMap || expanded}
                     >
                         <div className="fleet-actions">
                             <MissionCommandButton action="Stop" minimized={minimized} />
@@ -211,7 +227,7 @@ export default function Workspace({ map, panel, details }: Props) {
                         </div>
                         <NodeList onSelect={inspect} />
                     </section>
-                    <aside className="workspace-content" hidden={!open}>
+                    <aside ref={content} className="workspace-content" hidden={!open}>
                         {inspecting && details}
                         <div hidden={inspecting}>
                             {active === ButtonNames.WORKSPACE_TOOLS &&
@@ -234,11 +250,13 @@ export default function Workspace({ map, panel, details }: Props) {
                             {visiblePanel === ButtonNames.NONE && (
                                 <FleetOverview inspect={inspect} />
                             )}
-                            {visiblePanel === ButtonNames.TASK_PACKET_FILTER && (
-                                <div className="workspace-data">
-                                    <h2>Task packet data</h2>
-                                    <TaskPacketFilter />
-                                </div>
+                            {data && (
+                                <DataWorkspace
+                                    expanded={expanded}
+                                    toggle={() => setFullData(!fullData)}
+                                >
+                                    {panel}
+                                </DataWorkspace>
                             )}
                             {visiblePanel === ButtonNames.WORKSPACE_TOOLS && <WorkspaceTools />}
                             {visiblePanel === ButtonNames.WORKSPACE_MAP && <MapWorkspace />}
@@ -272,7 +290,7 @@ export default function Workspace({ map, panel, details }: Props) {
                                     <Icon path={mdiChevronLeft} size={0.9} /> Back to planner
                                 </button>
                             )}
-                            {panel}
+                            {!data && panel}
                         </div>
                     </aside>
                     <nav aria-label="Workspaces" hidden={fullMap}>

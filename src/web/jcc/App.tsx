@@ -155,6 +155,7 @@ function Panel({ workspace = false }) {
         case ButtonNames.TASK_PACKET_PANEL:
             return (
                 <TaskPacketPanel
+                    workspace={workspace}
                     selectedTaskPacket={jaiaContext.jaiaGlobal.getSelectedTaskPacket()}
                     taskPackets={jaiaContext.taskPackets}
                 />
