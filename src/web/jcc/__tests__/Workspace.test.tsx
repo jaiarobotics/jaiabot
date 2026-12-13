@@ -211,3 +211,17 @@ test("Data expands and restores the resized split without remounting the map", (
     fireEvent.doubleClick(screen.getByRole("separator"));
     expect(root.style.getPropertyValue("--panel-size")).toBe("");
 });
+
+test("bot path changes survive minimizing and cover off through full history", () => {
+    setup(ButtonNames.WORKSPACE_MAP);
+    const length = screen.getByLabelText("Bot paths");
+    expect(length).toHaveValue("100");
+    click("Lengthen bot paths");
+    click("Map");
+    click("Map");
+    expect(length).toHaveValue("150");
+    fireEvent.change(length, { target: { value: "0" } });
+    expect(screen.getByLabelText("Shorten bot paths")).toBeDisabled();
+    fireEvent.change(length, { target: { value: "Infinity" } });
+    expect(screen.getByLabelText("Lengthen bot paths")).toBeDisabled();
+});

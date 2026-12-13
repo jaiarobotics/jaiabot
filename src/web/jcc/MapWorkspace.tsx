@@ -27,7 +27,16 @@ const overlays = [
     [LayerTitles.EXCLUDED_TASK_PACKETS_LAYER, "Excluded packets"],
 ] as const;
 
-export default function MapWorkspace() {
+const lengths = [0, 50, 100, 150, 250, 500, 1000, Infinity];
+
+export default function MapWorkspace({
+    meters,
+    setMeters,
+}: {
+    meters: number;
+    setMeters: (meters: number) => void;
+}) {
+    const index = lengths.indexOf(meters);
     const context = useContext(JaiaContext);
     const dispatch = useContext(JaiaDispatchContext);
     const [, refresh] = useReducer((value) => value + 1, 0);
@@ -71,6 +80,34 @@ export default function MapWorkspace() {
             >
                 Obstacle zones <span>{count} ›</span>
             </button>
+            <div className="path-length">
+                <label htmlFor="path-length">Bot paths</label>
+                <button
+                    aria-label="Shorten bot paths"
+                    disabled={index === 0}
+                    onClick={() => setMeters(lengths[index - 1])}
+                >
+                    −
+                </button>
+                <select
+                    id="path-length"
+                    value={meters}
+                    onChange={(event) => setMeters(Number(event.target.value))}
+                >
+                    {lengths.map((length) => (
+                        <option key={length} value={length}>
+                            {length === 0 ? "Off" : length === Infinity ? "Full" : `${length} m`}
+                        </option>
+                    ))}
+                </select>
+                <button
+                    aria-label="Lengthen bot paths"
+                    disabled={index === lengths.length - 1}
+                    onClick={() => setMeters(lengths[index + 1])}
+                >
+                    +
+                </button>
+            </div>
             <details>
                 <summary>Map overlays</summary>
                 <div className="overlay-picker">

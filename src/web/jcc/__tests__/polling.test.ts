@@ -378,6 +378,32 @@ describe("pollStatus", () => {
         expect(warning.style.visibility).toBe("hidden");
     });
 
+    test("records each connected fix once across status polls", async () => {
+        const tracks = new Map();
+        const fix = {
+            time: "90000000",
+            received_time: "90000000",
+            location: { lat: 41, lon: -71 },
+        };
+        const status = {
+            time: "91000000",
+            bots: [
+                { ...fix, bot_id: 21 },
+                { ...fix, bot_id: 22, received_time: "1000000" },
+            ],
+        };
+        global.fetch = jest.fn((_url: string, init: RequestInit) => {
+            const body = JSON.parse(init.body as string).engineering_status ? {} : { status };
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+        }) as unknown as typeof fetch;
+
+        await pollStatus(tracks);
+        await pollStatus(tracks);
+
+        expect([...tracks.keys()]).toEqual([21]);
+        expect(tracks.get(21)).toEqual([{ time: 90000, position: [-71, 41] }]);
+    });
+
     test("combines each bot's status with its engineering status", async () => {
         const engineering: Engineering = { bot_id: 7, query_engineering_status: true };
         global.fetch = jest.fn((_url: string, init: RequestInit) => {

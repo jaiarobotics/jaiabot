@@ -45,9 +45,7 @@ const RC_STATE = MissionState.IN_MISSION__UNDERWAY__MOVEMENT__REMOTE_CONTROL__SU
 /**
  * The root of the JCC interface
  */
-export default function App() {
-    const workspaceLayout =
-        new URLSearchParams(window.location.search).get("layout") === "workspace";
+export default function App({ workspaceLayout = false }) {
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
     useEffect(() => {

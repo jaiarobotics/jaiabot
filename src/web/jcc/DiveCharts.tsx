@@ -1,5 +1,6 @@
 import { KeyboardEvent, memo, useContext } from "react";
 import { TaskPacket } from "@proto/jaiabot/messages/jaia_dccl";
+import { diveSamples } from "../data/task_packets/dive-samples";
 import { fromLonLat } from "ol/proj";
 import { JaiaDispatchContext } from "../context/JaiaContext";
 import { JaiaActions } from "../context/jaia-actions";
@@ -12,27 +13,6 @@ const metrics = [
     ["temperature", "Mean temperature", "°C"],
     ["salinity", "Mean salinity", "PSS"],
 ] as const;
-
-function mean(values: number[]) {
-    const valid = values.filter(Number.isFinite);
-    return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : undefined;
-}
-
-export function diveSamples(packets: TaskPacket[]) {
-    return packets
-        .filter((p) => p.dive && Number.isFinite(Number(p.start_time)))
-        .map((packet) => {
-            const readings = packet.dive.measurement ?? [];
-            return {
-                packet,
-                time: Number(packet.start_time),
-                depth: packet.dive.depth_achieved,
-                temperature: mean(readings.map((m) => m.mean_temperature)),
-                salinity: mean(readings.map((m) => m.mean_salinity)),
-            };
-        })
-        .sort((a, b) => a.time - b.time);
-}
 
 type Samples = ReturnType<typeof diveSamples>;
 

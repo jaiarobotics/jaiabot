@@ -60,6 +60,7 @@ export default function Map({ workspace = false }) {
      * @returns {void}
      */
     const handleMapClick = (event: MapBrowserEvent<PointerEvent>) => {
+        if (map.getTarget() !== "map") return;
         const mapMode = jaiaGlobal.getMapMode();
         switch (mapMode) {
             case MapModes.RALLY:

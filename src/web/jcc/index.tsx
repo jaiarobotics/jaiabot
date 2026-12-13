@@ -1,5 +1,6 @@
 import * as ReactDOM from "react-dom/client";
 import App from "./App";
+import { sessionTracks } from "./history/tracks";
 import {
     DATA_MODEL_POLL_TIME,
     GITHUB_POLL_TIME,
@@ -10,8 +11,11 @@ import {
 import { pollGitHub, pollInternet, pollMetadata, pollStatus, pollTaskPackets } from "./polling";
 import { fallBackToNaturalEarthWithoutInternet } from "../openlayers/layers/tile/base-map-fallback";
 
+const workspaceLayout = new URLSearchParams(window.location.search).get("layout") === "workspace";
+const pollFleet = () => pollStatus(workspaceLayout ? sessionTracks : undefined);
+
 // Make initial calls
-pollStatus();
+pollFleet();
 pollTaskPackets();
 pollMetadata();
 pollGitHub();
@@ -19,7 +23,7 @@ pollGitHub();
 pollInternet().then(fallBackToNaturalEarthWithoutInternet);
 
 // Start intervals
-const statusInterval = setInterval(async () => pollStatus(), DATA_MODEL_POLL_TIME);
+const statusInterval = setInterval(pollFleet, DATA_MODEL_POLL_TIME);
 const taskPacketInterval = setInterval(async () => pollTaskPackets(), TASK_PACKET_POLL_TIME);
 const metadataInterval = setInterval(async () => pollMetadata(), METADATA_POLL_TIME);
 const gitHubInterval = setInterval(async () => pollGitHub(), GITHUB_POLL_TIME);
@@ -27,7 +31,7 @@ const internetInterval = setInterval(async () => pollInternet(), INTERNET_POLL_T
 
 let element = document.getElementById("root");
 const root = ReactDOM.createRoot(element);
-root.render(<App />);
+root.render(<App workspaceLayout={workspaceLayout} />);
 
 // Prefetch Plotly in the background immediately after app renders.
 // It is only used by DepthMap3D but we want it ready before the user opens that panel.

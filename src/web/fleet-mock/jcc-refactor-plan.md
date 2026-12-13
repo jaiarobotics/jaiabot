@@ -22,6 +22,12 @@ Open **Offload**. Check the hub, queue position and progress for each transfer. 
 
 Use **Retry** on a failed bot and confirm its ID. A sent request acknowledges submission only. Watch the queue for the result. Test a partial failure and a dropped hub link. **Download to this device** exports KMZ and CSV for all included packets in the loaded dates. Choose **View data** for filtered exports. CTD always requests the available hub profiles.
 
+### Check History and bot paths (5C)
+
+Open **Map → Bot paths**. Shorten or lengthen the 100 m trail, choose **Full** for the continuous track or **Off** to hide it. The workspace keeps the latest 3,600 valid positions per bot in the current tab. A gap over 30 seconds breaks the path. Reloading clears the session.
+
+Open **History** and scrub, step or play at different speeds. Switch bots and readings. Each point shows the last report at or before the playback time. Select a dive in **Data**, then open **History** to review filtered dives with locations. Dives appear as separate points. **Back to live** or Escape restores the live map. Check that polling continued and that reopening History includes new positions.
+
 ### Check maps and routing
 
 Open **Map** and switch between Streets, Satellite, NOAA charts and Natural Earth. Check that the street map falls back to Natural Earth on startup without internet. Toggle a saved layer and a mission overlay independently. Pan and zoom, then choose **Save visible area to hub** and review the source, tile count and estimated download. Check available hub storage before saving. Test a partial download, cancel a transfer and import a GeoTIFF on a test hub.

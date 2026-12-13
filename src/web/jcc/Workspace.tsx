@@ -30,6 +30,8 @@ import PanelDivider from "./PanelDivider";
 import MissionCommandButton from "./MissionCommandButton";
 import Planner from "./Planner";
 import MapWorkspace from "./MapWorkspace";
+import HistoryButton from "./history/HistoryButton";
+import LivePaths from "./history/LivePaths";
 import WorkspaceTools from "./WorkspaceTools";
 import "./Workspace.less";
 
@@ -75,6 +77,7 @@ export default function Workspace({ map, panel, details }: Props) {
     const dispatch = useContext(JaiaDispatchContext);
     const [minimized, setMinimized] = useState(false);
     const [fullMap, setFullMap] = useState(false);
+    const [meters, setMeters] = useState(100);
     const [wide, setWide] = useState(false);
     const [fullData, setFullData] = useState(false);
     const content = useRef<HTMLElement>(null);
@@ -179,6 +182,7 @@ export default function Workspace({ map, panel, details }: Props) {
                           ? "Hub link lost"
                           : "Hub connected"}
                 </div>
+                {context && <HistoryButton />}
                 {open && !expanded && (
                     <button
                         className="workspace-width"
@@ -204,6 +208,7 @@ export default function Workspace({ map, panel, details }: Props) {
             </header>
             <div className="workspace-map" hidden={expanded}>
                 {map}
+                <LivePaths meters={meters} />
                 {context?.jaiaGlobal.getMapMode() === MapModes.RALLY && (
                     <button
                         className="cancel-rally"
@@ -259,7 +264,9 @@ export default function Workspace({ map, panel, details }: Props) {
                                 </DataWorkspace>
                             )}
                             {visiblePanel === ButtonNames.WORKSPACE_TOOLS && <WorkspaceTools />}
-                            {visiblePanel === ButtonNames.WORKSPACE_MAP && <MapWorkspace />}
+                            {visiblePanel === ButtonNames.WORKSPACE_MAP && (
+                                <MapWorkspace meters={meters} setMeters={setMeters} />
+                            )}
                             {visiblePanel === ButtonNames.EXCLUSION_ZONES_PANEL && (
                                 <button
                                     className="back-to-tools"

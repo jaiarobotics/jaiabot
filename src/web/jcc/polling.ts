@@ -1,3 +1,4 @@
+import { Tracks, recordStatus } from "./history/tracks";
 import { bots } from "../data/bots/bots";
 import { hubs } from "../data/hubs/hubs";
 import { jaiaGlobal } from "../data/jaia_global/jaia-global";
@@ -57,7 +58,7 @@ let lastStatusHubTime: number | undefined;
  *
  * @returns {void}
  */
-export async function pollStatus() {
+export async function pollStatus(tracks?: Tracks) {
     if (statusRequestInFlight) {
         const now = new Date().getTime();
         const duration = now - statusRequestStartTime;
@@ -103,7 +104,7 @@ export async function pollStatus() {
         );
         const hubStatuses = toPortalHubStatuses(status);
 
-        updateBots(botStatuses);
+        updateBots(botStatuses, tracks);
         updateHubs(hubStatuses);
         ageUnreportedNodes(botStatuses, hubStatuses, Number(status.time ?? 0));
         updateJaiaGlobal(status.controlling_client_id ?? null);
@@ -439,12 +440,15 @@ function getActiveLinkStatusAges(botStatus: BotStatus, hubTime: number): LinkSta
  * @param {PortalBotStatus} botStatuses Bot data from the server
  * @returns {void}
  */
-function updateBots(botStatuses: PortalBotStatus[]) {
+function updateBots(botStatuses: PortalBotStatus[], tracks?: Tracks) {
     for (let botStatus of botStatuses) {
         const numericBotID = botStatus.bot_status?.bot_id ?? -1;
         const wasCommsDropped = bots.getBot(numericBotID)?.isCommsDropped() ?? false;
         bots.setBot(botStatus);
         botStatus.is_disconnected = bots.getBot(numericBotID)?.isCommsDropped() ?? false;
+        if (tracks && botStatus.bot_status && !botStatus.is_disconnected) {
+            recordStatus(tracks, botStatus.bot_status);
+        }
         handleBotSoundEffects(wasCommsDropped, botStatus.is_disconnected);
     }
     bots.setTick(bots.getTick() + 1);
