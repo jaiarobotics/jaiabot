@@ -4,6 +4,7 @@ import { JaiaActions } from "../../../context/jaia-actions";
 
 import TakeControlDialog from "../TakeControl/TakeControlDialog/TakeControlDialog";
 import { StartAllMissionsDialog } from "./StartAllMissionsDialog";
+import { startReadiness } from "../mission-readiness";
 import { DisabledCodes } from "../disabled-codes";
 import { describeRouteWarningsForBots } from "../route-warnings";
 
@@ -21,8 +22,8 @@ import { getRouteWarnings, RouteWarning } from "../../../utils/routing/routing-s
 
 import { Command, Command_CommandType } from "@proto/jaiabot/messages/jaia_dccl";
 import { ButtonNames, ButtonTypes, DialogActions } from "../../../types/context-types";
-import { isCommandAvailable, isControllingClient, sendBotCommand } from "../../../utils/commands";
-import { MDI_BUTTON_SIZE, MIN_BATTERY_PERCENT, UNASSIGNED_ID } from "../../../utils/constants";
+import { isControllingClient, sendBotCommand } from "../../../utils/commands";
+import { MDI_BUTTON_SIZE } from "../../../utils/constants";
 
 interface Props {
     label?: string;
@@ -57,25 +58,9 @@ export default function StartAllMissionsButton(props: Props) {
         const updatedBotReadyStates = new Map<DisabledCodes, number[]>(initBotReadyStates());
 
         for (const [botID, bot] of props.bots.entries()) {
-            if (bot.isCommsDropped()) {
-                updatedBotReadyStates.get(DisabledCodes.NO_COMMS).push(botID);
-            } else if (
-                !isCommandAvailable(
-                    Command_CommandType.START_MISSION,
-                    bot.getMissionStatus().missionState,
-                )
-            ) {
-                updatedBotReadyStates.get(DisabledCodes.MISSION_STATE).push(botID);
-            } else if (isMissionUnassigned(botID)) {
-                updatedBotReadyStates.get(DisabledCodes.NO_MISSION).push(botID);
-            }
-
-            // Download queue
-            else if (isCritiallyLowBattery(bot.getBatteryPercent())) {
-                updatedBotReadyStates.get(DisabledCodes.LOW_BATTERY).push(botID);
-            } else {
-                updatedBotReadyStates.get(DisabledCodes.NONE).push(botID);
-            }
+            updatedBotReadyStates
+                .get(startReadiness(bot, missionsManager.getMissionID(botID)))
+                .push(botID);
         }
 
         setBotReadyStates(updatedBotReadyStates);
@@ -205,24 +190,4 @@ function initBotReadyStates() {
         [DisabledCodes.LOW_BATTERY, []],
     ];
     return botReadyStates;
-}
-
-/**
- * Checks whether the supplied Bot ID is associated with a mission
- *
- * @param {number} botID Used in mission lookup
- * @returns {boolean} True if the Bot does not have an assigned mission
- */
-function isMissionUnassigned(botID: number) {
-    return missionsManager.getMissionID(botID) === UNASSIGNED_ID;
-}
-
-/**
- * Checks whether the supplied battery percent is below the min threshold
- *
- * @param {number} batteryPercent Bot's battery percent
- * @returns {boolean} True if the Bots battery is below the min threshold
- */
-function isCritiallyLowBattery(batteryPercent: number) {
-    return batteryPercent < MIN_BATTERY_PERCENT;
 }

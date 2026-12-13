@@ -10,6 +10,14 @@ On the feature branch, open the running JCC with `?layout=workspace` appended to
 
 Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens the map's task packet filters, and Offload opens the current offload panel. Tools holds the remaining commands, obstacle zones, measurement, help and undo. Settings includes offline maps.
 
+### Check command targeting
+
+In the simulator, choose **Start fleet** or **Stop fleet**. Review the checked bot IDs and the reason beside each unavailable bot. Clear the selection and pick a subset. Check that the final button names the one bot or shows the selected count. Cancel while editing a survey and verify the draft is still there.
+
+Open a bot's details to start or stop just that bot. Fleet starts skip low batteries. An individual start requires an explicit override in that case. Compare the per-bot results with simulator logs. A sent command still needs a status update to verify what the bot did.
+
+Try changing control in a second client before confirming, then during a batch. Verify no further requests go out after JCC detects lost control. If a selected plan or its warnings change before confirmation, review the updated list and confirm again. Newly eligible bots should stay unchecked.
+
 ### Check mission editing
 
 Start a manual mission in Planner. Tap the map to place three waypoints. Drag the middle pin and check both leg distances, then Undo. Tap the pin to open its task and the action menu. Choose Add before or Add after, then tap the new location. Expand a mission in Missions for the full waypoint list, including distances hidden on crowded map legs. A generated detour stays read-only.
@@ -34,7 +42,7 @@ Open `src/web/fleet-mock/jaia-web-v2.html` directly in a browser. Try Fleet → 
 Run from `src/web` in the configured checkout. The focused tests cover the workspace and the components it reuses.
 
 ```sh
-npm test -- --ci --runInBand --runTestsByPath jcc/__tests__/Workspace.test.tsx context/handlers/__tests__/selection-handlers.test.ts components/Map/__tests__/Map.test.tsx components/MissionsPanel/__tests__/MissionsPanel.test.tsx jcc/__tests__/polling.test.ts
+npm test -- --ci --runInBand --runTestsByPath jcc/__tests__/Workspace.test.tsx jcc/__tests__/MissionCommandButton.test.tsx context/handlers/__tests__/selection-handlers.test.ts components/Map/__tests__/Map.test.tsx components/MissionsPanel/__tests__/MissionsPanel.test.tsx jcc/__tests__/polling.test.ts
 ./node_modules/.bin/tsc --noEmit --skipLibCheck
 npm test -- --ci --runInBand
 ./node_modules/.bin/webpack --mode development --env OUTPUT_DIR="$(mktemp -d)"

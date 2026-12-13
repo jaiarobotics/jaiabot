@@ -4,6 +4,7 @@ import { JaiaActions } from "../../../context/jaia-actions";
 
 import TakeControlDialog from "../TakeControl/TakeControlDialog/TakeControlDialog";
 import { StopDialog } from "./StopDialog";
+import { stopReadiness } from "../mission-readiness";
 import { DisabledCodes } from "../disabled-codes";
 
 import { Icon } from "@mdi/react";
@@ -15,7 +16,7 @@ import Bot from "../../../data/bots/bot";
 import { Command, Command_CommandType } from "@proto/jaiabot/messages/jaia_dccl";
 import { DialogActions } from "../../../types/context-types";
 import { MDI_BUTTON_SIZE } from "../../../utils/constants";
-import { isCommandAvailable, isControllingClient, sendBotCommand } from "../../../utils/commands";
+import { isControllingClient, sendBotCommand } from "../../../utils/commands";
 
 interface Props {
     bot: Bot;
@@ -45,19 +46,7 @@ export default function StopButton(props: Props) {
         return className;
     };
 
-    /**
-     * Checks the Bot's state and decides what disabled code (if any) applies based on the button conditions
-     *
-     * @returns {DisabledCodes} The applicable disabled code based on the Bot and button conditions
-     */
-    const getDisabledCode = () => {
-        if (
-            !isCommandAvailable(Command_CommandType.STOP, props.bot.getMissionStatus().missionState)
-        ) {
-            return DisabledCodes.MISSION_STATE;
-        }
-        return DisabledCodes.NONE;
-    };
+    const getDisabledCode = () => stopReadiness(props.bot, "individual");
 
     /**
      * Determines what dialog to display on click (take control or activate)

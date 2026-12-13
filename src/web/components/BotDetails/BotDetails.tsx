@@ -7,6 +7,7 @@ import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaContextType, JaiaAction } from "../../types/context-types";
 import { JaiaActions } from "../../context/jaia-actions";
 
+import MissionCommandButton from "../../jcc/MissionCommandButton";
 import StopButton from "../../components/__buttons__/StopButton/StopButton";
 import SystemButton from "../../components/__buttons__/SystemButton/SystemButton";
 import ActivateButton from "../../components/__buttons__/ActivateButton/ActivateButton";
@@ -48,7 +49,7 @@ import AccordionDetails from "@mui/material/AccordionDetails";
 
 import "./BotDetails.less";
 
-export default function BotDetails() {
+export default function BotDetails({ workspace = false }) {
     const jaiaContext: JaiaContextType = useContext(JaiaContext);
     const jaiaDispatch: React.Dispatch<JaiaAction> = useContext(JaiaDispatchContext);
 
@@ -112,12 +113,29 @@ export default function BotDetails() {
                         </div>
                     </div>
                     <div className="details-toolbar">
-                        <StopButton bot={bot} />
-                        <StartMissionButton
-                            bot={bot}
-                            mission={mission}
-                            missionSetName={jaiaContext.missionSet.getName()}
-                        />
+                        {workspace ? (
+                            <>
+                                <MissionCommandButton
+                                    key={`stop-${botID}`}
+                                    action="Stop"
+                                    botID={botID}
+                                />
+                                <MissionCommandButton
+                                    key={`start-${botID}`}
+                                    action="Start"
+                                    botID={botID}
+                                />
+                            </>
+                        ) : (
+                            <>
+                                <StopButton bot={bot} />
+                                <StartMissionButton
+                                    bot={bot}
+                                    mission={mission}
+                                    missionSetName={jaiaContext.missionSet.getName()}
+                                />
+                            </>
+                        )}
                         <DeleteMissionButton
                             deleteAll={false}
                             missionID={mission?.getMissionID()}

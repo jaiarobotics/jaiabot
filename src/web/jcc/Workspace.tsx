@@ -25,8 +25,7 @@ import { CLOUD_HUB_ID, UNASSIGNED_ID } from "../utils/constants";
 import NodeList from "../components/NodeList/NodeList";
 import NotificationDot from "../components/NotificationDot/NotificationDot";
 import TaskPacketFilter from "../components/SettingsPanel/TaskPacketFilter/TaskPacketFilter";
-import StartAllMissionsButton from "../components/__buttons__/StartAllMissionsButton/StartAllMissionsButton";
-import StopAllBotsButton from "../components/__buttons__/StopAllBotsButton/StopAllBotsButton";
+import MissionCommandButton from "./MissionCommandButton";
 import Planner from "./Planner";
 import WorkspaceTools from "./WorkspaceTools";
 import "./Workspace.less";
@@ -144,7 +143,6 @@ export default function Workspace({ map, panel, details }: Props) {
     }
 
     const hubs = Array.from(context?.hubs.getHubs().values() ?? []);
-    const bots = context?.bots.getBots();
     const fleet = hubs[0]?.getFleetID();
     const open = !minimized && !fullMap;
     return (
@@ -202,16 +200,8 @@ export default function Workspace({ map, panel, details }: Props) {
                         hidden={fullMap}
                     >
                         <div className="fleet-actions">
-                            <StopAllBotsButton
-                                bots={bots}
-                                label={minimized ? "Stop" : "Stop all bots"}
-                            />
-                            <StartAllMissionsButton
-                                bots={bots}
-                                missions={context.missionSet.getMissions()}
-                                missionSetName={context.missionSet.getName()}
-                                label={minimized ? "Start" : "Start all missions"}
-                            />
+                            <MissionCommandButton action="Stop" minimized={minimized} />
+                            <MissionCommandButton action="Start" minimized={minimized} />
                         </div>
                         <NodeList onSelect={inspect} />
                     </section>

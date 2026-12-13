@@ -108,13 +108,13 @@ export class Bots {
             bot.setLocation(botStatus.location);
         }
 
-        if (botStatus.battery_percent) {
+        if (botStatus.battery_percent !== undefined) {
             bot.setBatteryPercent(botStatus.battery_percent);
         }
 
         bot.setWifiLinkQuality(botStatus.wifi_link_quality_percentage);
 
-        if (portalBotStatus.status_age) {
+        if (portalBotStatus.status_age !== undefined) {
             bot.setStatusAge(portalBotStatus.status_age);
         }
 

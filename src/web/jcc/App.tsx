@@ -80,7 +80,7 @@ export default function App() {
                                 <TakeControl />
                             </>
                         }
-                        details={<Details />}
+                        details={<Details workspace />}
                         panel={<Panel workspace />}
                     />
                 ) : (
@@ -108,7 +108,7 @@ export default function App() {
 /**
  * Controls the rendering of HubDetails and BotDetails
  */
-function Details() {
+function Details({ workspace = false }) {
     const jaiaContext = useContext(JaiaContext);
 
     if (jaiaContext === null) {
@@ -119,7 +119,7 @@ function Details() {
         case NodeTypes.HUB:
             return <HubDetails />;
         case NodeTypes.BOT:
-            return <BotDetails />;
+            return <BotDetails workspace={workspace} />;
         default:
             return;
     }

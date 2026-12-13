@@ -55,7 +55,7 @@ test("minimizing and restoring Planner preserves the survey and mounted editor",
     refresh();
     expect(draft).not.toBeVisible();
     expect(screen.queryAllByRole("button", { expanded: true })).toHaveLength(0);
-    expect(screen.getByLabelText("stop-all-bots")).toBeVisible();
+    expect(screen.getByLabelText("Stop fleet")).toBeVisible();
     click("Planner");
     expect(screen.getByText("Tap map for end location")).toBe(draft);
     expect(draft).toBeVisible();

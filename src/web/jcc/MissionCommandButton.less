@@ -1,0 +1,113 @@
+.mission-command .MuiDialog-paper {
+    background: #192631;
+    color: #f5f8fa;
+    border: 1px solid #425361;
+    border-radius: 14px;
+    margin: 12px;
+    width: min(440px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    font: 15px/1.45 sans-serif;
+    .MuiDialogTitle-root {
+        font: bold 21px sans-serif;
+        padding: 20px;
+    }
+    .MuiDialogContent-root {
+        padding: 0 20px;
+    }
+    button {
+        cursor: pointer;
+        font: bold 15px sans-serif;
+        background: #354653;
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        min-height: 44px;
+        padding: 0 14px;
+        &:disabled {
+            opacity: 0.55;
+            cursor: default;
+        }
+        &:focus-visible {
+            outline: 2px solid #61d8ed;
+        }
+    }
+    .MuiDialogActions-root {
+        padding: 16px 20px;
+        border-top: 1px solid #425361;
+        .start {
+            background: #ffbf48;
+            color: #101a23;
+        }
+        .stop {
+            background: #bd3537;
+        }
+    }
+    p {
+        margin: 0 0 12px;
+        overflow-wrap: anywhere;
+    }
+    [role="alert"] {
+        padding: 0 20px;
+    }
+    [role="alert"],
+    small {
+        color: #ffd07a;
+    }
+    .target-summary,
+    .target-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 48px;
+    }
+    .target-summary {
+        justify-content: space-between;
+        button {
+            background: none;
+            color: #7ae2f2;
+            padding: 0;
+        }
+    }
+    .target-row {
+        border-top: 1px solid #364652;
+        padding: 10px 0;
+        &:has(input:enabled) {
+            cursor: pointer;
+        }
+        &[data-disabled="true"] {
+            color: #a9bac6;
+        }
+        input {
+            flex-shrink: 0;
+            width: 21px;
+            height: 21px;
+            accent-color: #ffbf48;
+        }
+        small {
+            display: block;
+            font-size: 14px;
+            margin-top: 4px;
+        }
+    }
+}
+
+.jcc-workspace .node-details .details-toolbar {
+    gap: 8px;
+    > .mission-command-trigger {
+        flex: 1;
+        .jaia-button {
+            font: bold 14px sans-serif;
+            text-transform: none;
+            text-wrap: balance;
+            background: #354653 !important;
+            color: white;
+            min-height: 46px;
+            width: 100%;
+            border: 1px solid #708596;
+            box-shadow: none;
+            &.stop {
+                color: #ffaaa9;
+            }
+        }
+    }
+}

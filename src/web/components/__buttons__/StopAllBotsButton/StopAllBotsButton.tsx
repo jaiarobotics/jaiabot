@@ -4,6 +4,7 @@ import { JaiaActions } from "../../../context/jaia-actions";
 
 import TakeControlDialog from "../TakeControl/TakeControlDialog/TakeControlDialog";
 import { StopAllBotsDialog } from "./StopAllBotsDialog";
+import { stopReadiness } from "../mission-readiness";
 import { DisabledCodes } from "../disabled-codes";
 
 import { Icon } from "@mdi/react";
@@ -14,7 +15,7 @@ import Bot from "../../../data/bots/bot";
 
 import { DialogActions } from "../../../types/context-types";
 import { Command, Command_CommandType } from "@proto/jaiabot/messages/jaia_dccl";
-import { isCommandAvailable, isControllingClient, sendBotCommand } from "../../../utils/commands";
+import { isControllingClient, sendBotCommand } from "../../../utils/commands";
 import { MDI_BUTTON_SIZE } from "../../../utils/constants";
 
 interface Props {
@@ -47,15 +48,7 @@ export default function StopAllBotsButton(props: Props) {
         const updatedBotReadyStates = new Map<DisabledCodes, number[]>(initBotReadyStates());
 
         for (const [botID, bot] of props.bots.entries()) {
-            if (bot.isCommsDropped()) {
-                updatedBotReadyStates.get(DisabledCodes.NO_COMMS).push(botID);
-            } else if (
-                !isCommandAvailable(Command_CommandType.STOP, bot.getMissionStatus().missionState)
-            ) {
-                updatedBotReadyStates.get(DisabledCodes.MISSION_STATE).push(botID);
-            } else {
-                updatedBotReadyStates.get(DisabledCodes.NONE).push(botID);
-            }
+            updatedBotReadyStates.get(stopReadiness(bot, "fleet")).push(botID);
         }
 
         setBotReadyStates(updatedBotReadyStates);

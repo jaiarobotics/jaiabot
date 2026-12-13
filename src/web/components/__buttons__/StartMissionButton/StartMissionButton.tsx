@@ -4,6 +4,7 @@ import { JaiaActions } from "../../../context/jaia-actions";
 
 import TakeControlDialog from "../TakeControl/TakeControlDialog/TakeControlDialog";
 import { StartMissionDialog } from "./StartMissionDialog";
+import { startReadiness } from "../mission-readiness";
 import { DisabledCodes } from "../disabled-codes";
 import { describeRouteWarning } from "../route-warnings";
 
@@ -16,14 +17,14 @@ import Mission from "../../../data/mission_set/mission";
 import { Command, Command_CommandType } from "@proto/jaiabot/messages/jaia_dccl";
 import { MissionPlan } from "@proto/jaiabot/messages/mission";
 import { DialogActions } from "../../../types/context-types";
-import { isCommandAvailable, isControllingClient, sendBotCommand } from "../../../utils/commands";
+import { isControllingClient, sendBotCommand } from "../../../utils/commands";
 
 import { mdiPlay } from "@mdi/js";
 import { missionsManager } from "../../../data/missions_manager/missions-manager";
 import { exclusionZoneSet } from "../../../data/exclusion_zones/exclusion-zone-set";
 import { buildZoneGeometry } from "../../../utils/routing/router";
 import { getRouteWarnings } from "../../../utils/routing/routing-status";
-import { MDI_BUTTON_SIZE, MIN_BATTERY_PERCENT, UNASSIGNED_ID } from "../../../utils/constants";
+import { MDI_BUTTON_SIZE } from "../../../utils/constants";
 
 interface Props {
     bot: Bot;
@@ -55,37 +56,8 @@ export default function StartMissionButton(props: Props) {
         return className;
     };
 
-    /**
-     * Checks the Bot's state and decides what disabled code (if any) applies based on the button conditions
-     *
-     * @returns {DisabledCodes} The applicable disabled code based on the Bot and button conditions
-     */
-    const getDisabledCode = () => {
-        if (props.bot.isCommsDropped()) {
-            return DisabledCodes.NO_COMMS;
-        }
-
-        if (
-            !isCommandAvailable(
-                Command_CommandType.START_MISSION,
-                props.bot.getMissionStatus().missionState,
-            )
-        ) {
-            return DisabledCodes.MISSION_STATE;
-        }
-
-        if (missionsManager.getMissionID(props.bot.getBotID()) === UNASSIGNED_ID) {
-            return DisabledCodes.NO_MISSION;
-        }
-
-        // Download queue check
-
-        if (props.bot.getBatteryPercent() < MIN_BATTERY_PERCENT) {
-            return DisabledCodes.LOW_BATTERY;
-        }
-
-        return DisabledCodes.NONE;
-    };
+    const getDisabledCode = () =>
+        startReadiness(props.bot, missionsManager.getMissionID(props.bot.getBotID()));
 
     // Tested when the dialog opens, not on every Bot status update while it is open
     const routeWarnings = useMemo(() => {
