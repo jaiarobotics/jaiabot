@@ -30,6 +30,48 @@ import waypointDiveListenIcon from "../../style/icons/waypoint-dive-listen.svg";
 import waypointDriftListenIcon from "../../style/icons/waypoint-drift-listen.svg";
 import missionFlagIcon from "../../style/icons/mission-flag.svg";
 
+const MIN_NUMBERED_PIN_SPACING = 30;
+const MIN_PIN_SPACING = 14;
+const PIN_HEIGHT = 32;
+const TASK_PIN_HEIGHT = 48;
+const MINI_PIN_HEIGHT = 14;
+const DOT_RADIUS = 3;
+
+function setMarkerStyle(
+    feature: Feature<Point>,
+    mission: Mission,
+    waypointNum: number,
+    full: Style,
+    compact: boolean,
+    smaller: () => { mini: Style; dot: Style },
+) {
+    const selected = jaiaGlobal.getSelectedWaypoint();
+    if (
+        !compact ||
+        (selected.missionID === mission.getMissionID() && selected.waypointNum === waypointNum)
+    ) {
+        feature.setStyle(full);
+        return;
+    }
+
+    const [cx, cy] = feature.getGeometry().getCoordinates();
+    const spacing = Math.min(
+        ...[waypointNum - 1, waypointNum + 1].map((num) => {
+            const neighbor = mission.getWaypoint(num)?.getLocation();
+            if (!neighbor) return Infinity;
+            const [x, y] = fromLonLat([neighbor.lon, neighbor.lat]);
+            return Math.hypot(x - cx, y - cy);
+        }),
+    );
+    const { mini, dot } = smaller();
+    feature.setStyle((_, resolution) => {
+        const pixels = spacing / resolution;
+        if (pixels < MIN_PIN_SPACING) return dot;
+        if (pixels < MIN_NUMBERED_PIN_SPACING) return mini;
+        return full;
+    });
+}
+
 /**
  * Creates a waypoint icon to be placed on the map with the correct label and color
  *
@@ -64,33 +106,29 @@ export function generateWaypointFeature(
     feature.set("waypointNum", waypointNum);
     feature.set("isDetour", isDetour);
     const pin = generateWaypointStyle(waypointNum, mission, isBlocked);
-    const selected = jaiaGlobal.getSelectedWaypoint();
-    if (
-        !compact ||
-        (selected.missionID === mission.getMissionID() && selected.waypointNum === waypointNum)
-    ) {
-        feature.setStyle(pin);
-        return feature;
-    }
-
-    const spacing = Math.min(
-        ...[waypointNum - 1, waypointNum + 1].map((num) => {
-            const neighbor = mission.getWaypoint(num)?.getLocation();
-            if (!neighbor) return Infinity;
-            const [x, y] = fromLonLat([neighbor.lon, neighbor.lat]);
-            const [cx, cy] = feature.getGeometry().getCoordinates();
-            return Math.hypot(x - cx, y - cy);
-        }),
-    );
-    const dot = new Style({
-        image: new Circle({
-            radius: 3,
-            fill: new Fill({ color: getWaypointColor(mission, waypointNum, isBlocked) }),
-            stroke: new Stroke({ width: 1, color: OpenLayersColors.OUTLINE }),
-        }),
-        zIndex: pin.getZIndex(),
+    setMarkerStyle(feature, mission, waypointNum, pin, compact, () => {
+        const color = getWaypointColor(mission, waypointNum, isBlocked);
+        const zIndex = pin.getZIndex();
+        return {
+            mini: new Style({
+                image: new Icon({
+                    src: waypointIcon,
+                    anchor: [0.5, 1],
+                    scale: MINI_PIN_HEIGHT / PIN_HEIGHT,
+                    color,
+                }),
+                zIndex,
+            }),
+            dot: new Style({
+                image: new Circle({
+                    radius: DOT_RADIUS,
+                    fill: new Fill({ color }),
+                    stroke: new Stroke({ width: 1, color: OpenLayersColors.OUTLINE }),
+                }),
+                zIndex,
+            }),
+        };
     });
-    feature.setStyle((_, resolution) => (spacing < 42 * resolution ? dot : pin));
     return feature;
 }
 
@@ -227,36 +265,40 @@ function generateWaypointLineStyle(
  * @param {Mission} mission Used to style the flag
  * @returns {Feature} Flag located above first waypoint of a mission
  */
-export function generateMissionFlagFeature(location: GeographicCoordinate, mission: Mission) {
+export function generateMissionFlagFeature(
+    location: GeographicCoordinate,
+    mission: Mission,
+    compact = false,
+) {
     const coordinate: Coordinate = [location.lon, location.lat];
     const feature = new Feature({
         geometry: new Point(fromLonLat(coordinate, view.getProjection())),
     });
-    feature.setStyle(generateMissionFlagStyle(mission));
+    const taskType = mission.getWaypoint(1).getTask().getType();
+    const height = taskType === MissionTask_TaskType.NONE ? PIN_HEIGHT : TASK_PIN_HEIGHT;
+    setMarkerStyle(feature, mission, 1, generateMissionFlagStyle(mission, height), compact, () => ({
+        mini: generateMissionFlagStyle(mission, MINI_PIN_HEIGHT, 0.8),
+        dot: generateMissionFlagStyle(mission, DOT_RADIUS, 0.8),
+    }));
     return feature;
 }
 
-/**
- * Styles the flag above the first waypoint of a mission
- *
- * @param {number} mission Used to distinguish missions + get task type
- * @returns {Style} Style to be applied to the mission flag feature
- */
-function generateMissionFlagStyle(mission: Mission) {
-    const taskType = mission.getWaypoint(1).getTask().getType();
-
+function generateMissionFlagStyle(mission: Mission, pinHeight: number, scale = 1) {
     return new Style({
         image: new Icon({
             src: missionFlagIcon,
             color: getWaypointColor(mission),
-            anchor: taskType === MissionTask_TaskType.NONE ? [0.21, 1.62] : [0.21, 1.92],
+            anchor: [0.21, 1],
+            displacement: [0, pinHeight],
+            scale,
         }),
         text: new Text({
             text: getMissionFlagLabel(mission),
             font: "12pt sans-serif",
             fill: new Fill({ color: "black" }),
-            offsetY: taskType === MissionTask_TaskType.NONE ? -61.2175 : -76.75,
-            offsetX: 20,
+            offsetY: -pinHeight - 29 * scale,
+            offsetX: 20 * scale,
+            scale,
         }),
         zIndex: getWaypointZIndex(mission),
     });

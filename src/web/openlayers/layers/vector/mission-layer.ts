@@ -50,7 +50,9 @@ class MissionLayer extends JaiaVectorLayer {
 
         // Add mission flag
         if (waypointNum === 1) {
-            source.addFeature(generateMissionFlagFeature(waypoint.getLocation(), mission));
+            source.addFeature(
+                generateMissionFlagFeature(waypoint.getLocation(), mission, this.compact),
+            );
         }
         // Add connecting line
         else {
