@@ -116,7 +116,7 @@ function Details({ workspace = false }) {
 
     switch (jaiaContext.visibleDetails) {
         case NodeTypes.HUB:
-            return <HubDetails />;
+            return <HubDetails workspace={workspace} />;
         case NodeTypes.BOT:
             return <BotDetails workspace={workspace} />;
         default:

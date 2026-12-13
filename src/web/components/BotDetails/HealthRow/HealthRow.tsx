@@ -2,10 +2,12 @@ import Bot from "../../../data/bots/bot";
 import Hub from "../../../data/hubs/hub";
 import { HealthState } from "@proto/goby/middleware/protobuf/coroner";
 
+import { nodeStatus } from "../../NodeList/node-status";
 import "./HealthRow.less";
 
 interface Props {
     node: Bot | Hub;
+    workspace?: boolean;
 }
 
 /**
@@ -22,6 +24,7 @@ export default function HealthRow(props: Props) {
      * @returns {string} CSS class name corresponding to health state
      */
     const getHealthStateClassName = () => {
+        if (props.workspace && props.node.isCommsDropped()) return "health-state-failed";
         switch (healthState) {
             case HealthState.HEALTH__OK:
                 return "health-state-ok";
@@ -34,7 +37,9 @@ export default function HealthRow(props: Props) {
 
     return (
         <div className="health-row">
-            <p className={getHealthStateClassName()}>{healthState}</p>
+            <p className={getHealthStateClassName()}>
+                {props.workspace ? nodeStatus(props.node) : healthState}
+            </p>
             {errors.map((error, index) => (
                 <p className="error" key={index}>
                     {error}

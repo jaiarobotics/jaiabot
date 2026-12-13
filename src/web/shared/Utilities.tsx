@@ -18,6 +18,11 @@ export function convertMicrosecondsToSeconds(microseconds: number) {
     return seconds;
 }
 
+export function formatPercent(value: number, decimals?: number) {
+    if (!Number.isFinite(value)) return "N/A";
+    return (decimals === undefined ? value : value.toFixed(decimals)) + "%";
+}
+
 export function formatLatitude(lat: number, prec = 5) {
     if (lat == null) {
         return "N/A";

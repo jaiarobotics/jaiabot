@@ -5,6 +5,7 @@
 @focus: #61d8ed;
 
 .jcc-workspace {
+    --panel-min: 340px;
     --panel: clamp(360px, 30vw, 440px);
     --rail: 76px;
     display: grid;
@@ -13,9 +14,12 @@
         "header header header" 50px
         "map controls nav" auto
         "map content nav" minmax(0, 1fr)
-        / minmax(0, 1fr) clamp(340px, var(--panel-size, var(--panel)), calc(100vw - 300px)) var(
-            --rail
-        );
+        / minmax(0, 1fr) clamp(
+            var(--panel-min),
+            var(--panel-size, var(--panel)),
+            calc(100vw - 300px)
+        )
+        var(--rail);
     background: @surface;
 
     &[data-wide="true"] {
@@ -178,6 +182,12 @@
         }
     }
 
+    .fleet-actions,
+    .node-details .details-toolbar {
+        width: min(100%, 336px);
+        align-self: center;
+    }
+
     .workspace-controls {
         grid-area: controls;
         display: flex;
@@ -217,6 +227,7 @@
 
         #nodeList {
             position: static;
+            justify-content: safe center;
             flex-direction: row;
             gap: 8px;
             padding: 4px;
@@ -233,8 +244,12 @@
             .hub-item {
                 font-size: 12px;
             }
-            .selected {
-                outline-width: 3px;
+            button.node-item.faultLevelUnknown {
+                background: #677985;
+                color: white;
+            }
+            button.node-item.selected {
+                outline: 3px solid @focus;
             }
         }
     }
@@ -244,6 +259,7 @@
         .fleet-actions,
         #nodeList {
             flex-direction: column;
+            justify-content: flex-start;
         }
         #nodeList button.selected:not(:focus-visible) {
             outline: none;
@@ -281,6 +297,22 @@
         }
     }
 
+    .workspace-fleet {
+        h2 {
+            display: inline;
+        }
+        p {
+            display: inline;
+            margin-left: 12px;
+            color: #c3d0d9;
+            font-size: 14px;
+        }
+        h3 {
+            margin: 22px 0 4px;
+            color: @accent;
+            font-size: 15px;
+        }
+    }
     .workspace-tools,
     .workspace-fleet {
         padding: 16px;
@@ -309,11 +341,77 @@
         span[data-status] {
             color: @accent;
         }
-        span[data-status="Healthy"] {
-            color: #79dda5;
-        }
         span[data-status="Failed"],
         span[data-status="Disconnected"] {
+            color: #ff9593;
+        }
+    }
+    .node-details {
+        padding: 16px;
+        min-width: 0;
+        .details-heading {
+            padding: 0 0 14px;
+            gap: 12px;
+        }
+        .title-bar h2 {
+            font-size: 20px;
+        }
+        .title-bar h4 {
+            font: 14px sans-serif;
+            color: #c3d0d9;
+        }
+        .accordions-container {
+            overflow: visible;
+        }
+        .accordion-container {
+            margin: 0 0 8px;
+            border: 1px solid #425766;
+            border-radius: 9px;
+            background: @chrome;
+            color: #f1f7fa;
+            box-shadow: none;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+            &::before {
+                display: none;
+            }
+        }
+        .accordion-summary {
+            min-height: 46px;
+            background: #243847;
+            color: inherit;
+            &.Mui-expanded {
+                background: #2d4354;
+            }
+            .MuiAccordionSummary-content {
+                margin: 0;
+            }
+            .MuiTypography-root {
+                font: 600 15px sans-serif;
+            }
+            .MuiAccordionSummary-expandIconWrapper {
+                color: @accent;
+            }
+        }
+        table {
+            width: 100%;
+            font: 14px/1.4 sans-serif;
+        }
+        td:last-child {
+            text-align: right;
+        }
+        .accordion-details-buttons {
+            flex-wrap: wrap;
+        }
+        .health-state-ok {
+            color: #79dda5;
+        }
+        .health-state-degraded,
+        .warning {
+            color: @accent;
+        }
+        .health-state-failed,
+        .error {
             color: #ff9593;
         }
     }
@@ -355,6 +453,7 @@
     }
     @media (max-width: 740px) {
         --rail: 68px;
+        --panel-min: 140px;
         > header {
             font-size: 12px;
             padding: 0 6px;
@@ -398,7 +497,11 @@
                 "header" 50px
                 "controls" auto
                 "map" minmax(0, 1fr)
-                "content" clamp(140px, var(--sheet-size, min(39dvh, 400px)), calc(100dvh - 340px))
+                "content" clamp(
+                    var(--panel-min),
+                    var(--sheet-size, min(39dvh, 400px)),
+                    calc(100dvh - 340px)
+                )
                 "nav" 66px / 100%;
             &[data-full-data="true"] {
                 grid-template:

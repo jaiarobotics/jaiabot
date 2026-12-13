@@ -16,6 +16,10 @@ import { jaiaGlobal } from "../../data/jaia_global/jaia-global";
 import SurveyPlanner from "../../components/SurveyPlanner/SurveyPlanner";
 import WaypointPanel from "../../components/WaypointPanel/WaypointPanel";
 import Workspace from "../Workspace";
+import { HealthState } from "@proto/goby/middleware/protobuf/coroner";
+import HubDetails from "../../components/HubDetails/HubDetails";
+import BotDetails from "../../components/BotDetails/BotDetails";
+import { MissionState } from "@proto/jaiabot/messages/mission";
 
 beforeEach(resetHandlerSingletons);
 
@@ -225,4 +229,107 @@ test("bot path changes survive minimizing and cover Off through Full", () => {
     expect(screen.getByLabelText("Shorten bot paths")).toBeDisabled();
     fireEvent.change(length, { target: { value: "Infinity" } });
     expect(screen.getByLabelText("Lengthen bot paths")).toBeDisabled();
+});
+
+test("dragging past the minimum width collapses to both toolbars and keeps panel state", () => {
+    setup(ButtonNames.WORKSPACE_MAP);
+    const divider = screen.getByRole("separator");
+    const panel = screen.getByRole("complementary");
+    panel.style.setProperty("--panel-min", "340px");
+    jest.spyOn(panel, "getBoundingClientRect").mockReturnValue({ right: 1000 } as DOMRect);
+    divider.hasPointerCapture = () => true;
+    const move = (clientX: number) =>
+        fireEvent(divider, new MouseEvent("pointermove", { bubbles: true, clientX }));
+    move(655);
+    expect(panel).toBeVisible();
+    expect(panel.parentElement.style.getPropertyValue("--panel-size")).toBe("345px");
+    move(720);
+    expect(panel).not.toBeVisible();
+    expect(screen.getByLabelText("Stop fleet")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Map", expanded: false })).toBeVisible();
+    click("Restore");
+    expect(panel).toBeVisible();
+    expect(panel.parentElement.style.getPropertyValue("--panel-size")).toBe("345px");
+    fireEvent.keyDown(screen.getByRole("separator"), { key: "Home" });
+    expect(panel).not.toBeVisible();
+});
+
+describe("fleet units", () => {
+    const state = makeMutableState();
+    beforeEach(() => {
+        state.hubs.setHub({
+            hub_status: { hub_id: 1, health_state: HealthState.HEALTH__OK },
+            status_age: 0,
+        });
+        state.bots.setBot({
+            bot_status: {
+                bot_id: 1,
+                health_state: HealthState.HEALTH__DEGRADED,
+                mission_state: MissionState.PRE_DEPLOYMENT__IDLE,
+                battery_percent: 0,
+            },
+            status_age: 0,
+        });
+        state.bots.setBot({
+            bot_status: { bot_id: 2, health_state: HealthState.HEALTH__OK },
+            status_age: 40000000,
+        });
+    });
+    afterEach(() => {
+        state.bots.getBots().clear();
+        state.hubs.getHubs().clear();
+        state.jaiaGlobal.setSelectedNode({ type: NodeTypes.NONE, id: -1 });
+    });
+    test("the overview counts healthy units and lists only those needing attention", () => {
+        const { dispatch, refresh } = setup(ButtonNames.NONE);
+        expect(screen.getByText("1 of 3 healthy")).toBeVisible();
+        expect(screen.getByRole("button", { name: "Hub 1" })).toHaveAttribute("title", "Healthy");
+        expect(screen.queryByText("Hub 1")).toBeNull();
+        expect(screen.getByText("Disconnected")).toBeVisible();
+        click("Bot 1 Degraded");
+        expect(dispatch).toHaveBeenCalledWith({
+            type: JaiaActions.CLICKED_NODE,
+            clickedNode: { type: NodeTypes.BOT, id: 1 },
+            openDetails: true,
+        });
+        state.bots.getBot(1).setHealthState(HealthState.HEALTH__OK);
+        state.bots.getBot(2).setStatusAge(0);
+        refresh();
+        expect(screen.getByText("3 of 3 healthy")).toBeVisible();
+        expect(screen.queryByText("Needs attention")).toBeNull();
+    });
+
+    test.each([NodeTypes.BOT, NodeTypes.HUB])(
+        "workspace details for %s omit close and delete actions",
+        (type) => {
+            state.jaiaGlobal.setSelectedNode({ type, id: 1 });
+            const context = {
+                ...state,
+                botAccordionStates: { ...state.botAccordionStates, quickLook: true },
+                hubAccordionStates: { ...state.hubAccordionStates, quickLook: true },
+            };
+            const view = (workspace: boolean) => (
+                <JaiaContext.Provider value={context}>
+                    {type === NodeTypes.BOT ? (
+                        <BotDetails workspace={workspace} />
+                    ) : (
+                        <HubDetails workspace={workspace} />
+                    )}
+                </JaiaContext.Provider>
+            );
+            const { container, rerender } = render(view(true));
+            expect(container.querySelector(".close-button")).toBeNull();
+            expect(screen.queryByLabelText("delete-mission")).toBeNull();
+            expect(container).not.toHaveTextContent("undefined%");
+            if (type === NodeTypes.BOT) {
+                expect(screen.getByText("0.00%")).toBeVisible();
+                expect(screen.getByText("PRE DEPLOYMENT IDLE")).toBeVisible();
+                expect(screen.getByLabelText("Stop Bot 1")).toBeVisible();
+            }
+            rerender(view(false));
+            expect(container.querySelector(".close-button")).toBeInTheDocument();
+            if (type === NodeTypes.BOT)
+                expect(screen.getByLabelText("delete-mission")).toBeInTheDocument();
+        },
+    );
 });

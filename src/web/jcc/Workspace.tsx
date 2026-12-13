@@ -15,7 +15,6 @@ import {
     mdiDockRight,
     mdiChevronLeft,
 } from "@mdi/js";
-import { HealthState } from "@proto/goby/middleware/protobuf/coroner";
 import { JaiaContext, JaiaDispatchContext } from "../context/JaiaContext";
 import { JaiaActions } from "../context/jaia-actions";
 import { ButtonNames, ButtonTypes } from "../types/context-types";
@@ -24,6 +23,7 @@ import { NodeTypes } from "../types/jaia-system-types";
 import { GridPlanningStates } from "../data/survey_planner/grid-plan";
 import { CLOUD_HUB_ID, UNASSIGNED_ID } from "../utils/constants";
 import NodeList from "../components/NodeList/NodeList";
+import { nodeStatus } from "../components/NodeList/node-status";
 import NotificationDot from "../components/NotificationDot/NotificationDot";
 import DataWorkspace from "./DataWorkspace";
 import PanelDivider from "./PanelDivider";
@@ -218,7 +218,9 @@ export default function Workspace({ map, panel, details }: Props) {
             </div>
             {context && (
                 <>
-                    {open && !expanded && <PanelDivider panel={content} />}
+                    {open && !expanded && (
+                        <PanelDivider panel={content} minimize={() => setMinimized(true)} />
+                    )}
                     <section
                         aria-label="Fleet controls"
                         className="workspace-controls"
@@ -319,44 +321,39 @@ export default function Workspace({ map, panel, details }: Props) {
     );
 }
 
-const healthLabels: Partial<Record<HealthState, string>> = {
-    [HealthState.HEALTH__OK]: "Healthy",
-    [HealthState.HEALTH__DEGRADED]: "Degraded",
-    [HealthState.HEALTH__FAILED]: "Failed",
-};
-
 function FleetOverview({ inspect }: { inspect: (type: NodeTypes, id: number) => void }) {
     const { bots, hubs } = useContext(JaiaContext);
     const units = [
         ...Array.from(hubs.getHubs().values(), (hub) => ({
             type: NodeTypes.HUB,
             id: hub.getHubID(),
-            node: hub,
+            status: nodeStatus(hub),
             name: `Hub ${hub.getHubID() === CLOUD_HUB_ID ? "Cloud" : hub.getHubID()}`,
         })),
         ...Array.from(bots.getBots().values(), (bot) => ({
             type: NodeTypes.BOT,
             id: bot.getBotID(),
-            node: bot,
+            status: nodeStatus(bot),
             name: `Bot ${bot.getBotID()}`,
         })),
     ];
+    const issues = units.filter(({ status }) => status !== "Healthy");
     return (
         <div className="workspace-fleet">
             <h2>Fleet status</h2>
-            {units.length === 0 && <p>Waiting for fleet status…</p>}
-            {units.map(({ type, id, node, name }) => {
-                const status = node.isCommsDropped()
-                    ? "Disconnected"
-                    : (healthLabels[node.getHealthState()] ?? "Unknown");
-                return (
-                    <button key={name} onClick={() => inspect(type, id)}>
-                        <strong>{name}</strong>
-                        <span data-status={status}>{status}</span>
-                        <Icon path={mdiChevronRight} size={0.9} />
-                    </button>
-                );
-            })}
+            <p>
+                {units.length
+                    ? `${units.length - issues.length} of ${units.length} healthy`
+                    : "Waiting for fleet status…"}
+            </p>
+            {issues.length > 0 && <h3>Needs attention</h3>}
+            {issues.map(({ type, id, status, name }) => (
+                <button key={name} onClick={() => inspect(type, id)}>
+                    <strong>{name}</strong>
+                    <span data-status={status}>{status}</span>
+                    <Icon path={mdiChevronRight} size={0.9} />
+                </button>
+            ))}
         </div>
     );
 }

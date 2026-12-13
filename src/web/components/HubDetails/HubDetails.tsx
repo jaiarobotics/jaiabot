@@ -10,6 +10,7 @@ import HealthRow from "../BotDetails/HealthRow/HealthRow";
 import {
     convertMicrosecondsToSeconds,
     formatLatitude,
+    formatPercent,
     formatLongitude,
 } from "../../shared/Utilities";
 import { accordionTheme, addDropdownListener } from "../../utils/style";
@@ -31,15 +32,16 @@ import { mdiChartLine, mdiWifiCog, mdiWrenchCog } from "@mdi/js";
 
 import "./HubDetails.less";
 
-export default function HubDetails() {
+export default function HubDetails({ workspace = false }) {
     const jaiaContext = useContext(JaiaContext);
     const jaiaDispatch: React.Dispatch<JaiaAction> = useContext(JaiaDispatchContext);
 
     const IPPrefix = getIPPrefix(location.hostname);
 
-    useEffect(() => {
-        addDropdownListener("accordion-container", "hub-details-accordions-container");
-    }, []);
+    useEffect(
+        () => addDropdownListener("accordion-container", "hub-details-accordions-container"),
+        [],
+    );
 
     const selectedNode = jaiaContext.jaiaGlobal.getSelectedNode();
     const hub =
@@ -159,9 +161,11 @@ export default function HubDetails() {
             <div className="details-heading">
                 <div className="title-bar">
                     <h2>{`Hub ${hub.getHubID() === CLOUD_HUB_ID ? "Cloud" : hub.getHubID()}`}</h2>
-                    <div className="close-button" onClick={handleClosePanel}>
-                        ⨯
-                    </div>
+                    {!workspace && (
+                        <div className="close-button" onClick={handleClosePanel}>
+                            ⨯
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -225,8 +229,10 @@ export default function HubDetails() {
                                     <tr>
                                         <td>Wi-Fi Link Quality</td>
                                         <td>
-                                            {hub.getLinuxHardwareStatus()?.wifi
-                                                ?.link_quality_percentage + "%"}
+                                            {formatPercent(
+                                                hub.getLinuxHardwareStatus()?.wifi
+                                                    ?.link_quality_percentage,
+                                            )}
                                         </td>
                                     </tr>
                                 </tbody>
@@ -272,7 +278,7 @@ export default function HubDetails() {
                             <Typography>Health</Typography>
                         </AccordionSummary>
                         <AccordionDetails>
-                            <HealthRow node={hub} />
+                            <HealthRow node={hub} workspace={workspace} />
                         </AccordionDetails>
                     </Accordion>
                 </ThemeProvider>

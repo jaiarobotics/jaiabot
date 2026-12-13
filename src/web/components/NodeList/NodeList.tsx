@@ -1,16 +1,15 @@
-import React, { useContext } from "react";
+import React, { useContext, useLayoutEffect, useRef } from "react";
 import { JaiaActions } from "../../context/jaia-actions";
 import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaContextType, JaiaAction } from "../../types/context-types";
 
 import { NodeTypes } from "../../types/jaia-system-types";
-import { HealthState } from "@proto/goby/middleware/protobuf/coroner";
+import { nodeStatus, healthLabels } from "./node-status";
 import { CLOUD_HUB_ID } from "../../utils/constants";
+import Bot from "../../data/bots/bot";
+import Hub from "../../data/hubs/hub";
 import "./NodeList.less";
 
-/**
- * Displays the Hub and Bot tabs on the left side of the JCC
- */
 export default function NodeList({
     onSelect,
 }: {
@@ -18,6 +17,15 @@ export default function NodeList({
 }) {
     const jaiaContext: JaiaContextType = useContext(JaiaContext);
     const JaiaDispatch: React.Dispatch<JaiaAction> = useContext(JaiaDispatchContext);
+
+    const list = useRef<HTMLDivElement>(null);
+    const selected = jaiaContext?.jaiaGlobal.getSelectedNode();
+    useLayoutEffect(() => {
+        if (onSelect)
+            list.current
+                ?.querySelector(".selected")
+                ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }, [selected?.type, selected?.id]);
 
     if (jaiaContext === null) {
         return <div></div>;
@@ -41,37 +49,16 @@ export default function NodeList({
         });
     };
 
-    /**
-     * Creates the class name that applies the correct style to a node item
-     * based on type, selection, and health
-     *
-     * @param {NodeTypes} nodeType Indicates Bot or Hub
-     * @param {number} nodeID Provides ID of Bot or Hub
-     * @param {HealthState} healthState Determines color of node item
-     * @param {boolean} isCommsDropped Indicates whether the node is currently experiencing dropped comms
-     * @returns {string} Class name that sets correct style
-     */
-    function getClassName(
-        nodeType: NodeTypes,
-        nodeID: number,
-        healthState: HealthState,
-        isCommsDropped?: boolean,
-    ) {
-        const faultLevel: Map<HealthState, number> = new Map([
-            [HealthState.HEALTH__OK, 0],
-            [HealthState.HEALTH__DEGRADED, 1],
-            [HealthState.HEALTH__FAILED, 2],
-        ]);
-
-        const nodeTypeClass = nodeType === NodeTypes.BOT ? "bot-item" : "hub-item";
-        const faultLevelClass = "faultLevel" + faultLevel.get(healthState);
-        const selectedNode = jaiaContext.jaiaGlobal.getSelectedNode();
-        const selectedClass =
-            selectedNode.type === nodeType && selectedNode.id === nodeID ? "selected" : "";
-
-        const disconnectedClass = isCommsDropped ? "disconnected" : "";
-
-        return `node-item ${nodeTypeClass} ${faultLevelClass} ${selectedClass} ${disconnectedClass}`;
+    function nodeButton(type: NodeTypes, id: number, node: Bot | Hub) {
+        const active = selected.type === type && selected.id === id;
+        const shape = type === NodeTypes.BOT ? "bot-item" : "hub-item";
+        const level = healthLabels[node.getHealthState()]?.level ?? "Unknown";
+        return {
+            title: onSelect ? nodeStatus(node) : undefined,
+            "aria-pressed": active,
+            onClick: () => handleClick(type, id),
+            className: `node-item ${shape} faultLevel${level} ${active ? "selected" : ""} ${node.isCommsDropped() ? "disconnected" : ""}`,
+        };
     }
 
     if (hubs.length === 0 && bots.length === 0) {
@@ -79,18 +66,12 @@ export default function NodeList({
     }
 
     return (
-        <div id="nodeList" data-testid="nodeList">
+        <div ref={list} id="nodeList" data-testid="nodeList">
             {hubs.map((hub) => (
                 <button
                     aria-label={`Hub ${hub.getHubID() === CLOUD_HUB_ID ? "Cloud" : hub.getHubID()}`}
                     key={`hub-${hub.getHubID()}`}
-                    onClick={() => handleClick(NodeTypes.HUB, hub.getHubID())}
-                    className={getClassName(
-                        NodeTypes.HUB,
-                        hub.getHubID(),
-                        hub.getHealthState(),
-                        hub.isCommsDropped(),
-                    )}
+                    {...nodeButton(NodeTypes.HUB, hub.getHubID(), hub)}
                 >
                     <span className="hub-label">
                         <span className="hub-text">HUB</span>
@@ -104,13 +85,7 @@ export default function NodeList({
                 <button
                     aria-label={`Bot ${bot.getBotID()}`}
                     key={`bot-${bot.getBotID()}`}
-                    onClick={() => handleClick(NodeTypes.BOT, bot.getBotID())}
-                    className={getClassName(
-                        NodeTypes.BOT,
-                        bot.getBotID(),
-                        bot.getHealthState(),
-                        bot.isCommsDropped(),
-                    )}
+                    {...nodeButton(NodeTypes.BOT, bot.getBotID(), bot)}
                 >
                     {bot.getBotID()}
                 </button>

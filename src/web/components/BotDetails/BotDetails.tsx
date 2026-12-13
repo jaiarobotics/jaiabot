@@ -35,6 +35,7 @@ import {
 import { accordionTheme, addDropdownListener } from "../../utils/style";
 import {
     formatLatitude,
+    formatPercent,
     formatLongitude,
     formatAttitudeAngle,
     convertMicrosecondsToSeconds,
@@ -69,6 +70,7 @@ export default function BotDetails({ workspace = false }) {
 
     const missionStatus: MissionStatus = bot.getMissionStatus();
     const botSensors: BotSensors = bot.getBotSensors();
+    const missionLabel = missionStatus.missionState?.replaceAll("__", "\n") ?? "N/A";
     const retryOffload = missionStatus.missionState === MissionState.POST_DEPLOYMENT__FAILED;
 
     /**
@@ -105,14 +107,11 @@ export default function BotDetails({ workspace = false }) {
                         <h4>
                             {missionID === UNASSIGNED_ID ? "No Mission" : `Mission ${missionID}`}
                         </h4>
-                        <div
-                            className="close-button"
-                            onClick={() => {
-                                handleCloseDetailsPanel();
-                            }}
-                        >
-                            ⨯
-                        </div>
+                        {!workspace && (
+                            <div className="close-button" onClick={handleCloseDetailsPanel}>
+                                ⨯
+                            </div>
+                        )}
                     </div>
                     <div className="details-toolbar">
                         {workspace ? (
@@ -136,12 +135,12 @@ export default function BotDetails({ workspace = false }) {
                                     mission={mission}
                                     missionSetName={jaiaContext.missionSet.getName()}
                                 />
+                                <DeleteMissionButton
+                                    deleteAll={false}
+                                    missionID={mission?.getMissionID()}
+                                />
                             </>
                         )}
-                        <DeleteMissionButton
-                            deleteAll={false}
-                            missionID={mission?.getMissionID()}
-                        />
                     </div>
                 </div>
                 <div className="accordions-container" id="bot-details-accordions-container">
@@ -179,22 +178,22 @@ export default function BotDetails({ workspace = false }) {
                                         <tr>
                                             <td>Mission State</td>
                                             <td style={{ whiteSpace: "pre-line" }}>
-                                                {missionStatus?.missionState?.replaceAll(
-                                                    "__",
-                                                    "\n",
-                                                ) +
-                                                    getBotOffloadPercent(
-                                                        botID,
-                                                        jaiaContext.hubs.getHubs().values(),
-                                                    )}
+                                                {workspace
+                                                    ? missionLabel.replaceAll("_", " ")
+                                                    : missionLabel}
+                                                {getBotOffloadPercent(
+                                                    botID,
+                                                    jaiaContext.hubs.getHubs().values(),
+                                                )}
                                             </td>
                                         </tr>
                                         <tr>
                                             <td>Battery</td>
                                             <td>
-                                                {bot
-                                                    .getBatteryPercent()
-                                                    ?.toFixed(DETAILS_DECIMALS) + "%"}
+                                                {formatPercent(
+                                                    bot.getBatteryPercent(),
+                                                    DETAILS_DECIMALS,
+                                                )}
                                             </td>
                                         </tr>
                                         <tr>
@@ -322,7 +321,7 @@ export default function BotDetails({ workspace = false }) {
                                 <Typography>Health</Typography>
                             </AccordionSummary>
                             <AccordionDetails>
-                                <HealthRow node={bot} />
+                                <HealthRow node={bot} workspace={workspace} />
                             </AccordionDetails>
                         </Accordion>
                     </ThemeProvider>
