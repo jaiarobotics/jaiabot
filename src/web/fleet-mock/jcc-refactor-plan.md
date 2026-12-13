@@ -8,11 +8,11 @@ Use the [interactive mock](jaia-web-v2.html) as the interaction reference. Build
 
 On the feature branch, open the running JCC with `?layout=workspace` appended to its URL. The default local address is [http://127.0.0.1:40001/?layout=workspace](http://127.0.0.1:40001/?layout=workspace). Remove the query parameter to return to the original layout. This is the operational JCC with the same commands and permissions as the default view. Use a simulator for evaluation.
 
-Fleet opens the status list. Select a bot or hub for details. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens task packet charts and downloads, and Offload shows bot-to-hub transfers and retries. Map holds base maps, overlays, obstacle zones and offline maps. Tools includes the remaining commands, measurement, help and undo.
+Fleet shows all units and lists the ones needing attention. Other workspaces show up to two rows with a count of hidden alerts. Choose **Show more** to expand them. Select a bot or hub for details. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens task packet charts and downloads, and Offload shows bot-to-hub transfers and retries. Map holds base maps, overlays, obstacle zones and offline maps. Tools includes the remaining commands, measurement, help and undo.
 
 ### Check data visualization (5A)
 
-Open **Data** with task packets loaded. Drag the divider to resize the panel or use its arrow keys. Double-click it or press Enter to reset. Switch between **Full data** and **Split view**. Select a dive on the map or a chart and check that the same bot and time are highlighted. Depth is the depth achieved. Temperature and salinity are unweighted means of the available measurement values for each dive. Missing readings leave gaps.
+Open **Data** with task packets loaded. Tap the edge chevron to minimize or restore the panel. Drag the grip beside it to resize, or use its arrow keys. Double-click it or press Enter to reset. Switch between **Full data** and **Split view**. Select a dive on the map or a chart and check that the same bot and time are highlighted. Depth is the depth achieved. Temperature and salinity are unweighted means of the available measurement values for each dive. Missing readings leave gaps.
 
 Filter by bot and open **Mission & time** to narrow the selection. Check that **KMZ** and **CSV** use only matching included packets. **CTD** requests all available hub profiles, even when the filtered selection is empty.
 
@@ -85,13 +85,13 @@ An operator should be able to open Fleet, identify a bot that needs attention, i
 3. Reuse [NodeList](../components/NodeList/NodeList.tsx), bot and hub details, and the existing command buttons. Start with existing command behavior. Keep Activate, Undo, Measure, Rally, Help, and Settings reachable.
 4. Test the transitions below with the simulator, including a phone, a tablet, and desktop. Check that map hit targets still line up after resizing, that one click generates one event, and that changing layouts sends no commands.
 
-| Operator action                      | Expected result                                                                                            |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| Tap the active workspace or Minimize | Hide the content panel and selection highlight. Keep fleet controls and workspace navigation side by side. |
-| Tap the same workspace again         | Restore the previous view, including expanded mission rows, filters, edits, and scroll position.           |
-| Tap a different workspace            | Open it directly. Handle any unsaved work explicitly before leaving an editor.                             |
-| Select Full map                      | Hide both toolbars. Keep a visible way back and preserve the map view.                                     |
-| Choose a bot or hub                  | Open that unit's details with the target clearly named. Keep fleet commands visually separate.             |
+| Operator action                              | Expected result                                                                                            |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Tap the active workspace or the edge chevron | Hide the content panel and selection highlight. Keep fleet controls and workspace navigation side by side. |
+| Tap the same workspace again                 | Restore the previous view, including expanded mission rows, filters, edits, and scroll position.           |
+| Tap a different workspace                    | Open it directly. Handle any unsaved work explicitly before leaving an editor.                             |
+| Select Full map                              | Hide both toolbars. Keep a visible way back and preserve the map view.                                     |
+| Choose a bot or hub                          | Open that unit's details with the target clearly named. Keep fleet commands visually separate.             |
 
 Minimizing must bypass the cleanup in [handleClickedButton](../context/handlers/selection-handlers.ts). That handler can reset a waypoint, a selected packet, a survey grid, or a zone edit. Local display state in [Workspace](../jcc/Workspace.tsx) keeps these changes out of mission undo. Keep the map mounted and resize its viewport when the panel changes.
 

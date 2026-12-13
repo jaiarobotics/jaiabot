@@ -248,22 +248,27 @@
             }
             .node-battery {
                 position: relative;
-                background: @chrome;
-                color: white;
-                font: bold 11px/15px sans-serif;
-                min-width: 32px;
-                border-radius: 3px;
+                width: 23px;
+                height: 10px;
+                border: 1px solid;
+                border-radius: 2px;
+                padding: 1px;
+                opacity: 0.85;
+                span,
+                &::after {
+                    display: block;
+                    background: currentColor;
+                }
+                span {
+                    height: 100%;
+                }
                 &::after {
                     content: "";
                     position: absolute;
-                    right: -2px;
-                    top: 4px;
+                    top: 2px;
+                    right: -3px;
                     width: 2px;
-                    height: 7px;
-                    background: inherit;
-                }
-                &[data-low="true"] {
-                    background: #9f1c28;
+                    height: 4px;
                 }
             }
             .hub-item {
@@ -275,7 +280,29 @@
             }
             button.node-item.selected {
                 outline: 3px solid @focus;
+                scroll-margin: 4px;
             }
+        }
+    }
+
+    &:not([data-minimized="true"]) .workspace-controls #nodeList {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, 43px);
+        max-height: clamp(102px, calc(45dvh - 165px), 318px);
+        overflow-x: hidden;
+    }
+
+    .fleet-overflow {
+        padding: 6px 12px;
+        align-self: center;
+        min-height: 36px;
+        border: none;
+        background: transparent;
+        color: @focus;
+        cursor: pointer;
+        font: 600 14px sans-serif;
+        span {
+            color: @accent;
         }
     }
 
@@ -445,23 +472,43 @@
             "header header" 50px
             "content nav" minmax(0, 1fr) / minmax(0, 1fr) var(--rail);
     }
-    .panel-divider {
+    .panel-handle {
         grid-area: map;
         z-index: 2;
         justify-self: end;
         align-self: center;
-        width: 16px;
-        height: 88px;
         background: @surface;
-        border-radius: 8px 0 0 8px;
-        display: grid;
-        place-items: center;
+        color: @focus;
+        border-radius: 10px 0 0 10px;
+        display: flex;
+        flex-direction: column;
         touch-action: none;
+        user-select: none;
+        overflow: hidden;
+        button,
+        .panel-divider {
+            width: 32px;
+            height: 48px;
+            display: grid;
+            place-items: center;
+        }
+        button {
+            background: #243847;
+            border: none;
+            color: inherit;
+            padding: 0;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #354d60;
+        }
+    }
+    .panel-divider {
         cursor: col-resize;
         &::before {
             content: "";
             width: 4px;
-            height: 50%;
+            height: 28px;
             border-radius: 4px;
             background: #94adbc;
         }
@@ -493,8 +540,7 @@
             > button {
                 padding: 0 5px;
             }
-            > button:nth-last-child(2),
-            > button:only-of-type {
+            > button:last-child {
                 margin-left: auto;
             }
         }
@@ -514,6 +560,33 @@
                 bottom: 78px;
             }
         }
+        &:not([data-full-map="true"]) {
+            .ol-attribution {
+                bottom: 36px;
+                max-width: calc(100% - 74px);
+            }
+            .ol-scale-line {
+                bottom: 70px;
+            }
+        }
+        .panel-handle {
+            justify-self: center;
+            align-self: end;
+            flex-direction: row;
+            border-radius: 10px 10px 0 0;
+            button,
+            .panel-divider {
+                width: 48px;
+                height: 32px;
+            }
+            .panel-divider {
+                cursor: row-resize;
+                &::before {
+                    width: 28px;
+                    height: 4px;
+                }
+            }
+        }
         .workspace-controls .fleet-actions .jaia-button {
             font-size: 12px;
         }
@@ -521,11 +594,14 @@
             grid-template:
                 "header" 50px
                 "controls" auto
-                "map" minmax(0, 1fr)
-                "content" clamp(
-                    var(--panel-min),
-                    var(--sheet-size, min(39dvh, 400px)),
-                    calc(100dvh - 340px)
+                "map" minmax(130px, 1fr)
+                "content" minmax(
+                    0,
+                    clamp(
+                        var(--panel-min),
+                        var(--sheet-size, min(39dvh, 400px)),
+                        calc(100dvh - 340px)
+                    )
                 )
                 "nav" 66px / 100%;
             &[data-full-data="true"] {
@@ -533,18 +609,6 @@
                     "header" 50px
                     "content" minmax(0, 1fr)
                     "nav" 66px / 100%;
-            }
-            .panel-divider {
-                justify-self: center;
-                align-self: end;
-                width: 88px;
-                height: 16px;
-                border-radius: 8px 8px 0 0;
-                cursor: row-resize;
-                &::before {
-                    width: 50%;
-                    height: 4px;
-                }
             }
             > nav {
                 flex-direction: row;

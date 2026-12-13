@@ -231,27 +231,33 @@ test("bot path changes survive minimizing and cover Off through Full", () => {
     expect(screen.getByLabelText("Lengthen bot paths")).toBeDisabled();
 });
 
-test("dragging past the minimum width collapses to both toolbars and keeps panel state", () => {
+test("the grip stops at the minimum and the edge button toggles without losing panel state", () => {
     setup(ButtonNames.WORKSPACE_MAP);
     const divider = screen.getByRole("separator");
     const panel = screen.getByRole("complementary");
     panel.style.setProperty("--panel-min", "340px");
-    jest.spyOn(panel, "getBoundingClientRect").mockReturnValue({ right: 1000 } as DOMRect);
+    jest.spyOn(panel, "getBoundingClientRect").mockReturnValue({ width: 400 } as DOMRect);
+    divider.setPointerCapture = jest.fn();
     divider.hasPointerCapture = () => true;
-    const move = (clientX: number) =>
-        fireEvent(divider, new MouseEvent("pointermove", { bubbles: true, clientX }));
-    move(655);
+    const drag = (from: number, to: number) => {
+        fireEvent(divider, new MouseEvent("pointerdown", { bubbles: true, clientX: from }));
+        fireEvent(divider, new MouseEvent("pointermove", { bubbles: true, clientX: to }));
+    };
+    drag(600, 720);
     expect(panel).toBeVisible();
-    expect(panel.parentElement.style.getPropertyValue("--panel-size")).toBe("345px");
-    move(720);
+    expect(panel.parentElement.style.getPropertyValue("--panel-size")).toBe("340px");
+    click("Lengthen bot paths");
+    click("Minimize");
     expect(panel).not.toBeVisible();
     expect(screen.getByLabelText("Stop fleet")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Map", expanded: false })).toBeVisible();
+    expect(divider).toBeVisible();
     click("Restore");
-    expect(panel).toBeVisible();
-    expect(panel.parentElement.style.getPropertyValue("--panel-size")).toBe("345px");
-    fireEvent.keyDown(screen.getByRole("separator"), { key: "Home" });
+    expect(screen.getByLabelText("Bot paths")).toHaveValue("150");
+    fireEvent.keyDown(divider, { key: "Home" });
     expect(panel).not.toBeVisible();
+    drag(900, 800);
+    expect(panel).toBeVisible();
+    expect(panel.parentElement.style.getPropertyValue("--panel-size")).toBe("440px");
 });
 
 describe("fleet units", () => {
@@ -299,26 +305,62 @@ describe("fleet units", () => {
         expect(screen.queryByText("Needs attention")).toBeNull();
     });
 
-    test("workspace icons distinguish low, missing and disconnected battery readings", () => {
+    test("bot icons display charge independently of reported health and hide unavailable readings", () => {
         const { refresh } = setup(ButtonNames.NONE);
         const bot = state.bots.getBot(1);
         const icon = screen.getByRole("button", { name: "Bot 1" });
-        expect(icon).toHaveTextContent("! 0%");
-        expect(icon).toHaveAccessibleDescription("Degraded · Low battery 0%");
+        expect(icon).toHaveTextContent(/^1$/);
+        const charge = () => icon.querySelector(".node-battery span");
+        expect(charge()).toHaveStyle({ width: "0%" });
+        expect(icon).toHaveAccessibleDescription("Degraded · Battery 0%");
+        expect(icon).toHaveClass("faultLevel1");
+        bot.setHealthState(HealthState.HEALTH__FAILED);
         bot.setBatteryPercent(19.9);
         refresh();
-        expect(icon).toHaveTextContent("! 19%");
+        expect(charge()).toHaveStyle({ width: "19%" });
+        expect(icon).toHaveClass("faultLevel2");
+        bot.setHealthState(HealthState.HEALTH__OK);
         bot.setBatteryPercent(20);
         click("Minimize");
-        expect(icon).toHaveAccessibleDescription("Degraded · Battery 20%");
-        expect(icon).toHaveTextContent("20%");
+        expect(icon).toHaveAccessibleDescription("Healthy · Battery 20%");
+        expect(charge()).toHaveStyle({ width: "20%" });
         bot.setBatteryPercent(undefined);
         state.bots.getBot(2).setBatteryPercent(78);
         refresh();
-        expect(icon).toHaveTextContent("—");
+        expect(charge()).toBeNull();
         expect(screen.getByRole("button", { name: "Bot 2" })).toHaveAccessibleDescription(
             "Disconnected · Battery unavailable",
         );
+    });
+
+    test("compact workspaces count alerts past two rows and can reveal every bot", () => {
+        for (let id = 3; id <= 6; id++) {
+            state.bots.setBot({
+                bot_status: {
+                    bot_id: id,
+                    health_state: id === 6 ? HealthState.HEALTH__FAILED : HealthState.HEALTH__OK,
+                },
+                status_age: 0,
+            });
+        }
+        const original = window.getComputedStyle;
+        const styles = jest.spyOn(window, "getComputedStyle").mockImplementation((el) => {
+            const result = original(el);
+            if (el.id === "nodeList") result.gridTemplateColumns = "43px 43px";
+            return result;
+        });
+        try {
+            setup(ButtonNames.WORKSPACE_MAP);
+            expect(screen.queryByLabelText("Bot 6")).toBeNull();
+            click("Show 3 more · 1 alert");
+            expect(screen.getByLabelText("Bot 6")).toBeVisible();
+            click("Show fewer");
+            expect(screen.queryByLabelText("Bot 6")).toBeNull();
+            click("Minimize");
+            expect(screen.getByLabelText("Bot 6")).toBeVisible();
+        } finally {
+            styles.mockRestore();
+        }
     });
 
     test("Quick Look opens for each selected bot and stays collapsed across status updates", () => {

@@ -197,12 +197,6 @@ export default function Workspace({ map, panel, details }: Props) {
                         {wide ? "Narrow" : "Widen"}
                     </button>
                 )}
-                {!fullMap && (
-                    <button onClick={() => setMinimized(!minimized)}>
-                        <Icon path={minimized ? mdiChevronLeft : mdiChevronRight} size={0.8} />
-                        {minimized ? "Restore" : "Minimize"}
-                    </button>
-                )}
                 <button onClick={() => setFullMap(!fullMap)}>
                     <Icon path={fullMap ? mdiFullscreenExit : mdiFullscreen} size={0.85} />
                     {fullMap ? "Show controls" : "Full map"}
@@ -222,8 +216,12 @@ export default function Workspace({ map, panel, details }: Props) {
             </div>
             {context && (
                 <>
-                    {open && !expanded && (
-                        <PanelDivider panel={content} minimize={() => setMinimized(true)} />
+                    {!fullMap && !expanded && (
+                        <PanelDivider
+                            panel={content}
+                            minimized={minimized}
+                            setMinimized={setMinimized}
+                        />
                     )}
                     <section
                         aria-label="Fleet controls"
@@ -234,7 +232,11 @@ export default function Workspace({ map, panel, details }: Props) {
                             <MissionCommandButton action="Stop" minimized={minimized} />
                             <MissionCommandButton action="Start" minimized={minimized} />
                         </div>
-                        <NodeList onSelect={inspect} />
+                        <NodeList
+                            onSelect={inspect}
+                            compact={!minimized && active !== ButtonNames.NONE}
+                            key={active}
+                        />
                     </section>
                     <aside ref={content} className="workspace-content" hidden={!open}>
                         {inspecting && details}
