@@ -1,0 +1,7 @@
+add_executable(jaiabot_test_pid_control_pid pid.cpp)
+target_include_directories(jaiabot_test_pid_control_pid PRIVATE ${project_SRC_DIR}/bin/pid_control)
+add_test(NAME jaiabot_test_pid_control_pid COMMAND jaiabot_test_pid_control_pid)
+
+add_executable(jaiabot_test_pid_control_pid_handover pid_handover.cpp)
+target_include_directories(jaiabot_test_pid_control_pid_handover PRIVATE ${project_SRC_DIR}/bin/pid_control)
+add_test(NAME jaiabot_test_pid_control_pid_handover COMMAND jaiabot_test_pid_control_pid_handover)
