@@ -1,12 +1,12 @@
-import { ReactNode, useContext, useState } from "react";
+import { ReactNode, useContext, useId, useState } from "react";
 import Icon from "@mdi/react";
 import {
     mdiTrashCanOutline,
     mdiPencilOutline,
     mdiEyeOutline,
     mdiEyeOffOutline,
-    mdiRadioboxMarked,
-    mdiRadioboxBlank,
+    mdiChevronDown,
+    mdiChevronRight,
 } from "@mdi/js";
 import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaActions } from "../../context/jaia-actions";
@@ -25,25 +25,28 @@ export default function MissionSets({ children }: { children: ReactNode }) {
     } = useContext(JaiaContext);
     const dispatch = useContext(JaiaDispatchContext);
     const [dialog, setDialog] = useState<"Load" | "Save" | "Combine" | null>(null);
+    const contentId = useId();
+    const [expanded, setExpanded] = useState(true);
     const [draft, setDraft] = useState<string>();
     function open(dialog: "Load" | "Combine" | "Save") {
         setDraft(undefined);
         setDialog(dialog);
     }
-    const close = () => setDialog(null);
+    const close = () => {
+        if (dialog !== "Save") setExpanded(true);
+        setDialog(null);
+    };
     const active = missionSet.getMissions().size > 0;
     const sets: (InactiveMissionSet | undefined)[] = [...inactiveMissionSets];
     if (active) sets.splice(activeSetIndex, 0, undefined);
 
-    function row(inactiveSet: InactiveMissionSet | undefined, index: number) {
-        const name = (inactiveSet?.plan.name ?? missionSet.getName()) || "Untitled";
+    function header(inactiveSet: InactiveMissionSet | undefined, name: string) {
         const count = inactiveSet?.plan.missions.length ?? missionSet.getMissions().size;
         const hidden = inactiveSet ? inactiveSet.hidden : missionSetHidden;
         const visibility = (hidden ? "Show " : "Hide ") + name + " on map";
         if (!inactiveSet && draft !== undefined)
             return (
                 <form
-                    key={index}
                     className="set-row"
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -72,21 +75,28 @@ export default function MissionSets({ children }: { children: ReactNode }) {
                 </form>
             );
         return (
-            <div className="set-row" key={index} data-active={!inactiveSet}>
+            <div className="set-row">
                 <button
                     className="select-set"
+                    aria-expanded={!inactiveSet && expanded}
+                    aria-controls={inactiveSet ? undefined : contentId}
                     aria-pressed={!inactiveSet}
                     aria-label={"Select " + name}
                     onClick={() => {
                         setDraft(undefined);
+                        setExpanded(inactiveSet ? true : !expanded);
                         if (inactiveSet)
                             dispatch({ type: JaiaActions.ACTIVATE_MISSION_SET, inactiveSet });
                     }}
                 >
-                    <Icon path={inactiveSet ? mdiRadioboxBlank : mdiRadioboxMarked} size={0.9} />
+                    <Icon
+                        path={!inactiveSet && expanded ? mdiChevronDown : mdiChevronRight}
+                        size={0.9}
+                    />
                     <span>
                         {name}
                         <small>
+                            {!inactiveSet && "Active · "}
                             {count} {count === 1 ? "mission" : "missions"}
                         </small>
                     </span>
@@ -142,14 +152,35 @@ export default function MissionSets({ children }: { children: ReactNode }) {
                     disabled={!historyManager.canUndo()}
                     onClick={() => {
                         setDraft(undefined);
+                        setExpanded(true);
                         dispatch({ type: JaiaActions.CLICKED_UNDO });
                     }}
                 >
                     Undo
                 </button>
             </div>
-            {sets.length > 0 && <div className="set-list">{sets.map(row)}</div>}
-            {active && children}
+            {sets.length > 0 && (
+                <div className="set-list">
+                    {sets.map((set, index) => {
+                        const name = (set?.plan.name ?? missionSet.getName()) || "Untitled";
+                        return (
+                            <section
+                                key={index}
+                                className="set-group"
+                                aria-label={name}
+                                data-active={!set}
+                            >
+                                {header(set, name)}
+                                {!set && (
+                                    <div id={contentId} className="set-missions" hidden={!expanded}>
+                                        {children}
+                                    </div>
+                                )}
+                            </section>
+                        );
+                    })}
+                </div>
+            )}
             {dialog === "Combine" ? (
                 <MissionSetEditorDialog workspace onClose={close} />
             ) : (

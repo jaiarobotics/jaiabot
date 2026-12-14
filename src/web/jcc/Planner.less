@@ -86,22 +86,35 @@
             display: grid;
             gap: 6px;
         }
-        .set-row {
+        .set-group {
+            min-width: 0;
             background: #16212a;
             border: 1px solid #425766;
             border-radius: 9px;
+            &[data-active="true"] {
+                border-color: #ffbf48;
+                background: #233645;
+                .select-set svg,
+                .select-set small {
+                    color: #ffcf73;
+                }
+            }
+        }
+        .set-missions {
+            padding: 2px 7px 8px 12px;
+            .mission-accordion:last-child {
+                margin-bottom: 0;
+            }
+            .route-notice,
+            .edit-hint {
+                margin-bottom: 8px;
+            }
+        }
+        .set-row {
             display: flex;
             align-items: center;
             gap: 2px;
             padding: 5px;
-            min-width: 0;
-            &[data-active="true"] {
-                border-color: #ffbf48;
-                background: #233645;
-                .select-set svg {
-                    color: #ffbf48;
-                }
-            }
             button {
                 border: 0;
                 color: #dbeaf3;
@@ -205,7 +218,7 @@
         > div {
             display: grid;
             gap: 6px;
-            grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
             max-height: 132px;
             overflow: auto;
         }
@@ -215,12 +228,12 @@
     }
     .route-fields {
         display: grid;
-        grid-template-columns: minmax(66px, 86px) minmax(100px, 140px) 1fr;
+        grid-template-columns: minmax(58px, 86px) minmax(96px, 140px) 1fr;
         align-items: end;
-        gap: 10px;
+        gap: 7px;
         button {
             justify-self: end;
-            min-width: 76px;
+            min-width: 70px;
             &[aria-pressed="true"] {
                 background: #ffbf48;
                 border-color: #ffbf48;

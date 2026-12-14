@@ -1,7 +1,12 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 
 import MissionsPanel from "../MissionsPanel";
+import { JaiaActions } from "../../../context/jaia-actions";
+import {
+    handleActivateMissionSet,
+    handleAddMission,
+} from "../../../context/handlers/mission-handlers";
 import ButtonList from "../../../components/ButtonList/ButtonList";
 import {
     JaiaContext,
@@ -364,4 +369,45 @@ test("routing status icons show each mission's level and the set's most urgent",
         "Routing status: nothing to do",
         "Routing status: no waypoints",
     ]);
+});
+
+test("missions expand inside the selected set and collapse without changing the command set", async () => {
+    resetHandlerSingletons();
+    const state = makeMutableState();
+    const create = { type: JaiaActions.ADD_MISSION, newSet: true };
+    handleAddMission(state, create);
+    missionSet.setName("Harbor");
+    handleAddMission(state, create);
+    missionSet.setName("Channel");
+    missionsManager.assign(2, 1);
+    const dispatch = jest.fn();
+    const view = () => (
+        <JaiaContext.Provider value={{ ...state }}>
+            <JaiaDispatchContext.Provider value={dispatch}>
+                <MissionsPanel workspace />
+            </JaiaDispatchContext.Provider>
+        </JaiaContext.Provider>
+    );
+    const { rerender } = render(view());
+    const channel = within(screen.getByRole("region", { name: "Channel" }));
+    const harbor = within(screen.getByRole("region", { name: "Harbor" }));
+    const toggle = channel.getByRole("button", { name: "Select Channel", expanded: true });
+    expect(channel.getByText("Bot 2")).toBeVisible();
+    expect(harbor.queryByTestId("missions-list")).toBeNull();
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(channel.getByTestId("missions-list")).not.toBeVisible();
+    expect(dispatch).not.toHaveBeenCalled();
+    await userEvent.click(toggle);
+    expect(channel.getByText("Bot 2")).toBeVisible();
+    await userEvent.click(toggle);
+    await userEvent.click(harbor.getByRole("button", { name: "Select Harbor" }));
+    expect(dispatch).toHaveBeenCalledWith({
+        type: JaiaActions.ACTIVATE_MISSION_SET,
+        inactiveSet: state.inactiveMissionSets[0],
+    });
+    handleActivateMissionSet(state, dispatch.mock.lastCall[0]);
+    rerender(view());
+    expect(harbor.getByTestId("missions-list")).toBeVisible();
+    expect(channel.queryByTestId("missions-list")).toBeNull();
 });
