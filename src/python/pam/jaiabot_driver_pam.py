@@ -88,8 +88,12 @@ class JaiabotDriverPam(SingleThreadApplication):
             self._set_problem('No audio arriving from the PAM recorder')
         else:
             self._set_problem(None)
-        log.debug(f'state: {pam_state}')
-        self.interprocess().publish(groups.pam, PamData(pam_state=pam_state))
+        data = PamData(pam_state=pam_state)
+        if hasattr(self._pam, 'status'):
+            for field, value in self._pam.status().items():
+                setattr(data, field, value)
+        log.debug(f'state: {data}')
+        self.interprocess().publish(groups.pam, data)
 
     def loop(self):
         self._publish_state()

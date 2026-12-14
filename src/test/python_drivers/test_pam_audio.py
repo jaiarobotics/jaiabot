@@ -168,6 +168,25 @@ class TestAudioRecorder(unittest.TestCase):
         self.feed(10, recorder=recorder)
         self.assertEqual(self.wavs(), [])
         self.assertTrue(recorder.low_storage)
+        self.assertTrue(recorder.status()['low_storage'])
+
+    def test_status(self):
+        status = self.recorder.status()
+        self.assertEqual((status['recording'], status['low_storage']), (False, False))
+        self.assertGreater(status['free_gb'], 0)
+        self.assertNotIn('audio_file', status)
+        self.assertEqual(status['dropped_packets'], 0)
+
+        self.recorder.set_recording(True)
+        self.feed(5)
+        self.feed(1, skip=3)
+        status = self.recorder.status()
+        self.assertTrue(status['recording'])
+        self.assertEqual(status['audio_file'], self.wavs()[0])
+        self.assertEqual(status['dropped_packets'], 3)
+
+        self.recorder.set_recording(False)
+        self.assertNotIn('audio_file', self.recorder.status())
 
 
 if __name__ == '__main__':

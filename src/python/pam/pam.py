@@ -408,6 +408,9 @@ class AosPam:
     def streaming(self) -> bool:
         return self.stream.receiving(self.stream_timeout_sec)
 
+    def status(self) -> dict:
+        return {**self.audio.status(), 'streaming': self.streaming()}
+
     def close(self) -> None:
         self.stream.stop()
 

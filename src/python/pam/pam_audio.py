@@ -130,6 +130,20 @@ class AudioRecorder:
     def low_storage(self):
         return self._low_storage
 
+    def status(self):
+        with self._lock:
+            status = {
+                'recording': self._recording,
+                'free_gb': self._free_bytes() / 1e9,
+                'low_storage': self._low_storage,
+                # Unset numbers come out as their maximum in HDF5, which reads as heavy loss
+                'dropped_packets': 0,
+            }
+            if self._wav is not None:
+                status['audio_file'] = os.path.basename(self._wav.path)
+                status['dropped_packets'] = self._details['dropped_packets']
+            return status
+
     def set_recording(self, recording):
         with self._lock:
             self._recording = recording
@@ -175,9 +189,12 @@ class AudioRecorder:
         self._details['dropped_packets'] += missing
         self._details['silence_filled_sec'] += missing * frames_in(packet) / packet.sample_rate
 
-    def _has_space(self):
+    def _free_bytes(self):
         os.makedirs(self.directory, exist_ok=True)
-        enough = shutil.disk_usage(self.directory).free >= self.min_free_bytes
+        return shutil.disk_usage(self.directory).free
+
+    def _has_space(self):
+        enough = self._free_bytes() >= self.min_free_bytes
         if not enough and not self._low_storage:
             log.error(f'Not recording PAM audio: less than {self.min_free_bytes / 1e9:g} GB free '
                       f'in {self.directory}')

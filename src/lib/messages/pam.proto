@@ -38,6 +38,15 @@ enum PamState
 message PamData
 {
     optional PamState pam_state = 1 [default = BOOTING];
+
+    // AOS recorder only
+    optional bool recording = 2;
+    optional bool streaming = 3;
+    optional string audio_file = 4;
+    // Packets missed in audio_file so far, filled with silence
+    optional uint32 dropped_packets = 5;
+    optional double free_gb = 6;
+    optional bool low_storage = 7;
 }
 
 message PamIssue
