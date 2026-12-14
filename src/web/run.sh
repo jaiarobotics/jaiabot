@@ -62,4 +62,4 @@ popd > /dev/null
 
 # Watch build JCC and JED clients for development
 echo 🟢 Building the client apps. Please wait until initial build completes before loading JCC or JED in browser.
-npx webpack --mode development --env OUTPUT_DIR=${BUILD_DIR} --watch --progress
+npx webpack --mode development --env OUTPUT_DIR=${BUILD_DIR} --config-name jcc --config-name jed --watch --progress

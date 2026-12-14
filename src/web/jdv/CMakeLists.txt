@@ -18,12 +18,12 @@ file(GLOB jdv_other_files FOLLOW_SYMLINKS LIST_DIRECTORIES false ${CMAKE_CURRENT
 
 add_custom_command(OUTPUT ${jdv_client_outdir}/bundle.js
   COMMAND npx webpack
-  ARGS --mode production --env TARGET_DIR=${jdv_client_outdir} --stats errors-only
-  COMMAND touch
-  ARGS ${jdv_client_outdir}/bundle.js
-  WORKING_DIRECTORY ${intermediate_web_dir}/jdv/client
+  ARGS --mode production --env OUTPUT_DIR=${web_out_dir} --config-name jdv --stats errors-only
+  COMMAND ${CMAKE_COMMAND} -DBUNDLE=${jdv_client_outdir}/bundle.js -P ${check_web_bundle_script}
+  COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${jdv_client_outdir}/bundle.js
+  WORKING_DIRECTORY ${intermediate_web_dir}/
   COMMENT "Building jdv"
-  DEPENDS npm_dependencies web_protobuf_types ${web_protobuf_types_stamp} ${jdv_src_files}
+  DEPENDS npm_dependencies web_protobuf_types ${web_protobuf_types_stamp} ${jdv_src_files} ${webpack_config}
   )
 
 add_custom_target(jdv

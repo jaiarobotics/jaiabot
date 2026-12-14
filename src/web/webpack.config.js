@@ -13,7 +13,7 @@ const baseConfig = {
     cache: {
         type: "filesystem",
         ...(process.env.WEBPACK_CACHE_DIR
-            ? { cacheDirectory: path.resolve(process.env.WEBPACK_CACHE_DIR, "jcc-jed") }
+            ? { cacheDirectory: path.resolve(process.env.WEBPACK_CACHE_DIR) }
             : {}),
     },
     resolve: {
@@ -81,6 +81,7 @@ module.exports = (env, argv) => {
      * JED config
      */
     const jedConfig = {
+        name: "jed",
         entry: path.resolve(__dirname, "./jed/script.js"),
         output: {
             path: path.resolve(env.OUTPUT_DIR, "jed/"),
@@ -98,6 +99,7 @@ module.exports = (env, argv) => {
      * JCC config
      */
     const jccConfig = {
+        name: "jcc",
         entry: {
             client: path.resolve(__dirname, "jcc/index.tsx"),
         },
@@ -128,10 +130,44 @@ module.exports = (env, argv) => {
         ],
     };
 
+    /**
+     * JDV config
+     */
+    const jdvConfig = {
+        name: "jdv",
+        entry: path.resolve(__dirname, "jdv/client/src/index.tsx"),
+        output: {
+            path: path.resolve(env.OUTPUT_DIR, "jdv/client/dist/"),
+            filename: "bundle.js",
+            clean: true,
+        },
+        // JDV loads its icons as separate files rather than inlining them in the bundle
+        module: {
+            rules: [
+                ...baseConfig.module.rules.filter((rule) => !rule.test.test(".svg")),
+                { test: /\.svg$/, type: "asset/resource" },
+            ],
+        },
+        plugins: [
+            new HtmlWebpackPlugin({
+                template: path.resolve(__dirname, "jdv/client/dist/index.html"),
+                favicon: path.resolve(__dirname, "jdv/client/dist/favicon.png"),
+            }),
+            new CopyWebpackPlugin({
+                patterns: [
+                    path.resolve(__dirname, "jdv/client/dist/favicon.png"),
+                    path.resolve(__dirname, "jdv/client/dist/courseOverGroundIcon.svg"),
+                    path.resolve(__dirname, "jdv/client/dist/headingIcon.svg"),
+                ],
+            }),
+        ],
+    };
+
     // This just takes a new empty object {}, and then updates it in place with the baseConfig, then the modeConfig,
     // then the config for the target app... basically fusing the three configs together.
     return [
         Object.assign({}, baseConfig, modeConfig, jedConfig),
         Object.assign({}, baseConfig, modeConfig, jccConfig),
+        Object.assign({}, baseConfig, modeConfig, jdvConfig),
     ];
 };

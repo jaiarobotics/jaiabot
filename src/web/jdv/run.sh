@@ -12,7 +12,7 @@ require_venv
 ../install_dependencies.sh ../
 
 WEB_APPS_DIR="$(pwd)/../../../build/web_dev/"
-JDV_DIR="${WEB_APPS_DIR}/jdv"
+JDV_DIR="${WEB_APPS_DIR}/jdv/client/dist"
 
 # Start server
 pushd server > /dev/null
@@ -20,7 +20,7 @@ pushd server > /dev/null
 popd > /dev/null
 
 # Build client
-pushd client > /dev/null
+pushd .. > /dev/null
     echo "🟢 Building JDV into ${JDV_DIR}"
-    npx webpack --mode development --env TARGET_DIR=${JDV_DIR} --stats minimal --watch
+    npx webpack --mode development --env OUTPUT_DIR=${WEB_APPS_DIR} --config-name jdv --stats minimal --watch
 popd > /dev/null

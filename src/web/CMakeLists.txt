@@ -77,15 +77,19 @@ file(COPY ${src_files} DESTINATION ${intermediate_web_dir}
   REGEX "/types/proto$" EXCLUDE)
 
 set(web_out_dir ${project_SHARE_DIR}/jaiabot/web)
+set(webpack_config ${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js)
+set(check_web_bundle_script ${CMAKE_SOURCE_DIR}/cmake/CheckWebBundle.cmake)
 
+# webpack does not rewrite an unchanged bundle, so touch it or it is rebuilt on every build
 add_custom_command(OUTPUT ${web_out_dir}/jcc/client.js ${web_out_dir}/jed/script.js
   COMMAND npx webpack
-  ARGS --mode production --env OUTPUT_DIR=${web_out_dir} --stats errors-only
-  COMMAND touch
-  ARGS ${web_out_dir}/jcc/client.js ${web_out_dir}/jed/script.js
+  ARGS --mode production --env OUTPUT_DIR=${web_out_dir} --config-name jcc --config-name jed --stats errors-only
+  COMMAND ${CMAKE_COMMAND} -DBUNDLE=${web_out_dir}/jcc/client.js -P ${check_web_bundle_script}
+  COMMAND ${CMAKE_COMMAND} -DBUNDLE=${web_out_dir}/jed/script.js -P ${check_web_bundle_script}
+  COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${web_out_dir}/jcc/client.js ${web_out_dir}/jed/script.js
   WORKING_DIRECTORY ${intermediate_web_dir}/
   COMMENT "Building jcc and jed"
-  DEPENDS npm_dependencies web_protobuf_types ${web_protobuf_types_stamp} ${jcc_src_files} ${jed_src_files} ${shared_src_files}
+  DEPENDS npm_dependencies web_protobuf_types ${web_protobuf_types_stamp} ${jcc_src_files} ${jed_src_files} ${shared_src_files} ${webpack_config}
   )
 add_custom_target(jcc_jed
   ALL
