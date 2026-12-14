@@ -9,6 +9,7 @@ Subdirectories can have their own `AGENTS.md`. Before changing files, also read 
 - Add or update focused unit tests for new or changed behavior. For bug fixes, include a regression test that fails before the fix.
 - Run the relevant tests before handing off. Report any checks you couldn't run and why.
 - Look for existing code to reuse first. Extract shared logic when it removes meaningful duplication or keeps behavior consistent.
+- For JCC workspace styles, reuse the variables and mixins in `src/web/jcc/WorkspaceTheme.less`. Keep layout specific to a component in its own stylesheet.
 - Keep changes small and focused. Avoid speculative abstractions, unused code, and unrelated refactors.
 
 ## Code comments

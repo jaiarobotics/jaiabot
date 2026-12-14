@@ -1,45 +1,39 @@
+@import "./WorkspaceTheme.less";
+
 .mission-command .MuiDialog-paper {
-    background: #192631;
-    color: #f5f8fa;
-    border: 1px solid #425361;
-    border-radius: 14px;
+    .workspace-dialog();
     margin: 12px;
     width: min(440px, calc(100% - 24px));
-    max-height: calc(100dvh - 24px);
-    font: 15px/1.45 sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
     .MuiDialogTitle-root {
-        font: bold 21px sans-serif;
+        font: bold 21px @workspace-font;
         padding: 20px;
     }
     .MuiDialogContent-root {
         padding: 0 20px;
     }
     button {
-        cursor: pointer;
-        font: bold 15px sans-serif;
-        background: #354653;
-        color: white;
+        .workspace-button();
+        font: bold 15px @workspace-font;
+        background: @secondary;
+        color: @text;
         border: 0;
-        border-radius: 8px;
+        border-radius: @card-radius;
         min-height: 44px;
         padding: 0 14px;
-        &:disabled {
-            opacity: 0.55;
-            cursor: default;
-        }
         &:focus-visible {
-            outline: 2px solid #61d8ed;
+            outline: 2px solid @focus;
         }
     }
     .MuiDialogActions-root {
         padding: 16px 20px;
-        border-top: 1px solid #425361;
+        border-top: 1px solid @border;
         .start {
-            background: #ffbf48;
-            color: #101a23;
+            .workspace-primary();
         }
         .stop {
-            background: #bd3537;
+            .workspace-stop();
         }
     }
     p {
@@ -51,7 +45,7 @@
     }
     [role="alert"],
     small {
-        color: #ffd07a;
+        color: @warning;
     }
     .target-summary,
     .target-row {
@@ -64,24 +58,24 @@
         justify-content: space-between;
         button {
             background: none;
-            color: #7ae2f2;
+            color: @focus;
             padding: 0;
         }
     }
     .target-row {
-        border-top: 1px solid #364652;
+        border-top: 1px solid @line;
         padding: 10px 0;
         &:has(input:enabled) {
             cursor: pointer;
         }
         &[data-disabled="true"] {
-            color: #a9bac6;
+            color: @muted;
         }
         input {
             flex-shrink: 0;
             width: 21px;
             height: 21px;
-            accent-color: #ffbf48;
+            accent-color: @accent;
         }
         small {
             display: block;
@@ -96,17 +90,14 @@
     > .mission-command-trigger {
         flex: 1;
         .jaia-button {
-            font: bold 14px sans-serif;
-            text-transform: none;
+            .workspace-command();
             text-wrap: balance;
-            background: #354653 !important;
-            color: white;
+            background: @secondary !important;
+            color: @text;
             min-height: 46px;
-            width: 100%;
-            border: 1px solid #708596;
-            box-shadow: none;
+            border: 1px solid @grip;
             &.stop {
-                color: #ffaaa9;
+                color: @danger;
             }
         }
     }

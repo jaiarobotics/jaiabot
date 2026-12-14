@@ -1,3 +1,5 @@
+@import "./WorkspaceTheme.less";
+
 .jcc-workspace .workspace-offload {
     .offload-ready,
     .device-heading {
@@ -8,41 +10,38 @@
         font-weight: 600;
     }
     .offload-ready {
-        background: #ffbf48;
-        color: #101a23;
+        .workspace-primary();
         min-height: 44px;
         border: none;
         &:disabled {
-            background: #354653;
-            color: #bdd1de;
+            background: @secondary;
+            color: @muted;
             opacity: 1;
         }
     }
     .device-heading {
         justify-content: flex-start;
         padding-top: 14px;
-        border-top: 1px solid #415360;
+        border-top: 1px solid @line;
         margin-top: 4px;
     }
     .offload-group {
-        background: #101a23;
-        border: 1px solid #364652;
-        border-radius: 8px;
+        .workspace-card();
         padding: 0 12px;
         h3 {
-            color: #61d8ed;
+            color: @focus;
             padding: 10px 0;
             font-weight: 600;
         }
         &[aria-label="Needs attention"] h3 {
-            color: #ff9983;
+            color: @danger;
         }
         &[aria-label="Complete"] h3 {
-            color: #79dda5;
+            color: @success;
         }
         &[aria-label="Unavailable"] h3,
         p {
-            color: #bdd1de;
+            color: @muted;
         }
     }
     .offload-row {
@@ -50,12 +49,12 @@
         grid-template-columns: 1fr auto;
         gap: 8px;
         align-items: center;
-        border-top: 1px solid #364652;
+        border-top: 1px solid @line;
         padding: 9px 0;
         progress {
             grid-column: 1 / -1;
             width: 100%;
-            accent-color: #61d8ed;
+            accent-color: @focus;
             height: 10px;
         }
     }

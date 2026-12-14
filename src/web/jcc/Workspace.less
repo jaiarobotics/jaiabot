@@ -1,10 +1,7 @@
-@surface: #192631;
-@chrome: #101a23;
-@line: #364652;
-@accent: #ffbf48;
-@focus: #61d8ed;
+@import "./WorkspaceTheme.less";
 
 .jcc-workspace {
+    font-family: @workspace-font;
     --panel-min: 340px;
     --detail-width: 440px;
     --panel: clamp(360px, 30vw, var(--detail-width));
@@ -45,7 +42,7 @@
     > nav,
     .workspace-fleet,
     .workspace-tools {
-        color: white;
+        color: @text;
         > button {
             position: relative;
             display: flex;
@@ -53,17 +50,13 @@
             justify-content: center;
             gap: 5px;
             border: 1px solid transparent;
-            border-radius: 6px;
+            border-radius: @control-radius;
             background: transparent;
             color: inherit;
             font: inherit;
-            cursor: pointer;
+            .workspace-button();
             &:hover {
-                background: #2c3b46;
-            }
-            &:disabled {
-                opacity: 0.5;
-                cursor: default;
+                background: @hover;
             }
         }
     }
@@ -96,7 +89,7 @@
         }
         .workspace-connection {
             flex: 1;
-            color: #c3d0d9;
+            color: @muted;
         }
         > button {
             padding: 0 10px;
@@ -122,8 +115,7 @@
                 color: @accent;
             }
             &[aria-expanded="true"] {
-                background: #173c4b;
-                border-color: @focus;
+                .workspace-selected();
                 color: @focus;
                 svg {
                     color: inherit;
@@ -138,7 +130,7 @@
     .workspace-map {
         grid-area: map;
         position: relative;
-        background: #b6d7e1;
+        background: @map-water;
         min-width: 0;
         min-height: 0;
     }
@@ -150,7 +142,7 @@
         gap: 4px;
         border: none;
         background: @chrome;
-        color: white;
+        color: @text;
         font: inherit;
         padding: 12px;
         cursor: pointer;
@@ -201,23 +193,16 @@
                 flex: 1;
             }
             .jaia-button {
-                width: 100%;
+                .workspace-command();
                 height: 46px;
-                background: @accent !important;
-                color: @chrome;
-                font: bold 14px sans-serif;
-                text-transform: none;
-                box-shadow: none;
+                .workspace-primary() !important;
                 line-height: 1.2;
                 svg {
                     flex-shrink: 0;
+                    color: currentColor !important;
                 }
                 &.stop {
-                    background: #bd3537 !important;
-                    color: white;
-                }
-                &.stop svg {
-                    color: white !important;
+                    .workspace-stop() !important;
                 }
             }
         }
@@ -272,8 +257,8 @@
                 font-size: 12px;
             }
             button.node-item.faultLevelUnknown {
-                background: #677985;
-                color: white;
+                background: @unknown;
+                color: @text;
             }
             button.node-item.selected {
                 outline: 3px solid @focus;
@@ -297,7 +282,7 @@
         background: transparent;
         color: @focus;
         cursor: pointer;
-        font: 600 14px sans-serif;
+        font: 600 14px @workspace-font;
         span {
             color: @accent;
         }
@@ -323,7 +308,7 @@
     .workspace-content {
         grid-area: content;
         overflow: auto;
-        scrollbar-color: #718694 @surface;
+        scrollbar-color: @scrollbar @surface;
         .jaia-panel,
         .node-details,
         .task-packet-panel-container,
@@ -344,6 +329,9 @@
         .node-details {
             background: @surface;
         }
+        .jaia-panel-title {
+            color: @text;
+        }
         .workspace-fleet,
         .node-details {
             max-width: var(--detail-width);
@@ -358,7 +346,7 @@
         p {
             display: inline;
             margin-left: 12px;
-            color: #c3d0d9;
+            color: @muted;
             font-size: 14px;
         }
         h3 {
@@ -397,17 +385,15 @@
         }
         span[data-status="Failed"],
         span[data-status="Disconnected"] {
-            color: #ff9593;
+            color: @danger;
         }
     }
     .node-details,
     .missions-panel {
         .accordion-container {
             margin: 0 0 8px;
-            border: 1px solid #425766;
-            border-radius: 9px;
-            background: @chrome;
-            color: #f1f7fa;
+            .workspace-card(@border);
+            color: @text;
             box-shadow: none;
             overflow: hidden;
             overflow-wrap: anywhere;
@@ -417,16 +403,16 @@
         }
         .accordion-summary {
             min-height: 46px;
-            background: #243847;
+            background: @control;
             color: inherit;
             &.Mui-expanded {
-                background: #2d4354;
+                background: @expanded;
             }
             .MuiAccordionSummary-content {
                 margin: 0;
             }
             .MuiTypography-root {
-                font: 600 15px sans-serif;
+                font: 600 15px @workspace-font;
             }
             .MuiAccordionSummary-expandIconWrapper {
                 color: @accent;
@@ -442,17 +428,18 @@
         }
         .title-bar h2 {
             font-size: 20px;
+            color: @text;
         }
         .title-bar h4 {
-            font: 14px sans-serif;
-            color: #c3d0d9;
+            font: 14px @workspace-font;
+            color: @muted;
         }
         .accordions-container {
             overflow: visible;
         }
         table {
             width: 100%;
-            font: 14px/1.4 sans-serif;
+            font: 14px/1.4 @workspace-font;
         }
         td:last-child {
             text-align: right;
@@ -461,7 +448,7 @@
             flex-wrap: wrap;
         }
         .health-state-ok {
-            color: #79dda5;
+            color: @success;
         }
         .health-state-degraded,
         .warning {
@@ -469,7 +456,7 @@
         }
         .health-state-failed,
         .error {
-            color: #ff9593;
+            color: @danger;
         }
     }
     &[data-full-data="true"] {
@@ -484,7 +471,7 @@
         align-self: center;
         background: @surface;
         color: @focus;
-        border-radius: 10px 0 0 10px;
+        border-radius: @card-radius 0 0 @card-radius;
         display: flex;
         flex-direction: column;
         touch-action: none;
@@ -498,14 +485,14 @@
             place-items: center;
         }
         button {
-            background: #243847;
+            background: @control;
             border: none;
             color: inherit;
             padding: 0;
             cursor: pointer;
         }
         button:hover {
-            background: #354d60;
+            background: @hover;
         }
     }
     .panel-divider {
@@ -515,7 +502,7 @@
             width: 4px;
             height: 28px;
             border-radius: 4px;
-            background: #94adbc;
+            background: @grip;
         }
         &:hover::before,
         &:focus::before {
@@ -577,7 +564,7 @@
             justify-self: center;
             align-self: end;
             flex-direction: row;
-            border-radius: 10px 10px 0 0;
+            border-radius: @card-radius @card-radius 0 0;
             button,
             .panel-divider {
                 width: 48px;

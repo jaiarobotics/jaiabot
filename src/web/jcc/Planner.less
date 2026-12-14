@@ -1,6 +1,8 @@
+@import "./WorkspaceTheme.less";
+
 .jcc-workspace {
     .planner-choices {
-        color: white;
+        color: @text;
         padding: 20px 16px;
         h2 {
             font-weight: 600;
@@ -15,17 +17,17 @@
             padding: 18px 14px;
             margin: 12px 0;
             text-align: left;
-            background: #233645;
-            color: white;
-            font: 600 17px sans-serif;
-            border: 1px solid #425766;
-            border-radius: 10px;
+            background: @control;
+            color: @text;
+            font: 600 17px @workspace-font;
+            border: 1px solid @border;
+            border-radius: @card-radius;
             cursor: pointer;
             &:hover {
-                border-color: #61d8ed;
+                border-color: @focus;
             }
             svg {
-                color: #ffbf48;
+                color: @accent;
                 flex: none;
             }
             span {
@@ -35,8 +37,8 @@
         small,
         p {
             display: block;
-            font: 14px/1.45 sans-serif;
-            color: #c2d0db;
+            font: 14px/1.45 @workspace-font;
+            color: @muted;
             margin-top: 6px;
         }
     }
@@ -44,8 +46,8 @@
     .edit-hint,
     .route-summary,
     .waypoint-hint {
-        font: 14px/1.45 sans-serif;
-        color: #e0ebf2;
+        font: 14px/1.45 @workspace-font;
+        color: @text;
     }
     .route-actions,
     .route-stops button {
@@ -56,31 +58,26 @@
     .route-actions button,
     .route-stops button,
     .insert-prompt button {
-        background: #273c4c;
-        color: white;
-        font: 15px sans-serif;
+        background: @control;
+        color: @text;
+        font: 15px @workspace-font;
         min-height: 42px;
         border: 0;
-        border-radius: 6px;
+        border-radius: @control-radius;
         padding: 6px 12px;
-        cursor: pointer;
-        &:disabled {
-            opacity: 0.55;
-            cursor: default;
-        }
+        .workspace-button();
     }
     .route-actions button:first-child {
         flex: 1;
-        background: #ffbf48;
-        color: #101a23;
+        .workspace-primary();
         font-weight: 600;
     }
     .missions-panel {
         .set-actions button {
             flex: 1;
-            color: white;
+            color: @text;
             font-weight: 400;
-            background: #273c4c;
+            background: @control;
         }
         .set-list {
             display: grid;
@@ -88,15 +85,15 @@
         }
         .set-group {
             min-width: 0;
-            background: #16212a;
-            border: 1px solid #425766;
-            border-radius: 9px;
+            background: @surface;
+            border: 1px solid @border;
+            border-radius: @card-radius;
             &[data-active="true"] {
-                border-color: #ffbf48;
-                background: #233645;
+                border-color: @accent;
+                background: @control;
                 .select-set svg,
                 .select-set small {
-                    color: #ffcf73;
+                    color: @accent-text;
                 }
             }
         }
@@ -117,8 +114,8 @@
             padding: 5px;
             button {
                 border: 0;
-                color: #dbeaf3;
-                font: 14px sans-serif;
+                color: @text;
+                font: 14px @workspace-font;
                 background: transparent;
                 padding: 5px;
                 min-width: 36px;
@@ -128,9 +125,9 @@
                 align-items: center;
                 justify-content: center;
                 cursor: pointer;
-                border-radius: 5px;
+                border-radius: @control-radius;
                 &:hover {
-                    background: #354d60;
+                    background: @hover;
                 }
             }
             .select-set {
@@ -138,7 +135,7 @@
                 flex: 1;
                 text-align: left;
                 justify-content: flex-start;
-                font: 600 15px sans-serif;
+                font: 600 15px @workspace-font;
                 overflow-wrap: anywhere;
                 svg {
                     flex: none;
@@ -146,16 +143,16 @@
             }
             small {
                 display: block;
-                font: 13px sans-serif;
-                color: #b9cbd7;
+                font: 13px @workspace-font;
+                color: @muted;
                 margin-top: 3px;
             }
             .save-set {
-                background: #354d60;
+                background: @hover;
                 padding-inline: 9px;
             }
             .remove-set {
-                color: #ffadad;
+                color: @danger;
             }
         }
         .set-name {
@@ -168,8 +165,8 @@
         display: grid;
         min-width: 0;
         gap: 5px;
-        font: 14px sans-serif;
-        color: #c3d0d9;
+        font: 14px @workspace-font;
+        color: @muted;
     }
     .route-fields,
     .mission-bots,
@@ -177,18 +174,14 @@
         select,
         input,
         button {
-            font: 15px sans-serif;
-            color: white;
-            background: #233645;
-            border: 1px solid #486170;
+            .workspace-control();
+            font: 15px @workspace-font;
             min-width: 0;
             padding: 7px;
-            border-radius: 6px;
-            min-height: 40px;
         }
         select,
         button {
-            cursor: pointer;
+            .workspace-button();
         }
         button {
             display: flex;
@@ -196,13 +189,8 @@
             justify-content: center;
             gap: 4px;
             &[aria-pressed="true"] {
-                background: #234351;
-                border-color: #61d8ed;
-                color: #a8f2ff;
-            }
-            &:disabled {
-                opacity: 0.55;
-                cursor: default;
+                .workspace-selected();
+                color: @selected-text;
             }
         }
     }
@@ -210,8 +198,8 @@
         border: 0;
         padding: 0;
         min-width: 0;
-        color: #c3d0d9;
-        font: 14px sans-serif;
+        color: @muted;
+        font: 14px @workspace-font;
         legend {
             margin-bottom: 6px;
         }
@@ -235,9 +223,8 @@
             justify-self: end;
             min-width: 70px;
             &[aria-pressed="true"] {
-                background: #ffbf48;
-                border-color: #ffbf48;
-                color: #101a23;
+                .workspace-primary();
+                border-color: @accent;
             }
         }
     }
@@ -246,10 +233,10 @@
             margin: 0;
             display: flex;
             align-items: center;
-            background: #243847;
+            background: @control;
         }
         .Mui-expanded > h3 .mission-accordion-header {
-            background: #2d4354;
+            background: @expanded;
         }
         .mission-accordion-summary {
             flex: 1;
@@ -264,21 +251,21 @@
         }
         .mission-accordion-title {
             gap: 4px;
-            font: 600 15px sans-serif;
+            font: 600 15px @workspace-font;
             small {
-                font: 13px sans-serif;
-                color: #c3d0d9;
+                font: 13px @workspace-font;
+                color: @muted;
             }
         }
         .mission-assignment {
-            color: #ffcf73;
-            font: 14px sans-serif;
+            color: @accent-text;
+            font: 14px @workspace-font;
             white-space: normal;
         }
         .mission-status-icons {
             position: static;
             transform: none;
-            border-left: 1px solid #526978;
+            border-left: 1px solid @input-border;
             align-items: center;
             padding: 0 4px 0 8px;
             gap: 4px;
@@ -288,7 +275,7 @@
             place-items: center;
             background: transparent;
             border: 0;
-            color: #ffadad;
+            color: @danger;
             cursor: pointer;
             width: 40px;
             height: 40px;
@@ -303,15 +290,15 @@
         overscroll-behavior: contain;
     }
     .waypoint-hint {
-        color: #c3d0d9;
+        color: @muted;
         margin: 4px 0 8px;
     }
     .route-stops summary {
         padding: 12px 2px;
         min-height: 44px;
-        border-top: 1px solid #425766;
-        color: #f1f7fa;
-        font: 600 15px/20px sans-serif;
+        border-top: 1px solid @border;
+        color: @text;
+        font: 600 15px/20px @workspace-font;
         cursor: pointer;
     }
     .route-stops button {
@@ -320,14 +307,14 @@
         text-align: left;
     }
     .route-stops strong {
-        color: #ffcf73;
+        color: @accent-text;
     }
     .route-stops small {
         margin-left: auto;
-        color: #bbebf8;
+        color: @selected-text;
     }
     .waypoint-panel-container {
-        background: #192631;
+        background: @surface;
         padding: 12px;
     }
     .waypoint-id-container {
@@ -355,12 +342,12 @@
     .leg-label {
         position: absolute;
         transform: translate(-50%, -50%);
-        background: #15232ee8;
-        color: #fff;
-        font: 600 12px sans-serif;
+        background: fade(@overlay, 91%);
+        color: @text;
+        font: 600 12px @workspace-font;
         white-space: nowrap;
         padding: 4px 7px;
-        border-radius: 6px;
+        border-radius: @control-radius;
     }
     .insert-prompt {
         position: absolute;
@@ -372,20 +359,20 @@
         display: flex;
         align-items: center;
         gap: 10px;
-        background: #15232e;
-        color: white;
-        font: 14px/1.3 sans-serif;
+        background: @overlay;
+        color: @text;
+        font: 14px/1.3 @workspace-font;
         padding: 6px 8px 6px 14px;
-        border-radius: 10px;
+        border-radius: @card-radius;
         pointer-events: auto;
     }
     .waypoint-menu {
         position: absolute;
         width: 270px;
         height: 135px;
-        background: #142532f7;
+        background: fade(@overlay, 97%);
         border-radius: 140px 140px 12px 12px;
-        box-shadow: 0 3px 12px #0b1b2e40;
+        box-shadow: 0 3px 12px fade(@chrome, 25%);
         pointer-events: auto;
         button {
             position: absolute;
@@ -395,23 +382,19 @@
             flex-direction: column;
             gap: 3px;
             background: transparent;
-            color: white;
+            color: @text;
             border: 0;
             padding: 0 6px;
             width: 70px;
             min-height: 54px;
-            cursor: pointer;
-            font: 600 13px sans-serif;
-            border-radius: 10px;
+            .workspace-button();
+            font: 600 13px @workspace-font;
+            border-radius: @card-radius;
             svg {
-                color: #ffbf48;
+                color: @accent;
             }
             &:hover {
-                background: #335163;
-            }
-            &:disabled {
-                opacity: 0.47;
-                cursor: default;
+                background: @hover;
             }
             &:nth-child(1) {
                 left: 9px;
@@ -429,7 +412,7 @@
                 right: 8px;
                 bottom: 7px;
                 svg {
-                    color: #ff8386;
+                    color: @danger;
                 }
             }
             &:last-child {
@@ -438,7 +421,7 @@
                 min-height: 44px;
                 width: 44px;
                 font-size: 24px;
-                background: #324754;
+                background: @secondary;
                 border-radius: 50%;
             }
         }
@@ -454,23 +437,24 @@
     }
     .set-name {
         padding: 9px;
-        border-radius: 5px;
+        border-radius: @control-radius;
+        border-color: @input-border;
+        color: @text;
     }
     .set-name::placeholder {
-        color: #c0ccd4;
+        color: @muted;
     }
     .waypoint-panel-container .button-row {
         gap: 10px;
         button {
             flex: 1;
-            background: #304755;
-            border-radius: 6px;
+            background: @secondary;
+            border-radius: @control-radius;
             text-align: center;
             padding: 12px 8px;
             cursor: pointer;
             &:last-child {
-                background: #ffbf48;
-                color: #101a23;
+                .workspace-primary();
                 font-weight: 600;
             }
         }
@@ -497,82 +481,78 @@
         align-items: center;
         gap: 10px;
         padding: 12px;
-        background: #253d4c;
-        border: 1px solid #486170;
-        border-radius: 8px;
-        color: #a4e7ef;
+        background: @control;
+        border: 1px solid @input-border;
+        border-radius: @card-radius;
+        color: @selected-text;
         cursor: pointer;
         text-align: left;
-        font: 14px/1.4 sans-serif;
+        font: 14px/1.4 @workspace-font;
         strong {
             margin-left: auto;
             white-space: nowrap;
         }
         &[data-conflict="true"] {
-            border-color: #cb8355;
-            color: #ffcd88;
-            background: #473329;
+            border-color: @warning-border;
+            color: @warning;
+            background: @warning-background;
         }
     }
     .routing-review {
         display: flex;
         flex-direction: column;
         gap: 14px;
-        color: white;
-        font: 15px/1.4 sans-serif;
+        color: @text;
+        font: 15px/1.4 @workspace-font;
         h2 {
             font-size: 20px;
             font-weight: bold;
         }
         article {
-            border-top: 1px solid #405360;
+            border-top: 1px solid @line;
             padding-top: 12px;
         }
         p {
-            color: #cadae5;
+            color: @muted;
             text-align: left;
             margin: 4px 0;
         }
         .route-key {
-            color: #46f4ff;
+            color: @focus;
         }
         .conflict,
         [role="alert"] {
-            color: #ffcb83;
+            color: @warning;
         }
         .route-actions button {
             flex: 1;
             min-height: 44px;
         }
         .preview-actions button:first-child {
-            background: #273c4c;
-            color: white;
+            background: @control;
+            color: @text;
             font-weight: 400;
         }
         .preview-actions button:last-child {
-            background: #ffbf48;
-            color: #101a23;
+            .workspace-primary();
             font-weight: bold;
         }
         .routing-close {
-            color: #95deee;
+            color: @focus;
         }
     }
 }
 
 .workspace-sets.blocking-overlay {
-    background: fade(#07121a, 45%);
+    background: fade(@chrome, 45%);
     .jaia-dialog {
+        .workspace-dialog();
         max-width: calc(100vw - 24px);
-        max-height: calc(100dvh - 24px);
         overflow-y: auto;
         padding: 16px;
-        background: #192631;
-        color: white;
-        border: 1px solid #526978;
         h1,
         label {
-            color: white;
+            color: @text;
         }
         h1 {
             font-size: 20px;
@@ -580,18 +560,18 @@
         input,
         ul,
         .secondary-dialog {
-            color: #132633;
+            color: @filter-text;
         }
         button {
-            color: white;
-            background: #304755;
+            color: @text;
+            background: @secondary;
             border: 0;
-            border-radius: 6px;
+            border-radius: @control-radius;
             min-height: 38px;
             box-sizing: border-box;
         }
         .secondary-dialog h1 {
-            color: #132633;
+            color: @filter-text;
         }
         .editor-list {
             min-width: 0;
