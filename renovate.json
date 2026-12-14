@@ -14,7 +14,8 @@
       "description": "Versions in scripts/common-versions.env, each announced by a `# renovate:` line above it",
       "managerFilePatterns": ["/^scripts/common-versions\\.env$/"],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?\\njaia_version_[a-z_]+=(?<currentValue>\\S+)"
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?\\njaia_version_[a-z_]+=(?<currentValue>\\S+)",
+        "# renovate: datasource=(?<datasource>git-refs) depName=(?<depName>\\S+) packageName=(?<packageName>\\S+) branch=(?<currentValue>\\S+)\\njaia_version_[a-z_]+=(?<currentDigest>[0-9a-f]{40})"
       ]
     }
   ],
@@ -34,6 +35,12 @@
       "matchPackageNames": ["nvkelso/natural-earth-vector"],
       "prBodyNotes": [
         "Before merging, run `offline_base_map/fetch.sh --update-checksums`, commit `offline_base_map/natural-earth.sha256` and check the base map in the JCC; the package build refuses files whose checksum does not match."
+      ]
+    },
+    {
+      "matchPackageNames": ["aos-udp-to-shm"],
+      "prBodyNotes": [
+        "Before merging, set `jaia_sha256_aos_udp_to_shm` in `scripts/common-versions.env` to the output of `curl -sL https://github.com/appliedoceansciences/udp_to_shm/archive/<new commit>.tar.gz | sha256sum`; the build refuses a tarball whose checksum does not match."
       ]
     },
     {
