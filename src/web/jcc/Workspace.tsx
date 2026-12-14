@@ -30,6 +30,7 @@ import MissionCommandButton from "./MissionCommandButton";
 import Planner from "./Planner";
 import MapWorkspace from "./MapWorkspace";
 import LivePaths from "./LivePaths";
+import { missionLayer } from "../openlayers/layers/vector/mission-layer";
 import WorkspaceTools from "./WorkspaceTools";
 import "./Workspace.less";
 
@@ -96,6 +97,10 @@ export default function Workspace({ map, panel, details }: Props) {
         packet?.type,
     ].join("/");
     const previousPanel = useRef(panelKey);
+
+    useLayoutEffect(() => {
+        missionLayer.setWorkspaceSets(context?.inactiveMissionSets, context?.missionSetHidden);
+    }, [context?.inactiveMissionSets, context?.missionSetHidden]);
 
     function restore() {
         setMinimized(false);

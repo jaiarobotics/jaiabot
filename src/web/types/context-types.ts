@@ -32,6 +32,7 @@ import { MissionTask_TaskType, Speeds } from "@proto/jaiabot/messages/mission";
 import { RerouteOutcome } from "./routing-types";
 
 export interface InactiveMissionSet {
+    hidden?: boolean;
     plan: MissionSetSnapshot;
     assignments: MissionsManagerSnapshot;
 }
@@ -44,6 +45,8 @@ export interface JaiaContextType {
     taskPacketFilter: TaskPacketFilter;
     missionSet: MissionSet;
     inactiveMissionSets?: readonly InactiveMissionSet[];
+    activeSetIndex?: number;
+    missionSetHidden?: boolean;
     gridPlan: GridPlan;
     rallyPoints: RallyPoints;
     jaiaGlobal: JaiaGlobal;
@@ -77,6 +80,8 @@ export interface JaiaContextDataSnapshot {
 export interface JaiaSnapshot {
     missionSetSnapshot: MissionSetSnapshot;
     inactiveMissionSets?: readonly InactiveMissionSet[];
+    activeSetIndex?: number;
+    missionSetHidden?: boolean;
     gridPlanSnapshot: GridPanSnapshot;
     rallyPointsSnapshot: RallyPointsSnapshot;
     jaiaGlobalSnapshot: JaiaGlobalSnapshot;

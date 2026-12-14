@@ -9,8 +9,14 @@ import MissionAssignMenu from "../MissionAssignMenu/MissionAssignMenu";
 import MissionRoutingButton from "./MissionRoutingButton/MissionRoutingButton";
 import DeleteMissionButton from "../../../components/__buttons__/DeleteMissionButton/DeleteMissionButton";
 
-import { missionsManager } from "../../../data/missions_manager/missions-manager";
-import { MAX_SPEED, MIN_SPEED, MDI_BUTTON_SIZE, UNASSIGNED_ID } from "../../../utils/constants";
+import {
+    MAX_SPEED,
+    MIN_SPEED,
+    MAX_REPEATS,
+    MIN_REPEATS,
+    MDI_BUTTON_SIZE,
+    UNASSIGNED_ID,
+} from "../../../utils/constants";
 import { accordionTheme, addDropdownListener, scrollMissionsList } from "../../../utils/style";
 import { RoutingLevel } from "../../../utils/routing/routing-status";
 import JaiaToggle from "../../../components/JaiaToggle/JaiaToggle";
@@ -18,7 +24,7 @@ import JaiaToggle from "../../../components/JaiaToggle/JaiaToggle";
 // MUI | MDI
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import Icon from "@mdi/react";
-import { mdiContentDuplicate } from "@mdi/js";
+import { mdiContentDuplicate, mdiTrashCanOutline, mdiPencilOutline, mdiCheck } from "@mdi/js";
 import {
     Accordion,
     AccordionDetails,
@@ -46,149 +52,142 @@ export default function MissionsList(props: MissionsListProps) {
 
     useEffect(() => addDropdownListener("mission-accordion", "missions-list"));
 
-    /**
-     * Triggered when the expand/collapse state is changed on the Accordion component
-     *
-     * @param {number} missionID Signals which mission accordion the operator clicked
-     * @param  {boolean} isExpanded Expanded state of the accordion after the click
-     * @returns {void}
-     */
-    const handleAccordionChange = (missionID: number, isExpanded: boolean) => {
+    function handleAccordionChange(missionID: number, isMissionAccordionExpanded: boolean) {
         jaiaDispatch({
             type: JaiaActions.CLICKED_MISSION_ACCORDION,
-            missionID: missionID,
-            isMissionAccordionExpanded: isExpanded,
+            missionID,
+            isMissionAccordionExpanded,
         });
-    };
+    }
 
-    /**
-     * Provides the expand/collapse state of the mission accordion when the component renders
-     *
-     * @param {number} missionID Determines which mission accordion state to check
-     * @returns {void}
-     */
-    const isMissionAccordionExpanded = (missionID: number) => {
-        if (missionID in jaiaContext.missionAccordionStates) {
-            return jaiaContext.missionAccordionStates[missionID];
-        }
-        return false;
-    };
-
-    /**
-     * Triggered when the operator clicks the duplicate mission button
-     *
-     * @param {number} missionID ID of the mission to be duplicated
-     * @returns {void}
-     *
-     * @notes
-     * To be implemented in a separate ticket
-     */
-    const handleDuplicateMissionClick = (missionID: number) => {
-        jaiaDispatch({
-            type: JaiaActions.DUPLICATE_MISSION,
-            missionID: missionID,
-        });
+    function handleDuplicateMissionClick(missionID: number) {
+        jaiaDispatch({ type: JaiaActions.DUPLICATE_MISSION, missionID });
         scrollMissionsList();
-    };
+    }
 
-    /**
-     * Triggered when the operator clicks the edit mission toggle
-     *
-     * @param {number} missionID ID of the mission toggled
-     * @returns {void}
-     */
-    const handleToggleEditClick = (missionID: number) => {
-        jaiaDispatch({
-            type: JaiaActions.CLICKED_EDIT_MISSION,
-            missionID: missionID,
-        });
-    };
+    function handleToggleEditClick(missionID: number) {
+        jaiaDispatch({ type: JaiaActions.CLICKED_EDIT_MISSION, missionID });
+    }
+
+    function deleteMission(missionID: number) {
+        if (window.confirm(`Delete Mission ${missionID} and its waypoints?`)) {
+            jaiaDispatch({ type: JaiaActions.DELETE_MISSION, missionID });
+        }
+    }
 
     return (
         <div id="missions-list" data-testid="missions-list">
             {Array.from(jaiaContext.missionSet.getMissions().values()).map((mission) => {
+                const id = mission.getMissionID();
+                const editing = jaiaContext.missionSet.getMissionIDInEditMode() === id;
+                const count = mission.getWaypoints().length;
                 return (
-                    <ThemeProvider theme={accordionTheme} key={mission.getMissionID()}>
+                    <ThemeProvider theme={accordionTheme} key={id}>
                         <Accordion
-                            className="mission-accordion"
-                            expanded={isMissionAccordionExpanded(mission.getMissionID())}
-                            onChange={(event, expanded) =>
-                                handleAccordionChange(mission.getMissionID(), expanded)
+                            className={
+                                props.workspace
+                                    ? "mission-accordion accordion-container"
+                                    : "mission-accordion"
                             }
+                            expanded={jaiaContext.missionAccordionStates[id] ?? false}
+                            onChange={(event, expanded) => handleAccordionChange(id, expanded)}
                         >
                             {/* Spans, since MUI puts the Accordion's first child in an <h3> */}
                             <span className="mission-accordion-header">
                                 <AccordionSummary
-                                    className="mission-accordion-summary"
+                                    className={
+                                        props.workspace
+                                            ? "mission-accordion-summary accordion-summary"
+                                            : "mission-accordion-summary"
+                                    }
                                     expandIcon={<ExpandMoreIcon />}
                                 >
-                                    <MissionAccordionTitle missionID={mission.getMissionID()} />
-                                    {props.workspace && (
-                                        <span className="waypoint-count">
-                                            {mission.getWaypoints().length}{" "}
-                                            {mission.getWaypoints().length === 1 ? "stop" : "stops"}
+                                    <span className="mission-accordion-title">
+                                        <span>
+                                            {props.workspace ? "Mission " + id : "Mission-" + id}
+                                            {props.workspace && (
+                                                <small>
+                                                    {" "}
+                                                    · {count} {count === 1 ? "stop" : "stops"}
+                                                </small>
+                                            )}
                                         </span>
-                                    )}
+                                        <span className="mission-assignment">
+                                            {jaiaContext.missionsManager.assignmentLabel(id)}
+                                        </span>
+                                    </span>
                                 </AccordionSummary>
-                                {/* Laid over the summary, not inside it, since it is a button itself */}
                                 <span className="mission-status-icons">
                                     <MissionRoutingButton
                                         mission={mission}
-                                        routingLevel={props.routingLevels.get(
-                                            mission.getMissionID(),
-                                        )}
+                                        routingLevel={props.routingLevels.get(id)}
                                     />
+                                    {props.workspace && (
+                                        <button
+                                            className="remove-mission"
+                                            aria-label={"Delete Mission " + id}
+                                            title="Delete mission"
+                                            onClick={() => deleteMission(id)}
+                                        >
+                                            <Icon path={mdiTrashCanOutline} size={0.95} />
+                                        </button>
+                                    )}
                                 </span>
                             </span>
                             <AccordionDetails className="mission-accordion-details">
-                                <div className="mission-accordion-row">
-                                    <MissionAssignMenu missionID={mission.getMissionID()} />
-                                    <MissionRepeatsInput missionID={mission.getMissionID()} />
-                                </div>
-                                <div className="mission-accordion-row">
-                                    {props.workspace ? (
-                                        <TransitSpeed missionID={mission.getMissionID()} />
-                                    ) : (
-                                        <Button
-                                            className="jaia-button"
-                                            aria-label="duplicate-mission"
-                                            data-testid={`duplicate-mission-${mission.getMissionID()}`}
-                                            onClick={() =>
-                                                handleDuplicateMissionClick(mission.getMissionID())
-                                            }
-                                        >
-                                            <Icon
-                                                path={mdiContentDuplicate}
-                                                size={MDI_BUTTON_SIZE}
-                                                title="Duplicate Mission"
+                                {props.workspace ? (
+                                    <>
+                                        <MissionBots missionID={id} />
+                                        <div className="route-fields">
+                                            <MissionRepeatsInput missionID={id} workspace />
+                                            <TransitSpeed missionID={id} />
+                                            <button
+                                                aria-pressed={editing}
+                                                aria-label={
+                                                    editing
+                                                        ? "Done editing Mission " + id
+                                                        : "Edit Mission " + id
+                                                }
+                                                onClick={() => handleToggleEditClick(id)}
+                                            >
+                                                <Icon
+                                                    path={editing ? mdiCheck : mdiPencilOutline}
+                                                    size={0.8}
+                                                />
+                                                {editing ? "Done" : "Edit"}
+                                            </button>
+                                        </div>
+                                        <RouteStops mission={mission} editing={editing} />
+                                    </>
+                                ) : (
+                                    <>
+                                        <div className="mission-accordion-row">
+                                            <MissionAssignMenu missionID={id} />
+                                            <MissionRepeatsInput missionID={id} />
+                                        </div>
+                                        <div className="mission-accordion-row">
+                                            <Button
+                                                className="jaia-button"
+                                                aria-label="duplicate-mission"
+                                                data-testid={`duplicate-mission-${id}`}
+                                                onClick={() => handleDuplicateMissionClick(id)}
+                                            >
+                                                <Icon
+                                                    path={mdiContentDuplicate}
+                                                    size={MDI_BUTTON_SIZE}
+                                                    title="Duplicate Mission"
+                                                />
+                                            </Button>
+                                            <DeleteMissionButton deleteAll={false} missionID={id} />
+                                            <JaiaToggle
+                                                checked={() => editing}
+                                                onClick={() => handleToggleEditClick(id)}
+                                                label="Edit"
+                                                title="ToggleEditMode"
+                                                testLabel={`Edit Mission ${id}`}
                                             />
-                                        </Button>
-                                    )}
-                                    <DeleteMissionButton
-                                        deleteAll={false}
-                                        missionID={mission.getMissionID()}
-                                    />
-                                    <JaiaToggle
-                                        checked={() =>
-                                            jaiaContext.missionSet.getMissionIDInEditMode() ===
-                                            mission.getMissionID()
-                                        }
-                                        onClick={() =>
-                                            handleToggleEditClick(mission.getMissionID())
-                                        }
-                                        label="Edit"
-                                        title="ToggleEditMode"
-                                        testLabel={`Edit Mission ${mission.getMissionID()}`}
-                                    />
-                                </div>
-                                {props.workspace && (
-                                    <RouteStops
-                                        mission={mission}
-                                        editing={
-                                            jaiaContext.missionSet.getMissionIDInEditMode() ===
-                                            mission.getMissionID()
-                                        }
-                                    />
+                                        </div>
+                                    </>
                                 )}
                             </AccordionDetails>
                         </Accordion>
@@ -203,7 +202,7 @@ export default function MissionsList(props: MissionsListProps) {
  * Repeats input for a mission. The field can be emptied to type a new count, while the
  * mission keeps its last count until one is entered.
  */
-function MissionRepeatsInput(props: Props) {
+function MissionRepeatsInput(props: Props & { workspace?: boolean }) {
     const jaiaContext = useContext(JaiaContext);
     const jaiaDispatch = useContext(JaiaDispatchContext);
     const [isEmpty, setIsEmpty] = useState(false);
@@ -227,28 +226,65 @@ function MissionRepeatsInput(props: Props) {
         });
     };
 
-    return (
+    const inputProps = {
+        value: isEmpty ? "" : jaiaContext.missionSet.getMission(props.missionID).getRepeats(),
+        onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+            handleRepeatsChange(event.target.value),
+        onBlur: () => setIsEmpty(false),
+    };
+    return props.workspace ? (
+        <label>
+            Repeats
+            <input type="number" min={MIN_REPEATS} max={MAX_REPEATS} {...inputProps} />
+        </label>
+    ) : (
         <TextField
             label="Repeats"
             size="small"
             className="mission-repeats"
             autoComplete="off"
-            value={isEmpty ? "" : jaiaContext.missionSet.getMission(props.missionID).getRepeats()}
-            onChange={(event) => handleRepeatsChange(event.target.value)}
-            onBlur={() => setIsEmpty(false)}
+            {...inputProps}
         />
     );
 }
 
-function MissionAccordionTitle(props: Props) {
-    const assignedBotID = missionsManager.getBotID(props.missionID) ?? -1;
+function MissionBots({ missionID }: Props) {
+    const { bots, missionsManager } = useContext(JaiaContext);
+    const dispatch = useContext(JaiaDispatchContext);
+    const ids = new Set([...bots.getBots().keys(), ...missionsManager.getBotIDs(missionID)]);
     return (
-        <div className="mission-accordion-title">
-            <p>{`Mission-${props.missionID}`}</p>
-            <p className="mission-assignment">
-                {assignedBotID === UNASSIGNED_ID ? "Unassigned" : `Bot-${assignedBotID}`}
-            </p>
-        </div>
+        <fieldset className="mission-bots">
+            <legend>Assign bots</legend>
+            {!ids.size && <span>No bots connected</span>}
+            <div>
+                {[...ids]
+                    .sort((a, b) => a - b)
+                    .map((id) => {
+                        const current = missionsManager.getMissionID(id);
+                        const selected = current === missionID;
+                        const busy = !selected && current !== UNASSIGNED_ID;
+                        return (
+                            <button
+                                key={id}
+                                disabled={busy}
+                                aria-label={`Assign Bot ${id} to Mission ${missionID}`}
+                                title={busy ? "Assigned to Mission " + current : "Bot " + id}
+                                aria-pressed={selected}
+                                onClick={() =>
+                                    dispatch({
+                                        type: JaiaActions.TOGGLE_MISSION_BOT,
+                                        missionID,
+                                        botID: id,
+                                    })
+                                }
+                            >
+                                {selected && <Icon path={mdiCheck} size={0.7} />} {id}
+                                {busy && <small>M{current}</small>}
+                            </button>
+                        );
+                    })}
+            </div>
+        </fieldset>
     );
 }
 

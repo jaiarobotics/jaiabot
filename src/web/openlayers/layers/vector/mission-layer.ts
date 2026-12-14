@@ -1,3 +1,8 @@
+import { Feature } from "ol";
+import { LineString, MultiPoint } from "ol/geom";
+import { fromLonLat } from "ol/proj";
+import { Circle, Fill, Stroke, Style } from "ol/style";
+import type { InactiveMissionSet } from "../../../types/context-types";
 import JaiaVectorLayer from "./jaia-vector-layer";
 import Mission from "../../../data/mission_set/mission";
 import { bots } from "../../../data/bots/bots";
@@ -16,7 +21,51 @@ import {
     generateMissionFlagFeature,
 } from "../../features/waypoint-feature";
 
+function referenceRoute(mission: Mission) {
+    const line = [];
+    const stops = [];
+    for (const waypoint of mission.getWaypoints()) {
+        const { lon, lat } = waypoint.getLocation();
+        const point = fromLonLat([lon, lat]);
+        stops.push(point);
+        line.push(point);
+        if (waypoint.getTask().getType() === MissionTask_TaskType.CONSTANT_HEADING) {
+            const end = legStart(waypoint);
+            line.push(fromLonLat([end.lon, end.lat]));
+        }
+    }
+    const feature = new Feature(new LineString(line));
+    const color = "#63528c";
+    feature.setStyle([
+        new Style({ stroke: new Stroke({ color, width: 3, lineDash: [7, 5] }) }),
+        new Style({
+            geometry: new MultiPoint(stops),
+            image: new Circle({
+                radius: 4,
+                fill: new Fill({ color }),
+                stroke: new Stroke({ color: "white", width: 1 }),
+            }),
+        }),
+    ]);
+    return feature;
+}
+
 class MissionLayer extends JaiaVectorLayer {
+    private hidden = false;
+    private references: Feature[] = [];
+
+    setWorkspaceSets(sets: readonly InactiveMissionSet[] = [], hidden = false) {
+        this.hidden = hidden;
+        this.references = sets
+            .filter((set) => !set.hidden)
+            .flatMap((set) =>
+                set.plan.missions
+                    .filter(([, m]) => m.getWaypoints().length)
+                    .map(([, m]) => referenceRoute(m)),
+            );
+        this.updateFeatures();
+    }
+
     private compact = false;
     private dragPreview?: Mission;
 
@@ -100,7 +149,10 @@ class MissionLayer extends JaiaVectorLayer {
      * @returns {void}
      */
     updateFeatures() {
-        this.getVectorLayer().getSource().clear();
+        const source = this.getVectorLayer().getSource();
+        source.clear();
+        if (this.references.length) source.addFeatures(this.references);
+        if (this.hidden) return;
 
         const layerTitle = this.getVectorLayer().getProperties()["title"];
 

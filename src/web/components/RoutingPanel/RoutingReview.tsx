@@ -19,7 +19,6 @@ import { getRoutingStatus } from "../../utils/routing/routing-status";
 import { describeOutcome, describeRoutingStatus } from "./routing-text";
 import { previewRoute } from "./route-preview";
 import { describeRouteWarning } from "../__buttons__/route-warnings";
-import { UNASSIGNED_ID } from "../../utils/constants";
 
 type Result = ReturnType<typeof previewRoute>;
 
@@ -207,13 +206,11 @@ export default function RoutingReview({
                     )}
                     {missions.map((m) => {
                         const id = m.getMissionID();
-                        const botID = context.missionsManager.getBotID(id);
                         const status = getRoutingStatus(m, geometry);
                         return (
                             <article key={id}>
                                 <strong>
-                                    Mission {id} ·{" "}
-                                    {botID === UNASSIGNED_ID ? "Unassigned" : `Bot ${botID}`}
+                                    Mission {id} · {context.missionsManager.assignmentLabel(id)}
                                 </strong>
                                 {describeRoutingStatus(status).map((line) => (
                                     <p key={line} className={status.isConflicted ? "conflict" : ""}>

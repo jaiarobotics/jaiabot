@@ -12,7 +12,7 @@ import RouteNotice from "../RoutingPanel/RouteNotice";
 import MissionSetRoutingButton from "./MissionSetRoutingButton/MissionSetRoutingButton";
 import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaActions } from "../../context/jaia-actions";
-import { MDI_BUTTON_SIZE, UNASSIGNED_ID } from "../../utils/constants";
+import { MDI_BUTTON_SIZE } from "../../utils/constants";
 import { scrollMissionsList } from "../../utils/style";
 import { buildZoneGeometry } from "../../utils/routing/router";
 import { getRoutingLevel } from "../../utils/routing/routing-status";
@@ -71,11 +71,9 @@ export default function MissionsPanel({ workspace = false }) {
         ]),
     );
 
-    const missions = Array.from(jaiaContext.missionSet.getMissions().values());
-    const assigned = missions
-        .map((m) => jaiaContext.missionsManager.getBotID(m.getMissionID()))
-        .filter((id) => id !== UNASSIGNED_ID);
-    const nameInput = missions.length > 0 && (
+    const hasSets =
+        jaiaContext.missionSet.getMissions().size || jaiaContext.inactiveMissionSets?.length;
+    const nameInput = jaiaContext.missionSet.getMissions().size > 0 && (
         <input
             className="set-name"
             aria-label="Mission set name"
@@ -87,22 +85,20 @@ export default function MissionsPanel({ workspace = false }) {
     return (
         <div className="jaia-panel missions-panel">
             <div className="missions-panel-title">
-                <div className="jaia-panel-title">{workspace ? "Missions" : "Mission Set"}</div>
-                {(!workspace || missions.length > 0) && (
-                    <MissionSetRoutingButton routingLevels={routingLevels} />
-                )}
+                <div className="jaia-panel-title">{workspace ? "Mission sets" : "Mission Set"}</div>
+                {!workspace && <MissionSetRoutingButton routingLevels={routingLevels} />}
             </div>
             {workspace ? (
                 <>
-                    <MissionSets>{nameInput}</MissionSets>
-                    <RouteNotice levels={routingLevels} />
-                    <p className="route-summary">
-                        {missions.length === 0
-                            ? "Create a mission in Planner or load a saved set."
-                            : assigned.length
-                              ? "Assigned to " + assigned.map((id) => "Bot " + id).join(", ")
-                              : "No bots assigned"}
-                    </p>
+                    <MissionSets>
+                        <RouteNotice levels={routingLevels} />
+                        <MissionsList workspace routingLevels={routingLevels} />
+                    </MissionSets>
+                    {!hasSets && (
+                        <p className="route-summary">
+                            Create a mission in Planner or load a saved set.
+                        </p>
+                    )}
                 </>
             ) : (
                 <>
@@ -133,9 +129,9 @@ export default function MissionsPanel({ workspace = false }) {
                         </Button>
                     </div>
                     {nameInput}
+                    <MissionsList routingLevels={routingLevels} />
                 </>
             )}
-            <MissionsList routingLevels={routingLevels} workspace={workspace} />
         </div>
     );
 }

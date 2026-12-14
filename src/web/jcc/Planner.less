@@ -76,109 +76,230 @@
         font-weight: 600;
     }
     .missions-panel {
-        .active-set h3,
-        .other-sets summary {
-            font: 600 14px sans-serif;
-            color: #ffcf73;
-            margin: 0 0 6px;
-        }
-        .other-sets summary {
-            color: #b9e9f3;
-            cursor: pointer;
-            padding: 6px 0;
-            margin: 0;
-        }
-        .route-actions button {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
         .set-actions button {
             flex: 1;
-        }
-        .route-actions button:first-child {
-            background: #273c4c;
             color: white;
             font-weight: 400;
+            background: #273c4c;
         }
-        .set-row button:first-child {
-            justify-content: space-between;
+        .set-list {
+            display: grid;
+            gap: 6px;
+        }
+        .set-row {
+            background: #16212a;
+            border: 1px solid #425766;
+            border-radius: 9px;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            padding: 5px;
             min-width: 0;
-            gap: 8px;
-            span {
-                overflow: hidden;
-                white-space: nowrap;
-                text-overflow: ellipsis;
+            &[data-active="true"] {
+                border-color: #ffbf48;
+                background: #233645;
+                .select-set svg {
+                    color: #ffbf48;
+                }
+            }
+            button {
+                border: 0;
+                color: #dbeaf3;
+                font: 14px sans-serif;
+                background: transparent;
+                padding: 5px;
+                min-width: 36px;
+                min-height: 40px;
+                display: flex;
+                gap: 7px;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                border-radius: 5px;
+                &:hover {
+                    background: #354d60;
+                }
+            }
+            .select-set {
+                min-width: 0;
+                flex: 1;
+                text-align: left;
+                justify-content: flex-start;
+                font: 600 15px sans-serif;
+                overflow-wrap: anywhere;
+                svg {
+                    flex: none;
+                }
             }
             small {
-                color: #9ce8fa;
-                font-size: 14px;
+                display: block;
+                font: 13px sans-serif;
+                color: #b9cbd7;
+                margin-top: 3px;
             }
-        }
-        .set-row + .set-row {
-            margin-top: 6px;
+            .save-set {
+                background: #354d60;
+                padding-inline: 9px;
+            }
+            .remove-set {
+                color: #ffadad;
+            }
         }
         .set-name {
             flex: 1;
             min-width: 0;
         }
-        .set-row .remove-set {
-            padding: 8px;
-            color: #ffadad;
-        }
     }
-    .mission-speed,
+    .route-fields label,
     .mission-destination {
+        display: grid;
+        min-width: 0;
+        gap: 5px;
         font: 14px sans-serif;
-        display: flex;
-        gap: 4px;
-        flex-direction: column;
-        select {
-            font-size: 16px;
-            padding: 8px;
-            border-radius: 5px;
+        color: #c3d0d9;
+    }
+    .route-fields,
+    .mission-bots,
+    .mission-destination {
+        select,
+        input,
+        button {
+            font: 15px sans-serif;
+            color: white;
+            background: #233645;
+            border: 1px solid #486170;
+            min-width: 0;
+            padding: 7px;
+            border-radius: 6px;
             min-height: 40px;
         }
+        select,
+        button {
+            cursor: pointer;
+        }
+        button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            &[aria-pressed="true"] {
+                background: #234351;
+                border-color: #61d8ed;
+                color: #a8f2ff;
+            }
+            &:disabled {
+                opacity: 0.55;
+                cursor: default;
+            }
+        }
     }
-    .mission-speed {
-        color: #172f40;
-        margin-right: auto;
+    .mission-bots {
+        border: 0;
+        padding: 0;
+        min-width: 0;
+        color: #c3d0d9;
+        font: 14px sans-serif;
+        legend {
+            margin-bottom: 6px;
+        }
+        > div {
+            display: grid;
+            gap: 6px;
+            grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+            max-height: 132px;
+            overflow: auto;
+        }
+        small {
+            font-size: 11px;
+        }
     }
-    .mission-destination select {
-        color: white;
-        background: #233645;
-        border: 1px solid #425766;
+    .route-fields {
+        display: grid;
+        grid-template-columns: minmax(66px, 86px) minmax(100px, 140px) 1fr;
+        align-items: end;
+        gap: 10px;
+        button {
+            justify-self: end;
+            min-width: 76px;
+            &[aria-pressed="true"] {
+                background: #ffbf48;
+                border-color: #ffbf48;
+                color: #101a23;
+            }
+        }
     }
-    .waypoint-count {
-        margin-left: auto;
-        align-self: center;
-        color: #c2d0db;
-        font-size: 13px;
+    .missions-panel {
+        .mission-accordion-header {
+            margin: 0;
+            display: flex;
+            align-items: center;
+            background: #243847;
+        }
+        .Mui-expanded > h3 .mission-accordion-header {
+            background: #2d4354;
+        }
+        .mission-accordion-summary {
+            flex: 1;
+            min-width: 0;
+            padding-left: 12px !important;
+            min-height: 58px;
+            background: transparent !important;
+            .MuiAccordionSummary-content {
+                padding: 0;
+                margin: 6px 0;
+            }
+        }
+        .mission-accordion-title {
+            gap: 4px;
+            font: 600 15px sans-serif;
+            small {
+                font: 13px sans-serif;
+                color: #c3d0d9;
+            }
+        }
+        .mission-assignment {
+            color: #ffcf73;
+            font: 14px sans-serif;
+            white-space: normal;
+        }
+        .mission-status-icons {
+            position: static;
+            transform: none;
+            border-left: 1px solid #526978;
+            align-items: center;
+            padding: 0 4px 0 8px;
+            gap: 4px;
+        }
+        .remove-mission {
+            display: grid;
+            place-items: center;
+            background: transparent;
+            border: 0;
+            color: #ffadad;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+        }
+        .mission-accordion-details {
+            padding: 12px !important;
+        }
     }
-    .mission-accordion-summary {
-        background: #2d4354 !important;
-    }
-    .mission-assignment {
-        color: #ffcf73;
-        font-style: normal;
-    }
-    .mission-accordion-details {
-        padding: 12px !important;
+    .waypoint-list {
+        max-height: min(30dvh, 280px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
     .waypoint-hint {
-        color: #203748;
-        margin: 6px 2px;
+        color: #c3d0d9;
+        margin: 4px 0 8px;
     }
     .route-stops summary {
         padding: 12px 2px;
         min-height: 44px;
-        border-top: 1px solid #a5b2bc;
-        color: #172f40;
+        border-top: 1px solid #425766;
+        color: #f1f7fa;
         font: 600 15px/20px sans-serif;
         cursor: pointer;
-        &:focus-visible {
-            outline: 2px solid #175574;
-        }
     }
     .route-stops button {
         margin-top: 4px;
@@ -191,9 +312,6 @@
     .route-stops small {
         margin-left: auto;
         color: #bbebf8;
-    }
-    .mission-accordion-row {
-        gap: 12px;
     }
     .waypoint-panel-container {
         background: #192631;
@@ -321,9 +439,6 @@
             display: none;
         }
     }
-    .mission-accordion-row .MuiFormControl-root:first-child {
-        width: min(180px, 60%);
-    }
     .set-name {
         padding: 9px;
         border-radius: 5px;
@@ -357,9 +472,6 @@
     }
     .waypoint-panel-container .waypoint-subsection .label {
         align-self: center;
-    }
-    .mission-accordion-title {
-        gap: 4px;
     }
 }
 

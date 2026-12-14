@@ -69,14 +69,17 @@ function markMissionAsRunning(botID: number, missionID: number) {
     }
 
     for (const mission of missionSet.getMissions().values()) {
-        if (mission.getGhostParameters().botID === botID) {
-            mission.resetGhostParameters();
-        }
+        const running = mission.getRunningBotIDs();
+        if (mission !== sentMission && !running.includes(botID)) continue;
+        const ids = running.filter((id) => id !== botID);
+        if (mission === sentMission) ids.push(botID);
+        if (!ids.length) mission.resetGhostParameters();
+        else
+            mission.setGhostParameters({
+                hasStarted: true,
+                runningBotIDs: ids,
+                botID: ids[0],
+                repeats: mission.getRepeats(),
+            });
     }
-
-    sentMission.setGhostParameters({
-        hasStarted: true,
-        botID: botID,
-        repeats: sentMission.getRepeats(),
-    });
 }

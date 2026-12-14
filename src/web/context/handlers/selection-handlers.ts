@@ -165,6 +165,7 @@ function handleClickedFeature() {
  * @returns {JaiaContextType} Updated mutable state object
  */
 export function handleClickedWaypoint(mutableState: JaiaContextType, action: JaiaAction) {
+    mutableState.missionSetHidden = false;
     handleClickedFeature();
     jaiaGlobal.setSelectedWaypoint(action.clickedWaypoint);
     if (action.waypointSection) {
@@ -185,6 +186,7 @@ export function handleClickedWaypoint(mutableState: JaiaContextType, action: Jai
  */
 export function handleClickedEditMission(mutableState: JaiaContextType, action: JaiaAction) {
     if (action.missionID !== missionSet.getMissionIDInEditMode()) {
+        mutableState.missionSetHidden = false;
         missionSet.setMissionIDInEditMode(action.missionID);
     } else {
         missionSet.setMissionIDInEditMode(UNASSIGNED_ID);

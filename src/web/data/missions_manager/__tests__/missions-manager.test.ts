@@ -41,3 +41,21 @@ test("Exercise Bot and mission assignments", () => {
     expect(missionsManager.getMissionID(botID3)).toBe(missionID2);
     expect(missionsManager.getMissionID(botID1)).toBe(UNASSIGNED_ID);
 });
+
+test("a shared route keeps independent assignments without taking a bot from another route", () => {
+    missionsManager.clear();
+    missionsManager.toggleAssignment(3, 1);
+    missionsManager.toggleAssignment(1, 1);
+    missionsManager.toggleAssignment(3, 2);
+    expect(missionsManager.getBotIDs(1)).toEqual([1, 3]);
+    expect(missionsManager.getMissionID(3)).toBe(1);
+    expect(missionsManager.assignmentLabel(1)).toBe("Bots 1, 3");
+    const snapshot = missionsManager.captureSnapshot();
+    missionsManager.toggleAssignment(1, 1);
+    expect(missionsManager.assignmentLabel(1)).toBe("Bot 3");
+    missionsManager.restoreFromSnapshot(snapshot);
+    missionsManager.removeAssignment(1);
+    expect(missionsManager.getMissionID(1)).toBe(UNASSIGNED_ID);
+    expect(missionsManager.getMissionID(3)).toBe(UNASSIGNED_ID);
+    expect(missionsManager.assignmentLabel(1)).toBe("Unassigned");
+});

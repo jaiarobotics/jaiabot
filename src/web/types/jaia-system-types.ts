@@ -62,6 +62,7 @@ export interface TaskParameterPair {
 }
 
 export interface GhostParameters {
+    runningBotIDs?: number[];
     hasStarted: boolean;
     botID: number;
     repeats: number;

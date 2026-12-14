@@ -217,3 +217,25 @@ describe("mission layer waypoint markers", () => {
         expect(waypoints.get("1:2")).toBeGreaterThan(waypoints.get("2:3")!);
     });
 });
+
+test("other visible sets are read-only and hiding a set does not affect the stored route", () => {
+    addMission([{ location: WEST }, { location: EAST }]);
+    const inactive = {
+        plan: missionSet.captureSnapshot(),
+        assignments: { botsToMissions: new Map<number, number>() },
+    };
+    const source = missionLayer.getVectorLayer().getSource();
+    try {
+        missionLayer.setWorkspaceSets([inactive]);
+        expect(markers()).toHaveLength(2);
+        missionLayer.setWorkspaceSets([inactive], true);
+        expect(markers()).toHaveLength(0);
+        expect(source.getFeatures()).toHaveLength(1);
+        expect(source.getFeatures()[0].get("type")).toBeUndefined();
+        missionLayer.setWorkspaceSets([{ ...inactive, hidden: true }], true);
+        expect(source.getFeatures()).toHaveLength(0);
+    } finally {
+        missionLayer.setWorkspaceSets();
+    }
+    expect(markers()).toHaveLength(2);
+});

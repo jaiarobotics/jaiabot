@@ -20,7 +20,7 @@ import Mission from "../../../../data/mission_set/mission";
 import { bots } from "../../../../data/bots/bots";
 import { locationA } from "../../../../data/tests/__mocks__/waypoint-mock";
 import Task from "../../../../data/tasks/task";
-import { JaiaAction, JaiaContextType } from "../../../../types/context-types";
+import { JaiaAction } from "../../../../types/context-types";
 import { MissionTask_TaskType } from "@proto/jaiabot/messages/mission";
 import { RoutingLevel } from "../../../../utils/routing/routing-status";
 
@@ -84,14 +84,11 @@ describe("Mission repeats input", () => {
         function StubbedContext() {
             const [, rerender] = useReducer((count: number) => count + 1, 0);
             const jaiaDispatch = (action: JaiaAction) => {
-                handleChangeMissionRepeats({} as JaiaContextType, action);
+                handleChangeMissionRepeats(jaiaContext, action);
                 rerender();
             };
-            const jaiaContext = {
-                missionSet,
-                bots,
-                missionAccordionStates: { [missionID]: true },
-            } as unknown as JaiaContextType;
+            const jaiaContext = makeMutableState();
+            jaiaContext.missionAccordionStates[missionID] = true;
 
             return (
                 <JaiaContext.Provider value={jaiaContext}>
@@ -225,5 +222,34 @@ test("each waypoint list collapses independently while mission controls stay ava
         type: JaiaActions.CHANGE_MISSION_SPEEDS,
         missionID: first.getMissionID(),
         missionSpeeds: { transit: 3 },
+    });
+});
+
+test("workspace shows all selected bots and keeps other missions' bots unavailable", async () => {
+    resetHandlerSingletons();
+    const state = makeMutableState();
+    const dispatch = jest.fn();
+    const id = missionSet.addMission(new Mission());
+    state.missionAccordionStates[id] = true;
+    for (const bot_id of [1, 2, 3]) bots.setBot({ bot_status: { bot_id } });
+    state.missionsManager.assign(2, missionSet.addMission(new Mission()));
+    state.missionsManager.toggleAssignment(1, id);
+    state.missionsManager.toggleAssignment(3, id);
+    render(
+        <JaiaContext.Provider value={state}>
+            <JaiaDispatchContext.Provider value={dispatch}>
+                <MissionsList workspace routingLevels={new Map()} />
+            </JaiaDispatchContext.Provider>
+        </JaiaContext.Provider>,
+    );
+    expect(screen.getByText("Bots 1, 3")).toBeVisible();
+    expect(screen.getByLabelText("Assign Bot 2 to Mission 1")).toBeDisabled();
+    const third = screen.getByLabelText("Assign Bot 3 to Mission 1");
+    expect(third).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(third);
+    expect(dispatch).toHaveBeenCalledWith({
+        type: JaiaActions.TOGGLE_MISSION_BOT,
+        missionID: id,
+        botID: 3,
     });
 });

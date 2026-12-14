@@ -76,3 +76,21 @@ describe("sending bots to a rally point", () => {
         expect(mission.getGhostParameters().hasStarted).toBe(false);
     });
 });
+
+test("starting a second bot on a shared mission keeps both targets until reassignment", () => {
+    const shared = addMission();
+    sendMission(shared);
+    bots.setBot({ bot_status: { bot_id: 2 } });
+    missionsManager.toggleAssignment(2, shared.getMissionID());
+    handleSentCommand(mutableState, {
+        type: JaiaActions.SENT_COMMAND,
+        command: {
+            bot_id: 2,
+            type: Command_CommandType.MISSION_PLAN,
+            plan: { movement: MissionPlan_MovementType.TRANSIT },
+        },
+    });
+    expect(shared.getRunningBotIDs()).toEqual([1, 2]);
+    sendMission(addMission());
+    expect(shared.getRunningBotIDs()).toEqual([2]);
+});

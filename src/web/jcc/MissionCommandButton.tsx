@@ -188,7 +188,10 @@ function CommandReview({ action, botID, close }: Props & { close: () => void }) 
                     )}
                     <DialogContent>
                         {action === "Start" && context.missionSet.getMissions().size > 0 && (
-                            <p>Active set · {context.missionSet.getName() || "Untitled"}</p>
+                            <p>
+                                Active set · {context.missionSet.getName() || "Untitled"}
+                                {context.missionSetHidden && " (hidden on map)"}
+                            </p>
                         )}
                         {offload && (
                             <p>

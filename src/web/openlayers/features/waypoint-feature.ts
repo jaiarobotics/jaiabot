@@ -16,7 +16,6 @@ import { NodeTypes } from "../../types/jaia-system-types";
 import { LineType, MapFeatureTypes } from "../../types/openlayers-types";
 import { GeographicCoordinate } from "@proto/jaiabot/messages/geographic_coordinate";
 import { MissionState, MissionTask_TaskType } from "@proto/jaiabot/messages/mission";
-import { UNASSIGNED_ID } from "../../utils/constants";
 
 import { OpenLayersColors } from "../../style/openlayers/colors";
 
@@ -428,20 +427,16 @@ function getWaypointZIndex(mission: Mission, waypointNum?: number) {
  */
 function shouldColorTargetWaypoint(mission: Mission, waypointNum: number) {
     if (mission.getGhostParameters().hasStarted) {
-        const ghostBotID = mission.getGhostParameters().botID;
-        return confirmTargetWaypoint(ghostBotID, waypointNum);
+        return mission.getRunningBotIDs().some((id) => confirmTargetWaypoint(id, waypointNum));
     }
 
     if (missionSet.getMissionIDInEditMode() === mission.getMissionID()) {
         return false;
     }
 
-    const botID = missionsManager.getBotID(mission.getMissionID());
-    if (botID === UNASSIGNED_ID) {
-        return false;
-    }
-
-    return confirmTargetWaypoint(botID, waypointNum);
+    return missionsManager
+        .getBotIDs(mission.getMissionID())
+        .some((id) => confirmTargetWaypoint(id, waypointNum));
 }
 
 /**
@@ -476,7 +471,7 @@ function isAssignedToSelectedBot(mission: Mission) {
         if (missionsManager.getMissionID(selectedNode.id) === mission.getMissionID()) {
             return true;
         }
-        if (mission.getGhostParameters().botID === selectedNode.id) {
+        if (mission.getRunningBotIDs().includes(selectedNode.id)) {
             return true;
         }
     }

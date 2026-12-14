@@ -2,6 +2,7 @@ import {
     handleAddMission,
     handleDuplicateMission,
     handleActivateMissionSet,
+    handleToggleSetVisibility,
     handleRemoveMissionSet,
     handleLoadMissionSet,
     handleChangeMissionSpeeds,
@@ -123,4 +124,28 @@ test("changing one transit speed sets station keeping and all segments only for 
     expect(mission.hasMixedTransitSpeeds()).toBe(false);
     expect(missionSet.getMission(2).getTransitSpeed()).toBe(2);
     expect(missionSet.getMission(2).getStationkeepSpeed()).toBe(2);
+});
+
+test("toggling routes does not switch the command set or leave a hidden mission in edit mode", () => {
+    const state = makeMutableState();
+    const create = { type: JaiaActions.ADD_MISSION, newSet: true };
+    handleAddMission(state, create);
+    state.missionsManager.assign(1, 1);
+    state.missionsManager.toggleAssignment(3, 1);
+    handleAddMission(state, create);
+    state.missionsManager.assign(2, 1);
+    const toggle = { type: JaiaActions.TOGGLE_SET_VISIBILITY };
+    handleToggleSetVisibility(state, { ...toggle, inactiveSet: state.inactiveMissionSets[0] });
+    expect(state.inactiveMissionSets[0].hidden).toBe(true);
+    handleToggleSetVisibility(state, toggle);
+    expect(state.missionSetHidden).toBe(true);
+    expect(missionSet.getMissionIDInEditMode()).toBe(-1);
+    expect(state.missionsManager.getBotIDs(1)).toEqual([2]);
+    handleActivateMissionSet(state, {
+        type: JaiaActions.ACTIVATE_MISSION_SET,
+        inactiveSet: state.inactiveMissionSets[0],
+    });
+    expect(state.activeSetIndex).toBe(1);
+    expect(state.missionSetHidden).toBe(false);
+    expect(state.missionsManager.getBotIDs(1)).toEqual([1, 3]);
 });

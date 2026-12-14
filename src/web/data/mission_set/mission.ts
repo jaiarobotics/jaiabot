@@ -249,6 +249,11 @@ export default class Mission {
         if (index !== undefined) this.waypoints[index].setIsLaneStart(true);
     }
 
+    getRunningBotIDs() {
+        const { hasStarted, botID, runningBotIDs } = this.ghostParameters;
+        return runningBotIDs ?? (hasStarted ? [botID] : []);
+    }
+
     getGhostParameters() {
         return this.ghostParameters;
     }

@@ -41,28 +41,34 @@ export default function RouteStops({ mission, editing }: { mission: Mission; edi
                     Tap the map to add a waypoint. Drag a pin to move it or tap to edit its task.
                 </p>
             )}
-            {points.map((point, i) => {
-                const task = point.getTask().getType();
-                return (
-                    <button key={i} disabled={point.getIsDetour()} onClick={() => select(i + 1)}>
-                        <strong>{i + 1}</strong>
-                        <span>
-                            {point.getIsDetour()
-                                ? "Detour"
-                                : task === MissionTask_TaskType.NONE
-                                  ? "No task"
-                                  : snakeCaseToTitleCase(task)}
-                        </span>
-                        <small>
-                            {i
-                                ? distanceLabel(
-                                      legDistance(legStart(points[i - 1]), point.getLocation()),
-                                  )
-                                : "Start"}
-                        </small>
-                    </button>
-                );
-            })}
+            <div className="waypoint-list">
+                {points.map((point, i) => {
+                    const task = point.getTask().getType();
+                    return (
+                        <button
+                            key={i}
+                            disabled={point.getIsDetour()}
+                            onClick={() => select(i + 1)}
+                        >
+                            <strong>{i + 1}</strong>
+                            <span>
+                                {point.getIsDetour()
+                                    ? "Detour"
+                                    : task === MissionTask_TaskType.NONE
+                                      ? "No task"
+                                      : snakeCaseToTitleCase(task)}
+                            </span>
+                            <small>
+                                {i
+                                    ? distanceLabel(
+                                          legDistance(legStart(points[i - 1]), point.getLocation()),
+                                      )
+                                    : "Start"}
+                            </small>
+                        </button>
+                    );
+                })}
+            </div>
         </details>
     );
 }

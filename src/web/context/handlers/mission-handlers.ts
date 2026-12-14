@@ -10,6 +10,7 @@ import { NodeTypes } from "../../types/jaia-system-types";
 import { JaiaAction, JaiaContextType } from "../../types/context-types";
 import { clampSpeed } from "../../utils/input";
 import { DEFAULT_SPEED, UNASSIGNED_ID } from "../../utils/constants";
+import { JaiaActions } from "../jaia-actions";
 import { syncOpenLayers } from "./handler-utils";
 
 /**
@@ -23,6 +24,7 @@ import { syncOpenLayers } from "./handler-utils";
  */
 export function handleAddMission(mutableState: JaiaContextType, action?: JaiaAction) {
     if (action?.newSet) startMissionSet(mutableState);
+    mutableState.missionSetHidden = false;
     jaiaGlobal.setSelectedNode({ type: NodeTypes.NONE, id: UNASSIGNED_ID });
     mutableState.visibleDetails = NodeTypes.NONE;
     const newMission = new Mission();
@@ -92,7 +94,11 @@ export function handleDeleteAllMissions(mutableState: JaiaContextType) {
  * @returns {JaiaContextType} Updated mutable state object
  */
 export function handleAssignMission(mutableState: JaiaContextType, action: JaiaAction) {
-    missionsManager.assign(action.botID, action.missionID);
+    if (action.type === JaiaActions.TOGGLE_MISSION_BOT) {
+        missionsManager.toggleAssignment(action.botID, action.missionID);
+    } else {
+        missionsManager.assign(action.botID, action.missionID);
+    }
 
     missionLayer.updateFeatures();
 
@@ -167,11 +173,16 @@ function keepActiveSet(state: JaiaContextType) {
     if (missionSet.getMissions().size) {
         const plan = missionSet.captureSnapshot();
         plan.missionIDInEditMode = UNASSIGNED_ID;
-        state.inactiveMissionSets = [
-            { plan, assignments: missionsManager.captureSnapshot() },
-            ...(state.inactiveMissionSets ?? []),
-        ];
+        const sets = [...(state.inactiveMissionSets ?? [])];
+        sets.splice(state.activeSetIndex ?? 0, 0, {
+            plan,
+            assignments: missionsManager.captureSnapshot(),
+            hidden: state.missionSetHidden,
+        });
+        state.inactiveMissionSets = sets;
     }
+    state.activeSetIndex = 0;
+    state.missionSetHidden = false;
     resetMissionSelection(state);
 }
 
@@ -189,17 +200,35 @@ export function startMissionSet(state: JaiaContextType) {
 export function handleActivateMissionSet(state: JaiaContextType, action: JaiaAction) {
     const target = action.inactiveSet;
     if (!state.inactiveMissionSets?.includes(target)) return state;
-    state.inactiveMissionSets = state.inactiveMissionSets.filter((set) => set !== target);
     keepActiveSet(state);
+    state.activeSetIndex = state.inactiveMissionSets.indexOf(target);
+    state.inactiveMissionSets = state.inactiveMissionSets.filter((set) => set !== target);
     missionSet.restoreFromSnapshot(target.plan);
     missionsManager.restoreFromSnapshot(target.assignments);
     missionLayer.updateFeatures();
     return state;
 }
 
+export function handleToggleSetVisibility(state: JaiaContextType, action: JaiaAction) {
+    if (action.inactiveSet) {
+        state.inactiveMissionSets = state.inactiveMissionSets.map((set) =>
+            set === action.inactiveSet ? { ...set, hidden: !set.hidden } : set,
+        );
+    } else {
+        state.missionSetHidden = !state.missionSetHidden;
+        if (state.missionSetHidden) {
+            missionSet.setMissionIDInEditMode(UNASSIGNED_ID);
+            jaiaGlobal.resetSelectedWaypoint();
+        }
+    }
+    return state;
+}
+
 export function handleRemoveMissionSet(state: JaiaContextType, action: JaiaAction) {
     if (action.inactiveSet) {
-        state.inactiveMissionSets = state.inactiveMissionSets?.filter(
+        const index = state.inactiveMissionSets.indexOf(action.inactiveSet);
+        if (index >= 0 && index < state.activeSetIndex) state.activeSetIndex--;
+        state.inactiveMissionSets = state.inactiveMissionSets.filter(
             (set) => set !== action.inactiveSet,
         );
         return state;

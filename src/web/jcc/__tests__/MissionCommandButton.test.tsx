@@ -20,6 +20,7 @@ const dispatch = jest.fn();
 
 beforeEach(() => {
     resetHandlerSingletons();
+    state.missionSetHidden = false;
     state.bots.getBots().clear();
     dispatch.mockClear();
     jest.spyOn(commands, "isControllingClient").mockReturnValue(true);
@@ -226,4 +227,22 @@ test("changes while sending skip stale targets and keep the remaining selection"
     expect(
         jest.mocked(commands.sendBotCommand).mock.calls.map(([command]) => command.bot_id),
     ).toEqual([1, 3]);
+});
+
+test("Start includes each eligible bot on a shared route once", async () => {
+    bot(1, ready);
+    bot(2, ready);
+    bot(3, ready);
+    const mission = assign(1);
+    state.missionsManager.toggleAssignment(3, mission.getMissionID());
+    state.missionSetHidden = true;
+    const review = open("Start");
+    expect(review.getByText(/hidden on map/)).toBeVisible();
+    expect(review.getByLabelText("Bot 2")).toBeDisabled();
+    fireEvent.click(review.getByText("Start 2 bots"));
+    await review.findByText("Bot 3 · Command sent");
+    const plan = mission.packageMissionForHub(state.missionSet.getName());
+    expect(jest.mocked(commands.sendBotCommand).mock.calls).toEqual(
+        [1, 3].map((bot_id) => [{ bot_id, type: Command_CommandType.MISSION_PLAN, plan }]),
+    );
 });
