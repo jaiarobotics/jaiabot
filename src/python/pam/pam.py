@@ -382,7 +382,7 @@ class AosPam:
     repeated one changes nothing, so resending it also checks the recorder is there."""
     PAM_STACK_TYPE = PamStackType.AOS
 
-    def __init__(self, aos_cfg, position=lambda: None):
+    def __init__(self, aos_cfg, position=lambda: None, mission=lambda: None):
         log.info(f'Device: {self.PAM_STACK_TYPE.value}')
 
         self.address = aos_cfg.address
@@ -401,7 +401,7 @@ class AosPam:
 
         self.audio = AudioRecorder(aos_cfg.audio_dir, aos_cfg.bot_id, aos_cfg.fleet_id,
                                    aos_cfg.audio_file_duration_sec,
-                                   aos_cfg.audio_min_free_gb * 1e9, position)
+                                   aos_cfg.audio_min_free_gb * 1e9, position, mission)
         self.stream = AudioStream(aos_cfg.shm_name, self.audio)
         self.stream.start()
 

@@ -5,6 +5,7 @@ import sys
 
 import goby
 from goby.middleware.protobuf.frontseat_data_pb2 import NodeStatus
+from jaiabot.messages.mission_pb2 import MissionReport
 from jaiabot_driver_pam_goby import SingleThreadApplication, groups
 from jaiabot.messages.pam_pb2 import PamData, PamCommand
 from pam import (AosPam, EpPam, LegacyPam, PamSimulator, PamStackType, PamState,
@@ -19,12 +20,15 @@ class JaiabotDriverPam(SingleThreadApplication):
         goby.glog.install()
 
         self._position = None
+        self._mission = None
         if self.cfg.simulate:
             self._pam = PamSimulator()
         elif self.cfg.pam_type == 'aos':
-            self._pam = AosPam(self.cfg.aos, lambda: self._position)
+            self._pam = AosPam(self.cfg.aos, lambda: self._position, lambda: self._mission)
             atexit.register(self._pam.close)
             self.interprocess().subscribe(groups.node_status, NodeStatus, self._on_node_status)
+            self.interprocess().subscribe(groups.mission_report, MissionReport,
+                                          self._on_mission_report)
         else:
             self._pam = self._detect_pam()
         self._responding = True
@@ -50,6 +54,14 @@ class JaiabotDriverPam(SingleThreadApplication):
         # Fusion reports 0, 0 until its first GPS fix
         has_fix = status.HasField('global_fix') and (fix.lat, fix.lon) != (0, 0)
         self._position = {'lat': fix.lat, 'lon': fix.lon} if has_fix else None
+
+    def _on_mission_report(self, report: MissionReport) -> None:
+        # Set only while the bot is in a mission
+        if report.HasField('mission_command_time'):
+            self._mission = {'mission_command_time': report.mission_command_time,
+                             'command_from_hub_id': report.command_from_hub_id}
+        else:
+            self._mission = None
 
     def _on_command(self, command: PamCommand) -> None:
         log.debug(f'received command: {command}')

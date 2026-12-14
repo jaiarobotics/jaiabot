@@ -58,6 +58,7 @@ class TestAudioRecorder(unittest.TestCase):
         self.dir = self._tmp.name
         self.clock = Clock()
         self.position = {'lat': 41.6, 'lon': -71.3}
+        self.mission = None
         self.recorder = self.make_recorder()
         self.seqnum = 0
         self.time = T0
@@ -68,7 +69,8 @@ class TestAudioRecorder(unittest.TestCase):
 
     def make_recorder(self, file_duration_sec=600, min_free_bytes=0):
         return pam_audio.AudioRecorder(self.dir, 2, 1, file_duration_sec, min_free_bytes,
-                                       position=lambda: self.position, monotonic=self.clock)
+                                       position=lambda: self.position,
+                                       mission=lambda: self.mission, monotonic=self.clock)
 
     def feed(self, count, skip=0, recorder=None):
         for _ in range(count):
@@ -113,6 +115,21 @@ class TestAudioRecorder(unittest.TestCase):
         self.assertEqual(details['dropped_packets'], 0)
         self.assertAlmostEqual(details['duration_sec'], 100 * PACKET_SEC)
         self.assertEqual(details['start_time'], pam_audio.iso(T0 + 5 * PACKET_SEC))
+        self.assertIsNone(details['mission_command_time'])
+        self.assertIsNone(details['command_from_hub_id'])
+
+    def test_mission_recorded_when_file_starts(self):
+        self.mission = {'mission_command_time': 1796932700000000, 'command_from_hub_id': 1}
+        self.recorder.set_recording(True)
+        self.feed(10)
+        self.mission = None
+        self.feed(10)
+        self.recorder.set_recording(False)
+
+        [name] = self.wavs()
+        details = self.details(name)
+        self.assertEqual(details['mission_command_time'], 1796932700000000)
+        self.assertEqual(details['command_from_hub_id'], 1)
 
     def test_header_current_while_recording(self):
         self.recorder.set_recording(True)
