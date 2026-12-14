@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
+import atexit
 import logging
 import sys
 
 import goby
+from goby.middleware.protobuf.frontseat_data_pb2 import NodeStatus
 from jaiabot_driver_pam_goby import SingleThreadApplication, groups
 from jaiabot.messages.pam_pb2 import PamData, PamCommand
 from pam import (AosPam, EpPam, LegacyPam, PamSimulator, PamStackType, PamState,
@@ -16,13 +18,17 @@ class JaiabotDriverPam(SingleThreadApplication):
         super().__init__(loop_frequency_hertz=self.cfg.status_frequency)
         goby.glog.install()
 
+        self._position = None
         if self.cfg.simulate:
             self._pam = PamSimulator()
         elif self.cfg.pam_type == 'aos':
-            self._pam = AosPam(self.cfg.aos)
+            self._pam = AosPam(self.cfg.aos, lambda: self._position)
+            atexit.register(self._pam.close)
+            self.interprocess().subscribe(groups.node_status, NodeStatus, self._on_node_status)
         else:
             self._pam = self._detect_pam()
         self._responding = True
+        self._problem = None
 
         self.interprocess().subscribe(groups.pam, PamCommand, self._on_command)
 
@@ -39,6 +45,12 @@ class JaiabotDriverPam(SingleThreadApplication):
             return EpPam()
         return LegacyPam(connection_type)
 
+    def _on_node_status(self, status: NodeStatus) -> None:
+        fix = status.global_fix
+        # Fusion reports 0, 0 until its first GPS fix
+        has_fix = status.HasField('global_fix') and (fix.lat, fix.lon) != (0, 0)
+        self._position = {'lat': fix.lat, 'lon': fix.lon} if has_fix else None
+
     def _on_command(self, command: PamCommand) -> None:
         log.debug(f'received command: {command}')
         if command.type == PamCommand.CMD_STATUS:
@@ -48,23 +60,34 @@ class JaiabotDriverPam(SingleThreadApplication):
         elif command.type == PamCommand.CMD_STOP:
             self._pam.stopDevice()
 
+    def _set_problem(self, problem):
+        """Logs only when the reason for not responding changes."""
+        self._responding = problem is None
+        if problem != self._problem:
+            if problem is None:
+                log.info('PAM recorder is responding again')
+            else:
+                log.warning(problem)
+            self._problem = problem
+
     def _publish_state(self):
         try:
             pam_state = self._pam.getState()
         except Exception as e:
-            self._responding = False
-            log.warning(f'could not read PAM state: {e}')
+            self._set_problem(f'could not read PAM state: {e}')
             return
 
         if pam_state is None:
-            self._responding = False
-            log.warning('PAM state is None')
+            self._set_problem('PAM state is None')
             return
 
         # Still published, but the recorder can't record without a usable SD card
-        self._responding = pam_state != PamState.SD_MOUNT.value
-        if not self._responding:
-            log.warning('PAM recorder has no usable SD card')
+        if pam_state == PamState.SD_MOUNT.value:
+            self._set_problem('PAM recorder has no usable SD card')
+        elif hasattr(self._pam, 'streaming') and not self._pam.streaming():
+            self._set_problem('No audio arriving from the PAM recorder')
+        else:
+            self._set_problem(None)
         log.debug(f'state: {pam_state}')
         self.interprocess().publish(groups.pam, PamData(pam_state=pam_state))
 

@@ -119,6 +119,16 @@ message PamDriver
         optional int32 sample_rate = 3 [default = 31250];
         // Also record to the recorder's own SD card, as a backup of the audio written on the bot
         optional bool sd_backup = 4 [default = false];
+
+        optional int32 bot_id = 5;
+        optional int32 fleet_id = 6;
+        // Outside bot_offload, so audio only reaches the hub when an operator asks for it
+        optional string audio_dir = 7 [default = "/var/log/jaiabot/pam_audio"];
+        optional int32 audio_file_duration_sec = 8 [default = 600];
+        optional double audio_min_free_gb = 9 [default = 2];
+        optional string shm_name = 10 [default = "/acoustic_packets"];
+        // No audio for this long counts as not responding
+        optional double stream_timeout_sec = 11 [default = 5];
     }
     optional AosRecorder aos = 13;
 }

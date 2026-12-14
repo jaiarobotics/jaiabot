@@ -5,3 +5,7 @@ simulate: $simulate
 status_frequency: $status_frequency
 connection_type: "$connection_type"
 pam_type: "$pam_type"
+aos {
+    bot_id: $bot_id
+    fleet_id: $fleet_id
+}

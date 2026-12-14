@@ -372,7 +372,9 @@ elif common.app == 'jaiabot_driver_pam':
                                      simulate=str(is_simulation()).lower(),
                                      status_frequency=1,
                                      connection_type=jaia_pam_connection_type,
-                                     pam_type=jaia_pam_type))
+                                     pam_type=jaia_pam_type,
+                                     bot_id=bot_id,
+                                     fleet_id=fleet_id))
 elif common.app == 'jaiabot_fusion':
     print(config.template_substitute(templates_dir+'/bot/jaiabot_fusion.pb.cfg.in',
                                      app_block=app_common,

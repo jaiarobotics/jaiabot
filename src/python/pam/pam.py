@@ -10,6 +10,8 @@ from datetime import datetime
 from enum import Enum
 from threading import Lock
 
+from pam_audio import AudioRecorder, AudioStream
+
 logging.basicConfig(format='%(asctime)s %(levelname)10s %(message)s')
 log = logging.getLogger('pam')
 
@@ -380,13 +382,14 @@ class AosPam:
     repeated one changes nothing, so resending it also checks the recorder is there."""
     PAM_STACK_TYPE = PamStackType.AOS
 
-    def __init__(self, aos_cfg):
+    def __init__(self, aos_cfg, position=lambda: None):
         log.info(f'Device: {self.PAM_STACK_TYPE.value}')
 
         self.address = aos_cfg.address
         self.command_port = aos_cfg.command_port
         self.sample_rate = aos_cfg.sample_rate
         self.sd_backup = aos_cfg.sd_backup
+        self.stream_timeout_sec = aos_cfg.stream_timeout_sec
 
         self.is_setup = False
         self.pam_state = None
@@ -394,6 +397,19 @@ class AosPam:
         self.sock = None
         self._lock = Lock()
         self._state_read_at = None
+        self._acknowledged = True
+
+        self.audio = AudioRecorder(aos_cfg.audio_dir, aos_cfg.bot_id, aos_cfg.fleet_id,
+                                   aos_cfg.audio_file_duration_sec,
+                                   aos_cfg.audio_min_free_gb * 1e9, position)
+        self.stream = AudioStream(aos_cfg.shm_name, self.audio)
+        self.stream.start()
+
+    def streaming(self) -> bool:
+        return self.stream.receiving(self.stream_timeout_sec)
+
+    def close(self) -> None:
+        self.stream.stop()
 
     def setup(self) -> None:
         if not self.is_setup:
@@ -429,23 +445,29 @@ class AosPam:
                             return True
             except OSError as error:
                 # e.g. usb0 isn't up yet because the recorder isn't connected
-                log.warning(f'Could not reach AOS recorder at {self.address}: {error}')
-                self.pam_state = None
+                log.debug(f'Could not reach AOS recorder at {self.address}: {error}')
                 return None
 
-        log.warning(f'No echo of {line}')
         return False
 
     def getStatus(self) -> None:
         self.setup()
         self._state_read_at = time.monotonic()
+        line = self.pcfg(self.recording)
         # Sent with every check, so a recorder connected after startup still gets the time
-        if self.sendCMD(gpzda(with_checksum=True)) is None:
-            return
-        if self.sendCMD(self.pcfg(self.recording), expect_echo=True):
+        acknowledged = (self.sendCMD(gpzda(with_checksum=True)) is not None
+                        and bool(self.sendCMD(line, expect_echo=True)))
+        if acknowledged:
             self.pam_state = PamState.RUNNING.value if self.recording else PamState.READY.value
         else:
             self.pam_state = None
+
+        if acknowledged != self._acknowledged:
+            self._acknowledged = acknowledged
+            if acknowledged:
+                log.info(f'AOS recorder at {self.address} acknowledged {line}')
+            else:
+                log.warning(f'No echo of {line} from the AOS recorder at {self.address}')
 
     def getState(self) -> int | None:
         if (not self.is_setup or self._state_read_at is None
@@ -461,6 +483,7 @@ class AosPam:
 
     def _setRecording(self, recording) -> None:
         self.recording = recording
+        self.audio.set_recording(recording)
         self.getStatus()
 
 class PamSimulator:
