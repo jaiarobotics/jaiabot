@@ -1,6 +1,7 @@
 import glob
 import logging
 import os
+import re
 import serial
 import socket
 import termios
@@ -111,6 +112,18 @@ def detect_pam_stack_type(connection_type) -> PamStackType | None:
         time.sleep(PAM_DETECT_POLL_SEC)
 
     return None
+
+def parse_version(text) -> dict:
+    """firmware_version and board_serial from the AOS recorder's undocumented `version`
+    reply, e.g. 'scari_usb: built from d728b8f (20261130T1836Z) (333 h ago)' and
+    'scari: serial number 2CCA0769 4D06B437'. Whatever isn't recognised is left out."""
+    version = {}
+    if built := re.search(r'built from (\S+) \((\S+)\)', text):
+        version['firmware_version'] = f'{built[1]} {built[2]}'
+    if serial_number := re.search(r'serial number ([0-9A-Fa-f ]+?)\s*$', text, re.MULTILINE):
+        version['board_serial'] = serial_number[1]
+    return version
+
 
 def nmea_checksum(body) -> str:
     checksum = 0
@@ -390,6 +403,8 @@ class AosPam:
         self.sample_rate = aos_cfg.sample_rate
         self.sd_backup = aos_cfg.sd_backup
         self.stream_timeout_sec = aos_cfg.stream_timeout_sec
+        self.console_port = aos_cfg.console_port
+        self.version = None
 
         self.is_setup = False
         self.pam_state = None
@@ -401,7 +416,8 @@ class AosPam:
 
         self.audio = AudioRecorder(aos_cfg.audio_dir, aos_cfg.bot_id, aos_cfg.fleet_id,
                                    aos_cfg.audio_file_duration_sec,
-                                   aos_cfg.audio_min_free_gb * 1e9, position, mission)
+                                   aos_cfg.audio_min_free_gb * 1e9, position, mission,
+                                   lambda: self.version)
         self.stream = AudioStream(aos_cfg.shm_name, self.audio)
         self.stream.start()
 
@@ -409,7 +425,7 @@ class AosPam:
         return self.stream.receiving(self.stream_timeout_sec)
 
     def status(self) -> dict:
-        return {**self.audio.status(), 'streaming': self.streaming()}
+        return {**self.audio.status(), 'streaming': self.streaming(), **(self.version or {})}
 
     def close(self) -> None:
         self.stream.stop()
@@ -453,6 +469,25 @@ class AosPam:
 
         return False
 
+    def readVersion(self) -> dict:
+        """Asks the recorder's console for its firmware version and serial number."""
+        replies = []
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            try:
+                sock.sendto(b"version\n", (self.address, self.console_port))
+                deadline = time.monotonic() + REPLY_TIMEOUT_SEC
+                while (remaining := deadline - time.monotonic()) > 0:
+                    sock.settimeout(remaining)
+                    data, (sender, _) = sock.recvfrom(4096)
+                    if sender == self.address:
+                        replies.append(data.decode('utf-8', errors='replace'))
+                        version = parse_version(''.join(replies))
+                        if len(version) == 2:
+                            return version
+            except (OSError, socket.timeout) as error:
+                log.debug(f'No version reply from the AOS recorder: {error}')
+        return parse_version(''.join(replies))
+
     def getStatus(self) -> None:
         self.setup()
         self._state_read_at = time.monotonic()
@@ -462,8 +497,16 @@ class AosPam:
                         and bool(self.sendCMD(line, expect_echo=True)))
         if acknowledged:
             self.pam_state = PamState.RUNNING.value if self.recording else PamState.READY.value
+            # Asked again after every reconnect, as the recorder may have been reflashed
+            if self.version is None:
+                self.version = self.readVersion()
+                if self.version:
+                    log.info(f'AOS recorder {self.version}')
+                else:
+                    log.warning('Could not read the AOS recorder firmware version')
         else:
             self.pam_state = None
+            self.version = None
 
         if acknowledged != self._acknowledged:
             self._acknowledged = acknowledged

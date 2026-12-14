@@ -129,6 +129,8 @@ message PamDriver
         optional string shm_name = 10 [default = "/acoustic_packets"];
         // No audio for this long counts as not responding
         optional double stream_timeout_sec = 11 [default = 5];
+        // Human-readable replies such as the firmware version only come back on this port
+        optional int32 console_port = 12 [default = 22];
     }
     optional AosRecorder aos = 13;
 }

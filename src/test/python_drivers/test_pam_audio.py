@@ -59,6 +59,7 @@ class TestAudioRecorder(unittest.TestCase):
         self.clock = Clock()
         self.position = {'lat': 41.6, 'lon': -71.3}
         self.mission = None
+        self.board = {'firmware_version': 'd728b8f 20261130T1836Z', 'board_serial': '2CCA0769 4D06B437'}
         self.recorder = self.make_recorder()
         self.seqnum = 0
         self.time = T0
@@ -70,7 +71,8 @@ class TestAudioRecorder(unittest.TestCase):
     def make_recorder(self, file_duration_sec=600, min_free_bytes=0):
         return pam_audio.AudioRecorder(self.dir, 2, 1, file_duration_sec, min_free_bytes,
                                        position=lambda: self.position,
-                                       mission=lambda: self.mission, monotonic=self.clock)
+                                       mission=lambda: self.mission,
+                                       recorder=lambda: self.board, monotonic=self.clock)
 
     def feed(self, count, skip=0, recorder=None):
         for _ in range(count):
@@ -117,6 +119,8 @@ class TestAudioRecorder(unittest.TestCase):
         self.assertEqual(details['start_time'], pam_audio.iso(T0 + 5 * PACKET_SEC))
         self.assertIsNone(details['mission_command_time'])
         self.assertIsNone(details['command_from_hub_id'])
+        self.assertEqual(details['firmware_version'], 'd728b8f 20261130T1836Z')
+        self.assertEqual(details['board_serial'], '2CCA0769 4D06B437')
 
     def test_mission_recorded_when_file_starts(self):
         self.mission = {'mission_command_time': 1796932700000000, 'command_from_hub_id': 1}

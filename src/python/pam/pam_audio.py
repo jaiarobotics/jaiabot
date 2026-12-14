@@ -104,7 +104,8 @@ class AudioRecorder:
     split every file_duration_sec, with short gaps filled with silence."""
 
     def __init__(self, directory, bot_id, fleet_id, file_duration_sec, min_free_bytes,
-                 position=lambda: None, mission=lambda: None, monotonic=time.monotonic):
+                 position=lambda: None, mission=lambda: None, recorder=lambda: None,
+                 monotonic=time.monotonic):
         self.directory = directory
         self.prefix = f'bot{bot_id}_fleet{fleet_id}'
         self.bot_id = bot_id
@@ -113,6 +114,7 @@ class AudioRecorder:
         self.min_free_bytes = min_free_bytes
         self.position = position
         self.mission = mission
+        self.recorder = recorder
         self.monotonic = monotonic
 
         self._lock = threading.Lock()
@@ -223,6 +225,7 @@ class AudioRecorder:
         self._wav = WavFile(os.path.join(self.directory, name + '.wav'), packet.sample_rate,
                             packet.channels)
         mission = self.mission() or {}
+        recorder = self.recorder() or {}
         self._details = {
             'audio_file': name + '.wav',
             'bot_id': self.bot_id,
@@ -238,6 +241,8 @@ class AudioRecorder:
             # The hub knows the mission's name by bot ID and the time it sent the mission
             'mission_command_time': mission.get('mission_command_time'),
             'command_from_hub_id': mission.get('command_from_hub_id'),
+            'firmware_version': recorder.get('firmware_version'),
+            'board_serial': recorder.get('board_serial'),
             'dropped_packets': 0,
             'silence_filled_sec': 0.0,
             'end_reason': None,

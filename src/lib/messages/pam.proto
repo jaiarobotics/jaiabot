@@ -47,6 +47,8 @@ message PamData
     optional uint32 dropped_packets = 5;
     optional double free_gb = 6;
     optional bool low_storage = 7;
+    optional string firmware_version = 8;
+    optional string board_serial = 9;
 }
 
 message PamIssue
