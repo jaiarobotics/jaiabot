@@ -52,6 +52,14 @@
 - Functions that abstract data processing away from React code
 - Eventually we will migrate `src/web/shared/Utilities.tsx` functions into this directory
 
+## shared
+
+#### What lives inside this directory?
+
+- Older code and map icons that JDV also uses, through the `src/web/jdv/client/src/shared` symbolic link.
+- Do not add new JCC code to `src/web/shared`. New code goes in `components`, `context`, `data`, `types` or `utils`, as described above.
+- A few JCC files still import from `shared`. Those imports stay as they are until the code they use is moved into one of the directories above; do not add new ones.
+
 # Context Structure
 
 ### JaiaContext
