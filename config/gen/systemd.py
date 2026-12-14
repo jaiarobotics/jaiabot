@@ -1062,6 +1062,7 @@ for firmware in jaia_firmware:
                 macros['bin_dir'] = macros['jaiabot_bin_dir']
 
         macros['service'] = service
+        macros['app_name'] = goby_app_name(macros['exe'])
 
         with open(script_dir + '/../templates/systemd/' + firmware['template'], 'r') as file:
             out=Template(file.read()).substitute(macros)

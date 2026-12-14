@@ -143,3 +143,8 @@ def jaia_environment(unit):
         key, _, value = assignment.partition("=")
         environment[key] = value.replace("%%", "%").replace('\\"', '"').replace("\\\\", "\\")
     return environment
+
+
+def unit_settings(unit, key):
+    """The value of every 'key=' line in a unit."""
+    return re.findall(r"^" + re.escape(key) + r"=(.*)$", unit, flags=re.MULTILINE)
