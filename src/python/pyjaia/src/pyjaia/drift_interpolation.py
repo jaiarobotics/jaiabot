@@ -118,6 +118,15 @@ class Drift:
     speed: float = 0.0
     heading: float = 0.0
 
+    def velocity(self):
+        """Gets the east and north components of this drift.
+
+        Returns:
+            Tuple[float, float]: The (east, north) components, in the units of speed.
+        """
+        heading = math.radians(self.heading)
+        return (self.speed * math.sin(heading), self.speed * math.cos(heading))
+
     def interpolateTo(self, destinationDrift: "Drift", distance: float, units: str='km'):
         """Interpolate between this drift and another drift, a certain distance toward the other drift.
 
@@ -152,10 +161,16 @@ class Drift:
         newFeature = measurement.along(lineString, dist=lineLength * otherWeight)
         newLocation = LatLon.fromList(newFeature.get('geometry').get('coordinates'))
 
+        # Headings wrap at north, so interpolate the velocity rather than the heading
+        ourEast, ourNorth = self.velocity()
+        otherEast, otherNorth = destinationDrift.velocity()
+        east = ourWeight * ourEast + otherWeight * otherEast
+        north = ourWeight * ourNorth + otherWeight * otherNorth
+
         return Drift(
             location=newLocation, 
-            speed=ourWeight * self.speed + otherWeight * destinationDrift.speed,
-            heading=fmod(ourWeight * (self.heading or 0.0) + otherWeight * (destinationDrift.heading or 0.0), 0, 360))
+            speed=math.hypot(east, north),
+            heading=fmod(math.degrees(math.atan2(east, north)), 0, 360))
 
 
 def getDelaunayTriangulation(locations: List[LatLon]):
@@ -322,10 +337,12 @@ def taskPacketsToDrifts(taskPackets: List[Dict]):
             location = drift['start_location']
             location = LatLon(lat=location['lat'], lon=location['lon'])
             
-            estimated_drift = drift.get('estimated_drift', None)
-            if estimated_drift is not None:
-                speed = estimated_drift.get('speed', 0.0)
-                heading = estimated_drift.get('heading', 0.0)
+            estimated_drift = drift.get('estimated_drift', None) or {}
+            speed = estimated_drift.get('speed', None)
+            heading = estimated_drift.get('heading', None)
+
+            # A missing speed or heading was not measured, which is not the same as zero
+            if speed is not None and heading is not None:
                 drift = Drift(
                     location=location, speed=speed, heading=heading
                 )
