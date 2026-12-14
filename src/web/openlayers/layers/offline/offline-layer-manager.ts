@@ -4,6 +4,7 @@ import { Collection, View } from "ol";
 import { map } from "../../maps/map";
 import { view } from "../../views/view";
 import { jaiaAPI } from "../../../utils/jaia-api";
+import { countTiles, zoomTileRanges } from "./offline-tile-ranges";
 
 interface TileDescriptior {
     layerTitle: string;
@@ -106,15 +107,11 @@ class OfflineLayerManager {
     /**
      * Calculates the number of tiles to be downloaded in the viewport
      *
-     * @param {string} layerTitle Layer of interest
-     * @returns {void}
+     * @param {TileLayer<TileImage>} layer Layer of interest
+     * @returns {number} Number of tiles up to the max zoom level
      */
     getTileCount(layer: TileLayer<TileImage>) {
-        let tileCount = 0;
-        for (const tile of tileGenerator(view, layer)) {
-            tileCount += 1;
-        }
-        return tileCount;
+        return countTiles(tileRanges(view, layer));
     }
 
     /**
@@ -208,18 +205,10 @@ export const offlineLayerManager = new OfflineLayerManager();
  * @returns {Generator<TileDescriptor>} A generator of TileDescriptors which can be used to download the tiles
  */
 function* tileGenerator(view: View, layer: TileLayer<TileImage>) {
-    const extent = view.calculateExtent();
     const projection = view.getProjection();
     const source = layer.getSource();
-    const tileGrid = source.getTileGridForProjection(view.getProjection());
 
-    for (let z = 0; z <= MAX_ZOOM; z++) {
-        const corner1 = tileGrid.getTileCoordForCoordAndZ([extent[0], extent[1]], z);
-        const corner2 = tileGrid.getTileCoordForCoordAndZ([extent[2], extent[3]], z);
-
-        const xRange = [corner1[1], corner2[1]].sort();
-        const yRange = [corner1[2], corner2[2]].sort();
-
+    for (const { zoom: z, xRange, yRange } of tileRanges(view, layer)) {
         for (let x = xRange[0]; x <= xRange[1]; x++) {
             for (let y = yRange[0]; y <= yRange[1]; y++) {
                 const tileCoordAdjusted = source.getTileCoordForTileUrlFunction(
@@ -241,4 +230,18 @@ function* tileGenerator(view: View, layer: TileLayer<TileImage>) {
             }
         }
     }
+}
+
+/**
+ * Finds the tiles covering the viewport at each zoom level up to the max zoom level
+ *
+ * @param {View} view Contains the extent and projection for identifying tile area
+ * @param {TileLayer<TileImage>} layer Contains the source whose tile grid is used
+ * @returns {ZoomTileRange[]} One range of tile indices per zoom level
+ */
+function tileRanges(view: View, layer: TileLayer<TileImage>) {
+    const tileGrid = layer.getSource().getTileGridForProjection(view.getProjection());
+    return zoomTileRanges(view.calculateExtent(), MAX_ZOOM, (coordinate, zoom) =>
+        tileGrid.getTileCoordForCoordAndZ(coordinate, zoom),
+    );
 }

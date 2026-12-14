@@ -36,6 +36,7 @@ const ONLINE_TILE_LAYERS: LayerTitles[] = [
 // We estimate about 11 kB per tile, which is approximately correct for larger tile file sizes (such as satellite imagery).
 // Other layers may be significantly less, such as Open Street Maps or NOAA ENC tiles.
 const ESTIMATED_TILE_SIZE = 11_000;
+const MAX_DOWNLOAD_BYTES = 2e9;
 const EXTRACTION_DELAY = 30_000; // ms
 
 /**
@@ -48,6 +49,8 @@ export default function OfflineMaps() {
     const [geoTIFFTotalBytes, setGeoTIFFTotalBytes] = useState(0);
     const [isDialogVisible, setIsDialogVisible] = useState(false);
     const [estimatedDownloadSize, setEstimatedDownloadSize] = useState("");
+    const [isDownloadTooLarge, setIsDownloadTooLarge] = useState(false);
+    const isLayerSelected = selectedOnlineLayerTitle !== LayerTitles.NONE;
 
     /**
      * Loops through the base maps (ONLINE_TILE_LAYERS) to
@@ -70,10 +73,18 @@ export default function OfflineMaps() {
      */
     const handleDownloadTileLayerClick = () => {
         const layer = layers.getLayer(selectedOnlineLayerTitle) as TileLayer<TileImage>;
-        const tileCount = offlineLayerManager.getTileCount(layer);
-        const esimatedSize = tileCount * ESTIMATED_TILE_SIZE;
+        if (!layer) {
+            return;
+        }
+        const estimatedSize = offlineLayerManager.getTileCount(layer) * ESTIMATED_TILE_SIZE;
+        const isTooLarge = estimatedSize > MAX_DOWNLOAD_BYTES;
+        setIsDownloadTooLarge(isTooLarge);
+        setEstimatedDownloadSize(
+            isTooLarge
+                ? `more than ${bytesString(MAX_DOWNLOAD_BYTES)}`
+                : bytesString(estimatedSize),
+        );
         setIsDialogVisible(true);
-        setEstimatedDownloadSize(bytesString(esimatedSize));
     };
 
     /**
@@ -168,7 +179,14 @@ export default function OfflineMaps() {
                                 {getOnlineTileLayerMenuItems()}
                             </Select>
                         </FormControl>
-                        <div onClick={() => handleDownloadTileLayerClick()}>
+                        <div
+                            role="button"
+                            aria-label="save-map-to-hub"
+                            aria-disabled={!isLayerSelected}
+                            title={isLayerSelected ? "" : "Select a layer to save"}
+                            className={isLayerSelected ? "" : "disabled"}
+                            onClick={() => handleDownloadTileLayerClick()}
+                        >
                             <Icon path={mdiArrowRight} />
                         </div>
                     </div>
@@ -190,6 +208,7 @@ export default function OfflineMaps() {
                 isVisible={isDialogVisible}
                 onClose={onDownloadDialogClose}
                 estimatedSize={estimatedDownloadSize}
+                isTooLarge={isDownloadTooLarge}
             />
         </div>
     );
