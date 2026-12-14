@@ -45,12 +45,6 @@ fi
 ./gen_protobuf_types.sh
 
 
-# Set up pre-commit hooks
-pushd ${JAIA_DIR}/scripts/git-hooks/init/pre-commit/ > /dev/null
-    ./set-pre-commit-hook.sh
-popd > /dev/null
-
-
 # Determine ports
 hub_id=${jaia_hub_id:-1}
 web_port=$((40000 + hub_id))
