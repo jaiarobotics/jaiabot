@@ -18,6 +18,8 @@ import gen_harness
 # goby.util.protobuf.GLogConfig.Verbosity
 GLOG_VERBOSITIES = {"QUIET", "WARN", "VERBOSE", "DEBUG1", "DEBUG2", "DEBUG3"}
 
+HEALTH_CONFIG_PROTO = gen_harness.SOURCE_DIR / "src" / "bin" / "health" / "config.proto"
+
 # bot.py does not supply the macros of this template
 UNGENERATED_TEMPLATES = {"frontseat"}
 
@@ -91,6 +93,18 @@ class AppConfigTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         # log: QUIET writes no file_log at all
         self.assertEqual(glog_verbosities(result.stdout), ["VERBOSE"])
+
+    def test_pam_issue_is_only_reported(self):
+        """The PAM's reset line is also the IMU's, so jaiabot_health must not
+        be told to act on a PAM issue, by bot.py or by its own default."""
+        result = self.gen.app_config("bot", "jaiabot_health", jaia_mode="runtime",
+                                     jaia_comms_mode="wifi", jaia_fleet_id=7, jaia_bot_id=3,
+                                     jaia_bot_type="PAM")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(re.findall(r"pam_issue_solution: (\w+)", result.stdout), ["REPORT_PAM"])
+        self.assertEqual(re.findall(r"pam_issue_solution = \d+\s*\[default = (\w+)\]",
+                                    HEALTH_CONFIG_PROTO.read_text()),
+                         ["REPORT_PAM"])
 
 
 if __name__ == "__main__":
