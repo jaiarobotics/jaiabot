@@ -4,7 +4,7 @@ set -e
 . /usr/share/debconf/confmodule
 
 # Only what this script itself needs: identity (hostname, addressing, VPN), the
-# arduino type (flashing) and the mode (fleet DNS). systemd.py reads the rest
+# arduino and bot types (flashing) and the mode (fleet DNS). systemd.py reads the rest
 # from debconf directly.
 # Nothing here writes to the database - normalization lives in .config so the
 # on-disk copy stays authoritative.
@@ -30,6 +30,9 @@ FLEET_INDEX=$RET
 
 db_get jaiabot-embedded/arduino_type
 JAIA_ARDUINO_TYPE=$RET
+
+db_get jaiabot-embedded/bot_type
+JAIA_BOT_TYPE=$RET
 
 db_get jaiabot-embedded/mode
 JAIA_MODE=$RET
@@ -186,6 +189,21 @@ if [ "$JAIA_TYPE" = "bot" ]; then
         echo ">>>>> Flashing Arduino ..."
         /usr/share/jaiabot/arduino/jaiabot_runtime/${JAIA_ARDUINO_TYPE}/upload.sh
         echo "<<<<< Flashing Arduino complete!"
+    fi
+
+    if [[ "$JAIA_BOT_TYPE" = "bio" ]]; then
+        # absent when installing into a rootfs image rather than onto a running bot
+        if [ -d /run/systemd/system ] && [ -e /dev/bio-payload ]; then
+            echo ">>>>> Flashing BIO payload board (if its firmware changed) ..."
+            if /usr/share/jaiabot/stm32/bio_payload/uart/upload.sh --if-changed; then
+                echo "<<<<< Flashing BIO payload board complete!"
+            else
+                echo "WARNING: Flashing the BIO payload board failed. The rest of the install is unaffected;" >&2
+                echo "         retry with: sudo /usr/share/jaiabot/stm32/bio_payload/uart/upload.sh" >&2
+            fi
+        else
+            echo ">>>>> Not flashing BIO payload board: no /dev/bio-payload, or systemd is not running"
+        fi
     fi
 fi
 

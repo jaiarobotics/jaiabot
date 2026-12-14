@@ -1,8 +1,4 @@
 set(STM32_BINARY_DIR ${project_SHARE_DIR}/jaiabot/stm32)
-get_target_property(STM32_NANOPB_SYSTEM_INCLUDE_DIR nanopb::protobuf-nanopb-static INTERFACE_INCLUDE_DIRECTORIES)
-if(NOT STM32_NANOPB_SYSTEM_INCLUDE_DIR)
-  set(STM32_NANOPB_SYSTEM_INCLUDE_DIR /usr/include/nanopb)
-endif()
 set(STM32_SERIAL_PORT /dev/stm32 CACHE STRING
   "Serial port for STM32 flashing")
 set(STM32_INSTALL_DIR ${CMAKE_INSTALL_PREFIX}/share/jaiabot/stm32)
@@ -19,6 +15,7 @@ function(stm32_sketch sketchname nickname device interface programmer baudrate)
   set(outdir ${STM32_BINARY_DIR}/${sketchname}/${nickname})
   set(hex_name ${sketchname}.hex)
   set(hex_output ${outdir}/${hex_name})
+  set(bin_output ${outdir}/${sketchname}.bin)
 
   # Like the Arduino cmake: symlink the nanopb include dir into the sketch folder
   # so the Makefile finds both the runtime headers and the generated .pb.h files.
@@ -35,7 +32,7 @@ function(stm32_sketch sketchname nickname device interface programmer baudrate)
   set(build_stamp ${outdir}/build.stamp)
   add_custom_command(
     OUTPUT ${build_stamp}
-    BYPRODUCTS ${hex_output}
+    BYPRODUCTS ${hex_output} ${bin_output}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${outdir}
     # the Makefile appends to CFLAGS, so host flags from the environment (e.g. dpkg-buildflags
     # under debian/rules) would otherwise reach the bare-metal cross compiler
@@ -47,7 +44,8 @@ function(stm32_sketch sketchname nickname device interface programmer baudrate)
       BUILD_DIR=${outdir}
       NANOPB_INC=${project_INC_DIR}/nanopb
       JAIABOT_INC=${project_INC_DIR}
-      NANOPB_SYS_INC=${STM32_NANOPB_SYSTEM_INCLUDE_DIR}
+      # not the system nanopb headers: their pb_msgdesc_t layout differs from the vendored 0.4.1 runtime
+      NANOPB_SYS_INC=${project_INC_DIR}/nanopb/jaiabot/messages/sensor
     COMMAND ${CMAKE_COMMAND} -E touch ${build_stamp}
     DEPENDS
       ${firmware_sources}
@@ -116,7 +114,7 @@ function(stm32_sketch sketchname nickname device interface programmer baudrate)
   endif()
 
   install(
-    FILES ${hex_output}
+    FILES ${hex_output} ${bin_output}
     DESTINATION ${STM32_INSTALL_DIR}/${sketchname}/${nickname}
   )
 

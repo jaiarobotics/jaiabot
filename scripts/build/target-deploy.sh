@@ -112,7 +112,7 @@ for stm32_upload in ${jaia_dir}/${build_dir}/share/jaiabot/stm32/*/uart/upload.s
         echo "🟢 STM32 firmware deployment script found at:"
         echo "   ${stm32_upload}"
         echo "   Run it manually on the vehicle when ready to flash the STM32 board:"
-        echo "   cd $(dirname ${stm32_upload}) && bash upload.sh"
+        echo "   bash ${stm32_upload}"
     fi
 done
 
