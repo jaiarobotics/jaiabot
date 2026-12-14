@@ -36,6 +36,7 @@ using namespace std;
 #include "jaiabot/messages/low_control.pb.h"
 #include "jaiabot/messages/mission.pb.h"
 #include "jaiabot/serial/serial_fletcher16.h"
+#include "jaiabot/utils/arduino_compatibility.h"
 #include "jaiabot/version.h"
 
 #define now_microseconds() (goby::time::SystemClock::now<goby::time::MicroTime>().value())
@@ -71,8 +72,6 @@ class ArduinoDriver : public zeromq::MultiThreadApplication<config::ArduinoDrive
     void setBounds(const jaiabot::protobuf::Bounds& bounds);
     void publish_arduino_commands();
     void handle_control_surfaces(const ControlSurfaces& control_surfaces);
-    std::vector<int> splitVersion(const std::string& version);
-    bool isVersionLessThanOrEqual(const std::string& version1, const std::string& version2);
     int surfaceValueToMicroseconds(int input, int lower, int center, int upper);
     int calculateMotorMicroseconds(const int& input);
     void handle_arduino_response(const jaiabot::protobuf::ArduinoResponse& arduino_response);
@@ -105,9 +104,8 @@ class ArduinoDriver : public zeromq::MultiThreadApplication<config::ArduinoDrive
     bool bot_rolled_over_{false};
 
     // Version Table
-    std::map<uint32_t, std::pair<std::string, std::string>> arduino_version_compatibility_;
-    bool is_driver_connected_{false};
-    bool is_driver_compatible_{false};
+    jaiabot::utils::ArduinoVersionTable arduino_version_compatibility_;
+    jaiabot::utils::ArduinoLink arduino_link_;
     bool is_settings_ack_{false};
     bool arduino_restarting_{false};
     std::string app_version_{VERSION_STRING};
@@ -262,8 +260,7 @@ void jaiabot::apps::ArduinoDriver::handle_arduino_response(
         if (is_settings_ack_)
         {
             // Reset to check compatibility again
-            is_driver_connected_ = false;
-            is_driver_compatible_ = false;
+            arduino_link_ = jaiabot::utils::ArduinoLink();
 
             // Reset to false because the arduino restarted
             // Ensures that we set our bounds
@@ -284,33 +281,22 @@ void jaiabot::apps::ArduinoDriver::handle_arduino_response(
     }
 
     glog.is_debug2() &&
-        glog << group("main") << "Arduino Driver Connected: " << is_driver_connected_
-             << "Arduino Driver Compatible: " << is_driver_compatible_
+        glog << group("main") << "Arduino Driver Connected: " << arduino_link_.connected
+             << "Arduino Driver Compatible: " << arduino_link_.compatible
              << ", Arduino Version: " << arduino_response.version()
              << ", Arduino Driver Has Version: "
              << arduino_version_compatibility_.count(arduino_response.version()) << std::endl;
 
-    // Check if the driver is compatible
-    if (!is_driver_connected_ && arduino_version_compatibility_.count(arduino_response.version()))
+    const bool was_compatible = arduino_link_.compatible;
+    arduino_link_ = jaiabot::utils::arduino_link_after_response(
+        arduino_link_, arduino_version_compatibility_, arduino_response.version(), app_version_);
+    if (arduino_link_.compatible && !was_compatible)
     {
-        is_driver_connected_ = true;
-        auto compatible_from = arduino_version_compatibility_.at(arduino_response.version()).first;
-        auto compatible_to = arduino_version_compatibility_.at(arduino_response.version()).second;
-
-        // If the compatible_from version is less than or equal to the
-        // app_version_ and if the app_version_ is less
-        // than or equal to the compatible_to version
-        if (isVersionLessThanOrEqual(compatible_from, app_version_) &&
-            isVersionLessThanOrEqual(app_version_, compatible_to) && !is_settings_ack_)
-        {
-            glog.is_debug2() && glog << group("main") << "Arduino Driver is compatible!"
-                                     << std::endl;
-            is_driver_compatible_ = true;
-        }
+        glog.is_debug2() && glog << group("main") << "Arduino Driver is compatible!" << std::endl;
     }
 
     // Check if the driver is compatible
-    if (is_driver_compatible_)
+    if (arduino_link_.compatible)
     {
         // Set the settings ack to true to begin comms
         if (arduino_response.status_code() == protobuf::ArduinoStatusCode::SETTINGS)
@@ -365,78 +351,6 @@ void jaiabot::apps::ArduinoDriver::setBounds(const jaiabot::protobuf::Bounds& bo
     interprocess().publish<jaiabot::groups::engineering_status>(bounds);
 
     is_settings_ack_ = false; // Ensures that we re-send our bounds to the Arduino
-}
-
-/**
- * @brief Splits the version major, minor, and patch into a integer vector
- * 
- * @param version - string used to store major, minor, patch (ex: 1.1.1)
- * @return std::vector<int> - major, minor, patch created from the version string
- */
-std::vector<int> jaiabot::apps::ArduinoDriver::splitVersion(const std::string& version)
-{
-    std::vector<int> components;
-    std::istringstream ss(version);
-    std::string component;
-
-    while (getline(ss, component, '.')) { components.push_back(std::stoi(component)); }
-
-    return components;
-}
-
-/**
- * @brief Check to see if a major, minor, patch version is less than or
- * equal to another version.
- * 
- * @param version1 - string used to check against version 2 (ex: 1.1.1)
- * @param version2 - string used to determine is version 1 is less than or equal (ex: 1.2.1)
- * @return true - if the version 1 is less than or equal to version 2
- * @return false - if the version 1 is greater than version 2
- */
-bool jaiabot::apps::ArduinoDriver::isVersionLessThanOrEqual(const std::string& version1,
-                                                            const std::string& version2)
-{
-    glog.is_debug2() && glog << group("main") << "isVersionLessThanOrEqual() Version1: " << version1
-                             << "\nVersion2: " << version2 << std::endl;
-    // If we receive a empty string then
-    // return true because we are accepting all
-    // versions
-    if (version1 == "" || version2 == "")
-    {
-        glog.is_debug2() && glog << group("main")
-                                 << "isVersionLessThanOrEqual() Return true, empty string "
-                                 << std::endl;
-        return true;
-    }
-
-    std::vector<int> v1 = splitVersion(version1);
-    std::vector<int> v2 = splitVersion(version2);
-
-    size_t minSize = std::min(v1.size(), v2.size());
-
-    for (size_t i = 0; i < minSize; ++i)
-    {
-        if (v1[i] < v2[i])
-        {
-            glog.is_debug2() &&
-                glog << group("main")
-                     << "isVersionLessThanOrEqual() Return true, because version is less or equal "
-                     << "\nV1: " << v1[i] << "\nV2: " << v2[i] << std::endl;
-            return true;
-        }
-        else if (v1[i] > v2[i])
-        {
-            glog.is_debug2() &&
-                glog << group("main")
-                     << "isVersionLessThanOrEqual() Return false, because version is greater "
-                     << "\nV1: " << v1[i] << "\nV2: " << v2[i] << std::endl;
-            return false;
-        }
-    }
-
-    // If all compared components are equal,
-    // Then the versions are the same
-    return v1.size() == v2.size();
 }
 
 int jaiabot::apps::ArduinoDriver::surfaceValueToMicroseconds(int input, int lower, int center,
@@ -540,7 +454,7 @@ void jaiabot::apps::ArduinoDriver::publish_arduino_commands()
 
         *arduino_cmd.mutable_settings() = arduino_settings;
     }
-    else if (is_settings_ack_ && is_driver_compatible_)
+    else if (is_settings_ack_ && arduino_link_.compatible)
     {
         arduino_actuators.set_timeout(arduino_timeout_);
 
@@ -625,14 +539,14 @@ void jaiabot::apps::ArduinoDriver::check_last_report(
             ->add_error(protobuf::ERROR__MISSING_DATA__ARDUINO_REPORT);
         request_arduino_flash();
     }
-    else if (!is_driver_connected_)
+    else if (!arduino_link_.connected)
     {
         health_state = goby::middleware::protobuf::HEALTH__FAILED;
         health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
             ->add_error(protobuf::ERROR__ARDUINO_CONNECTION_FAILED);
         request_arduino_flash();
     }
-    else if (!is_driver_compatible_)
+    else if (!arduino_link_.compatible)
     {
         health_state = goby::middleware::protobuf::HEALTH__FAILED;
         health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
