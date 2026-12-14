@@ -33,8 +33,9 @@ typedef jaiabot_sensor_protobuf_SensorData SensorData;
 typedef jaiabot_sensor_protobuf_SensorRequest SensorRequest;
 typedef jaiabot_sensor_protobuf_Sensor Sensor;
 
-_Static_assert(offsetof(pb_msgdesc_t, field_count) == 0,
-               "compiled against a nanopb pb.h other than the vendored runtime's (NANOPB_RUNTIME_DIR)");
+_Static_assert(
+    offsetof(pb_msgdesc_t, field_count) == 0,
+    "compiled against a nanopb pb.h other than the vendored runtime's (NANOPB_RUNTIME_DIR)");
 
 /* USER CODE END PTD */
 
