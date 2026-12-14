@@ -86,9 +86,15 @@ bots.setBot(botStatusMock3);
 bots.setBot(botStatusMock4);
 bots.setBot(botStatusMock5);
 
-const missionID1 = missionSet.addMission(new Mission());
-const missionID2 = missionSet.addMission(new Mission());
-const missionID3 = missionSet.addMission(new Mission());
+const missionWithWaypoint = () => {
+    const mission = new Mission();
+    mission.addWaypoint({ lat: 41.0, lon: -72.0 });
+    return mission;
+};
+
+const missionID1 = missionSet.addMission(missionWithWaypoint());
+const missionID2 = missionSet.addMission(missionWithWaypoint());
+const missionID3 = missionSet.addMission(missionWithWaypoint());
 
 missionsManager.assign(1, missionID1);
 missionsManager.assign(5, missionID2);
@@ -257,6 +263,40 @@ test("All Bots ready to start missions", async () => {
     ).toBeNull();
     expect(screen.getByText("Start Missions")).toBeInTheDocument();
     expect(screen.getByText("Cancel")).toBeInTheDocument();
+});
+
+test("A Bot whose mission has no waypoints is not sent a mission", async () => {
+    bots.getBots().clear();
+    missionsManager.clear();
+
+    bots.setBot(botStatusMock1);
+    bots.setBot(botStatusMock6);
+
+    missionsManager.assign(1, missionID1);
+    missionsManager.assign(6, missionSet.addMission(new Mission()));
+
+    render(
+        <JaiaContextProvider>
+            <StartAllMissionsButton
+                bots={bots.getBots()}
+                missions={missionSet.getMissions()}
+                missionSetName="Mission Set"
+            />
+        </JaiaContextProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+
+    expect(screen.getByText("Send mission to Bot: 1")).toBeInTheDocument();
+    expect(
+        screen.getByText(
+            "Cannot send mission to Bot: 6 because its mission does not have any waypoints.",
+        ),
+    ).toBeInTheDocument();
+
+    const request = jest.mocked(jaia_rest_api.request);
+    request.mockClear();
+    await userEvent.click(screen.getByText("Start Mission"));
+    expect(request.mock.calls.flatMap(([apiRequest]) => apiRequest.target?.bots)).toEqual([1]);
 });
 
 describe("route warnings", () => {

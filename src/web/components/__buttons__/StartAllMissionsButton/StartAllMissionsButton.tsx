@@ -67,6 +67,8 @@ export default function StartAllMissionsButton(props: Props) {
                 updatedBotReadyStates.get(DisabledCodes.MISSION_STATE).push(botID);
             } else if (isMissionUnassigned(botID)) {
                 updatedBotReadyStates.get(DisabledCodes.NO_MISSION).push(botID);
+            } else if (!props.missions.get(missionsManager.getMissionID(botID))?.hasGoals()) {
+                updatedBotReadyStates.get(DisabledCodes.NO_WAYPOINTS).push(botID);
             }
 
             // Download queue
@@ -199,6 +201,7 @@ function initBotReadyStates() {
         [DisabledCodes.NO_COMMS, []],
         [DisabledCodes.MISSION_STATE, []],
         [DisabledCodes.NO_MISSION, []],
+        [DisabledCodes.NO_WAYPOINTS, []],
         [DisabledCodes.DOWNLOAD_QUEUE, []],
         [DisabledCodes.LOW_BATTERY, []],
     ];
