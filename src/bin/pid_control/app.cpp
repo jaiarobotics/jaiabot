@@ -57,16 +57,13 @@ jaiabot::apps::BotPidControl::BotPidControl()
     // Setup our bounds configuration
     if (app_config.has_bounds())
     {
-        bounds_ = app_config.bounds();
+        bounds_.merge(app_config.bounds());
 
         // Publish for querying
-        interprocess().publish<jaiabot::groups::engineering_status>(bounds_);
+        interprocess().publish<jaiabot::groups::engineering_status>(app_config.bounds());
     }
 
-    if (bounds_.motor().has_throttle_zero_net_buoyancy())
-    {
-        THROTTLE_FOR_ZERO_NET_BUOYANCY = bounds_.motor().throttle_zero_net_buoyancy();
-    }
+    THROTTLE_FOR_ZERO_NET_BUOYANCY = bounds_.throttle_zero_net_buoyancy();
 
     glog.is_verbose() && glog << "BotPidControl starting" << std::endl;
     glog.is_verbose() && glog << "Config: " << app_config.ShortDebugString() << std::endl;
@@ -184,6 +181,11 @@ jaiabot::apps::BotPidControl::BotPidControl()
             if (command.has_pid_control())
             {
                 handle_engineering_command(command.pid_control());
+            }
+
+            if (command.has_bounds())
+            {
+                handle_bounds(command.bounds());
             }
 
             // Publish only when we get a query for status
@@ -750,15 +752,10 @@ void jaiabot::apps::BotPidControl::handle_dive_depth(
     {
         set_target_depth(command.dive_depth());
     }
-    else if (bounds_.motor().has_throttle_dive())
-    {
-        setThrottleMode(MANUAL);
-        throttle_ = bounds_.motor().throttle_dive();
-    }
     else
     {
         setThrottleMode(MANUAL);
-        throttle_ = -35.0;
+        throttle_ = bounds_.throttle_dive();
     }
 
     // Set rudder to center
@@ -775,14 +772,21 @@ void jaiabot::apps::BotPidControl::handle_powered_ascent(
     {
         throttle_ = command.throttle();
     }
-    else if (bounds_.motor().has_throttle_ascent())
-    {
-        throttle_ = bounds_.motor().throttle_ascent();
-    }
     else
     {
-        throttle_ = 25.0;
+        throttle_ = bounds_.throttle_ascent();
     }
+}
+
+void jaiabot::apps::BotPidControl::handle_bounds(const jaiabot::protobuf::Bounds& bounds)
+{
+    bounds_.merge(bounds);
+    THROTTLE_FOR_ZERO_NET_BUOYANCY = bounds_.throttle_zero_net_buoyancy();
+
+    // set_limits() clamps the PID's output, which is the throttle in every throttle mode
+    const float throttle = throttle_;
+    throttle_depth_pid_->set_limits(-100.0, -THROTTLE_FOR_ZERO_NET_BUOYANCY);
+    throttle_ = throttle;
 }
 
 void copy_pid(Pid* pid, jaiabot::protobuf::PIDControl_PIDSettings* pid_settings)

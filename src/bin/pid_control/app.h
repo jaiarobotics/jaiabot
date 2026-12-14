@@ -12,6 +12,7 @@
 #include "jaiabot/messages/engineering.pb.h"
 #include "jaiabot/messages/high_control.pb.h"
 #include "jaiabot/messages/low_control.pb.h"
+#include "jaiabot/utils/dive_throttle_bounds.h"
 
 #include "PID/PID.h"
 
@@ -98,7 +99,7 @@ class BotPidControl : public goby::zeromq::MultiThreadApplication<config::BotPid
     jaiabot::protobuf::LowControl cmd_msg_;
     std::atomic<int> id_;
 
-    jaiabot::protobuf::Bounds bounds_;
+    jaiabot::utils::DiveThrottleBounds bounds_;
 
     // Arduino Response for motor in percent
     int arduino_motor_throttle_{0};
@@ -114,6 +115,7 @@ class BotPidControl : public goby::zeromq::MultiThreadApplication<config::BotPid
     void handle_remote_control(const jaiabot::protobuf::RemoteControl& remote_control);
     void handle_dive_depth(const jaiabot::protobuf::DesiredSetpoints& command);
     void handle_powered_ascent(const jaiabot::protobuf::DesiredSetpoints& command);
+    void handle_bounds(const jaiabot::protobuf::Bounds& bounds);
 
     void handle_engineering_command(const jaiabot::protobuf::PIDControl& pid_control);
     void publish_engineering_status();
