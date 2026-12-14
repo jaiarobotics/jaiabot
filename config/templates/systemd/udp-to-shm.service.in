@@ -4,8 +4,10 @@ BindsTo=sys-subsystem-net-devices-usb0.device
 After=sys-subsystem-net-devices-usb0.device
 
 [Service]
-User=$user
-Group=$group
+# A system user, so logind's RemoveIPC doesn't delete the segment when jaia logs out
+DynamicUser=yes
+# Reaches a binary deployed under the jaia home directory
+SupplementaryGroups=$group
 # The recorder is 192.168.7.1 on its USB network link; systemd-networkd leaves usb0 alone
 ExecStartPre=+/usr/sbin/ip addr replace 192.168.7.2/24 dev usb0
 ExecStartPre=+/usr/sbin/ip link set dev usb0 up
