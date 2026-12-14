@@ -159,10 +159,10 @@ export class App extends React.Component<AppProps, State> {
                             </button>
 
                             <button
-                                id="kmlExportButton"
+                                id="kmzExportButton"
                                 className="mapButton"
                                 onClick={() => {
-                                    this.map.exportKml();
+                                    this.map.exportKmz();
                                 }}
                             >
                                 <Icon path={mdiDownload} size={1}></Icon>
@@ -170,7 +170,7 @@ export class App extends React.Component<AppProps, State> {
                             </button>
 
                             <button
-                                id="kmlImportButton"
+                                id="kmzImportButton"
                                 className="mapButton"
                                 onClick={() => {
                                     this.map.importKmx();

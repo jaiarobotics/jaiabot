@@ -20,6 +20,7 @@
   - [Mission State](#mission-state)
   - [Task Packets](#task-packets)
   - [Bot Status](#bot-status)
+- [KMZ Export](#kmz-export)
 <br>
 
 
@@ -302,6 +303,24 @@ A BIO payload board may carry two fluorometers. The second reports under `jaiabo
 | Units        | JDV Path                          | HDF5 Log Path                                             |
 |--------------|-----------------------------------|-----------------------------------------------------------|
 |*Microseconds*|`jaiabot::bot_status;X` ➔ `_utime_`|`/jaiabot::bot_status;X/jaiabot.protobuf.BotStatus/_utime_`|
+<br>
+
+## KMZ Export
+The **KMZ** download button on the JDV map saves a `map.kmz` file built from the task packets of the logs that are open. A KMZ is a zipped KML file, and opens in Google Earth and other GIS tools.
+
+##### What the file contains
+| Entry in the KMZ | Contents |
+|------------------|----------|
+|`doc.kml`         |One placemark for each dive and one for each drift (see below)|
+|`files/`          |The icons the placemarks use: one dive icon, and one drift arrow for each band of drift speed|
+
+- ***Dive placemarks*** - *Placed at the dive's start location and named with the depth achieved. The description lists the Bot ID, start time, depth, whether it was a bottom dive (and the bottom type if so), the duration to acquire GPS, the powered and unpowered rise rates, the subsurface current velocity and heading, and the mean depth, temperature and salinity of each measurement. Dives with a depth achieved of zero are left out.* <br>
+- ***Drift placemarks*** - *Placed at the drift's end location and named with the estimated drift speed. The icon is an arrow pointing along the drift heading. The description lists the Bot ID, start time, drift duration, speed, heading and significant wave height. Drifts with a duration of zero are left out.* <br>
+
+##### What the file does not contain
+*Only task packets are exported. The bot's track, the depth contours, the plots and any layers imported into the map are not in the file.*
+
+The **KMZ** upload button next to it adds a `.kmz` or `.kml` file to the map as a layer.
 <br>
 
 *This documentation partially produced by LLM AI*
