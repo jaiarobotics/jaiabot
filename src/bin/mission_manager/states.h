@@ -41,6 +41,7 @@
 #include "jaiabot/utils/downsample.h"
 #include "jaiabot/utils/mission_manager_utils.h"
 #include "jaiabot/utils/seafloor_depth.h"
+#include "jaiabot/utils/task_packet_file.h"
 using namespace jaiabot::protobuf;
 
 // Mission Manager app
