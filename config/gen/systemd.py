@@ -42,6 +42,7 @@ parser.add_argument('--moos_bin_dir', default=moos_bin_dir_default, help='Direct
 parser.add_argument('--gen_dir', default=gen_dir_default, help='Directory to the configuration generation scripts')
 parser.add_argument('--ansible_dir', default=ansible_dir_default, help='Directory to the Ansible configuration')
 parser.add_argument('--systemd_dir', default='/etc/systemd/system', help='Directory to write systemd services to')
+parser.add_argument('--apache_sites_dir', default='/etc/apache2/sites-available', help='Directory to write the Apache site for the web apps to')
 parser.add_argument('--enable', action='store_true', help='If set, run systemctl enable on all services')
 parser.add_argument('--disable', action='store_true', help='If set, run systemctl disable on all services')
 parser.add_argument('--log_dir', default='/var/log/jaiabot', help='Directory to write log files to')
@@ -1005,7 +1006,7 @@ for app in jaiabot_apps:
         disable = args.disable
 
         if app['template'] == 'jcc.conf.in':
-            outfilename = '/etc/apache2/sites-available/' + service
+            outfilename = args.apache_sites_dir + '/' + service
             enable = False
             disable = False
 
