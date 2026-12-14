@@ -4,7 +4,21 @@
 
 Use the [interactive mock](jaia-web-v2.html) as the interaction reference. Build the interface in the existing React JCC. Keep one OpenLayers map, one polling loop per data source, and the existing mission, command, and data services. The mock's simulated fleet, timers, route coordinates, and download generators stay in the mock.
 
-## Try the first JCC implementation
+## Handoff for December 13, 2026
+
+The workspace is in focused cleanup and validation. The last UI commit is `488373fcc`. The original layout remains the default. Open `?layout=workspace` to resume. On load or refresh both toolbars are visible and the panel is minimized. Select a workspace to open it. Select it again to minimize.
+
+The workspace now includes fleet and individual command review, manual and survey planning, collapsible mission sets, waypoint editing, map layers, offline areas, rerouting, data charts, downloads, offload and adjustable live paths. Playback stays in JDV. Reuse [WorkspaceTheme.less](../jcc/WorkspaceTheme.less) for shared colors and control styles.
+
+All 97 web test suites passed at this checkpoint, with 864 tests passed and 11 skipped. The type check with `--skipLibCheck` and the development build passed. Browser checks covered desktop panels, a two-waypoint mission, command review dialogs and startup at desktop and phone widths. The local preview used simulated telemetry with commands disabled. It was shut down after testing.
+
+### Next steps
+
+1. **Review Missions and Planner first.** Follow [the mission editing checks](#check-mission-editing) at compact and wide panel sizes. Verify that opening, collapsing and hiding a set are easy to distinguish. Check tablet and phone layouts with several sets and long names.
+2. **Validate with a command-capable simulator.** Use the [development setup](#development-checks). Compare the active set, target bot IDs and per-mission speeds with the simulator logs. Test loss of control in a second client, reconnects, interrupted offloads and file contents. The local preview cannot verify these outcomes.
+3. **Review with operators before a default change.** Run the [release check](#release-check) in both layouts. Record any confusing steps and add regression coverage as issues are fixed.
+
+## Try the JCC workspace
 
 On the feature branch, open the running JCC with `?layout=workspace` appended to its URL. The default local address is [http://127.0.0.1:40001/?layout=workspace](http://127.0.0.1:40001/?layout=workspace). Remove the query parameter to return to the original layout. This is the operational JCC with the same commands and permissions as the default view. Use a simulator for evaluation.
 
@@ -46,7 +60,9 @@ Try changing control in a second client before confirming, then during a batch. 
 
 Start a manual mission in Planner. Tap the map to place three waypoints. Drag the middle pin and check both leg distances, then Undo. Tap the pin to open its task and the action menu. Choose Add before or Add after, then tap the new location. Expand a mission in Missions for the full waypoint list, including distances hidden on crowded map legs. A generated detour stays read-only.
 
-Use Save, load & mission settings to export and reimport the set. Verify waypoint order and tasks, then check assignments again. JCC assigns available bots on import. Starting a survey leaves the current set in place until approval.
+Assign two bots to one mission. Give a second mission a different transit speed. Check that each plan's station-keeping speed matches its own transit speed. Create a survey in a new set and confirm the original set remains available. Switch back, collapse and reopen the set, then toggle map visibility independently. Only the active set supplies plans for Start fleet.
+
+Use **Save** on the active set and **Load** above the list. Verify waypoint order, tasks and speeds, then review assignments because JCC assigns available bots on import. Try **Combine** and verify the saved source sets remain available.
 
 ## Interaction reference
 
@@ -109,7 +125,7 @@ The [base map picker](jaia-concept-map.png), [offline area](jaia-concept-offline
 
 ## Decisions that protect existing behavior
 
-- **Assignments.** [MissionsManager](../data/missions_manager/missions-manager.ts) maps a mission to a bot. Use a mission set to summarize multiple assigned routes and show each route's actual assignment on expansion. Keep the distinction between a saved plan and the mission the bot reports running.
+- **Assignments.** [MissionsManager](../data/missions_manager/missions-manager.ts) maps each bot to at most one mission in the active set. Multiple bots can share a mission. Keep the distinction between a saved plan and the mission the bot reports running.
 - **Downloads.** [DataOffloadPanel](../components/DataOffloadPanel/DataOffloadPanel.tsx) uses included packets for KMZ and CSV. The [CTD request](../utils/download/download.ts) currently targets the hub's available profiles. Label that scope until filtered CTD export is supported.
 - **Scope.** Keep historical playback in JDV. Server-side track storage is deferred. JCC still supports filtered dive charts and downloads.
 
