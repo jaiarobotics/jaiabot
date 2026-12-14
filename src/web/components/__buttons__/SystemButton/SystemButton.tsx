@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import TakeControlDialog from "../TakeControl/TakeControlDialog/TakeControlDialog";
 import { SystemDialog } from "./SystemDialog";
+import { getShutdownDataWarning } from "./shutdown-data-warning";
 import { DisabledCodes } from "../disabled-codes";
 
 import { Icon } from "@mdi/react";
@@ -153,6 +154,21 @@ export default function SystemButton(props: Props) {
     };
 
     /**
+     * Warns that shutting down a Bot leaves its mission data on board
+     *
+     * @returns {string} Message for the confirm dialog, or an empty string when there is nothing to warn about
+     */
+    const getConfirmMessage = () => {
+        if (!(props.node instanceof Bot) || props.type !== SystemButtonTypes.SHUTDOWN) {
+            return "";
+        }
+        return getShutdownDataWarning(
+            props.node.getMissionStatus().missionState,
+            props.node.getWarnings(),
+        );
+    };
+
+    /**
      * Determines what dialog to display on click (take control or activate)
      *
      * @returns {void}
@@ -205,6 +221,7 @@ export default function SystemButton(props: Props) {
                 disabledCode={getDisabledCode()}
                 onClose={onDialogClose}
                 systemButton={props.type}
+                confirmMessage={getConfirmMessage()}
             />
             <TakeControlDialog
                 isVisible={isTakeControlVisible}
