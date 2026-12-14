@@ -554,6 +554,38 @@ class CommandTest(unittest.TestCase):
         self.assertIn("jaiabot-embedded/bot_id string 2", preseed)
 
     @needs_render_deps
+    def test_generate_keeps_a_pam_fleet_on_dbv(self):
+        """A fleet config from before pam_type keeps its PAM bots on the dBV recorder."""
+        preseed = self.generate_bot_preseed(fixture("v1_fleet7.cfg"), "1")
+        self.assertIn("jaiabot-embedded/bot_type select pam", preseed)
+        self.assertIn("jaiabot-embedded/pam_type select dbv", preseed)
+
+    @needs_render_deps
+    def test_generate_for_an_aos_pam_bot(self):
+        cfg = fc.parse_fleet_config(SCHEMA, fixture("v1_fleet7.cfg"))
+        fc.migrate(SCHEMA, cfg)
+        cfg.settings.pam_type = SCHEMA.NodeSettings.PAM_TYPE_AOS
+        cfg.settings.pam_connection_type = SCHEMA.NodeSettings.PAM_CONNECTION_TYPE_NONE
+        self.assertEqual(fc.validate(SCHEMA, cfg), [])
+        aos = os.path.join(self.env.dir, "aos.cfg")
+        with open(aos, "w") as f:
+            f.write(fc.fleet_config_text(cfg))
+
+        preseed = self.generate_bot_preseed(aos, "1")
+        self.assertIn("jaiabot-embedded/bot_type select pam", preseed)
+        self.assertIn("jaiabot-embedded/pam_type select aos", preseed)
+        self.assertIn("jaiabot-embedded/pam_connection_type select none", preseed)
+
+    def generate_bot_preseed(self, cfg_path, bot_id):
+        bootdir = self.env.bootdir()
+        result = self.env.run("generate", cfg_path, "--bootdir", bootdir, "bot", bot_id)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        with open(os.path.join(bootdir, "jaiabot", "init", "first-boot.preseed.yml")) as f:
+            preseed = f.read()
+        yaml.safe_load(preseed)
+        return preseed
+
+    @needs_render_deps
     def test_generate_points_a_node_at_its_own_cloudhub(self):
         bootdir = self.env.bootdir()
         result = self.env.run("generate", fixture("v1_fleet7.cfg"), "--bootdir", bootdir, "bot", "2")
