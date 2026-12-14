@@ -23,6 +23,7 @@ import { Command, Command_CommandType } from "@proto/jaiabot/messages/jaia_dccl"
 import { ButtonNames, ButtonTypes, DialogActions } from "../../../types/context-types";
 import { isCommandAvailable, isControllingClient, sendBotCommand } from "../../../utils/commands";
 import { MDI_BUTTON_SIZE, MIN_BATTERY_PERCENT, UNASSIGNED_ID } from "../../../utils/constants";
+import { warning } from "../../../utils/notifications";
 
 interface Props {
     bots: Map<number, Bot>;
@@ -47,12 +48,11 @@ export default function StartAllMissionsButton(props: Props) {
 
     /**
      * Loops through the connected Bots and categorizes them based on their
-     * readiness to start a mission. This sets the foundation for creating the correct
-     * alert/confirm message.
+     * readiness to start a mission
      *
-     * @returns {void}
+     * @returns {Map<DisabledCodes, number[]>} Bot IDs grouped by what, if anything, blocks them
      */
-    const groupBotsByReadyState = () => {
+    const findBotReadyStates = () => {
         const updatedBotReadyStates = new Map<DisabledCodes, number[]>(initBotReadyStates());
 
         for (const [botID, bot] of props.bots.entries()) {
@@ -79,6 +79,17 @@ export default function StartAllMissionsButton(props: Props) {
             }
         }
 
+        return updatedBotReadyStates;
+    };
+
+    /**
+     * Stores each Bot's readiness to start a mission. This sets the foundation for
+     * creating the correct alert/confirm message.
+     *
+     * @returns {void}
+     */
+    const groupBotsByReadyState = () => {
+        const updatedBotReadyStates = findBotReadyStates();
         setBotReadyStates(updatedBotReadyStates);
         setRouteWarnings(findRouteWarnings(updatedBotReadyStates.get(DisabledCodes.NONE)));
     };
@@ -145,7 +156,17 @@ export default function StartAllMissionsButton(props: Props) {
         setIsDialogVisible(false);
 
         if (dialogAction === DialogActions.CONFIRMED) {
-            for (const botID of botReadyStates.get(DisabledCodes.NONE)) {
+            // A Bot's state can change while the dialog is open
+            const stillReady = new Set(findBotReadyStates().get(DisabledCodes.NONE));
+            const confirmedBotIDs = botReadyStates.get(DisabledCodes.NONE);
+            const skippedBotIDs = confirmedBotIDs.filter((botID) => !stillReady.has(botID));
+            if (skippedBotIDs.length > 0) {
+                warning(
+                    `Mission not sent to Bot${skippedBotIDs.length > 1 ? "s" : ""}: ${skippedBotIDs.join(", ")} because ${skippedBotIDs.length > 1 ? "they are" : "it is"} no longer ready to start a mission.`,
+                );
+            }
+
+            for (const botID of confirmedBotIDs.filter((botID) => stillReady.has(botID))) {
                 const missionID = missionsManager.getMissionID(botID);
                 const missionPlan = props.missions
                     .get(missionID)

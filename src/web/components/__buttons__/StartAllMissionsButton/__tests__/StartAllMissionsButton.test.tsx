@@ -13,6 +13,7 @@ import { PortalBotStatus } from "@proto/jaiabot/messages/rest_api";
 import { MissionState } from "@proto/jaiabot/messages/mission";
 import { missionsManager } from "../../../../data/missions_manager/missions-manager";
 import { exclusionZoneSet } from "../../../../data/exclusion_zones/exclusion-zone-set";
+import { getNotifications } from "../../../../utils/notifications";
 
 // Place user in control by default
 jest.mock("../../../../utils/commands", () => {
@@ -297,6 +298,77 @@ test("A Bot whose mission has no waypoints is not sent a mission", async () => {
     request.mockClear();
     await userEvent.click(screen.getByText("Start Mission"));
     expect(request.mock.calls.flatMap(([apiRequest]) => apiRequest.target?.bots)).toEqual([1]);
+});
+
+describe("confirming Start All Missions", () => {
+    const sentBotIDs = () =>
+        jest
+            .mocked(jaia_rest_api.request)
+            .mock.calls.flatMap(([apiRequest]) => apiRequest.target?.bots);
+
+    beforeEach(() => {
+        bots.getBots().clear();
+        missionsManager.clear();
+        bots.setBot(botStatusMock1);
+        bots.setBot(botStatusMock3);
+        bots.setBot(botStatusMock6);
+        missionsManager.assign(1, missionID1);
+        missionsManager.assign(3, missionID2);
+        missionsManager.assign(6, missionID3);
+
+        render(
+            <JaiaContextProvider>
+                <StartAllMissionsButton
+                    bots={bots.getBots()}
+                    missions={missionSet.getMissions()}
+                    missionSetName="Mission Set"
+                />
+            </JaiaContextProvider>,
+        );
+    });
+
+    test("sends one mission plan to each ready Bot and none to the rest", async () => {
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+        expect(screen.getByText("Send missions to Bots: 1, 6")).toBeInTheDocument();
+
+        await userEvent.click(screen.getByText("Start Missions"));
+        expect(sentBotIDs()).toEqual([1, 6]);
+    });
+
+    test("skips a Bot that stopped being ready while the dialog was open", async () => {
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+        expect(screen.getByText("Send missions to Bots: 1, 6")).toBeInTheDocument();
+
+        bots.setBot({
+            ...botStatusMock6,
+            bot_status: {
+                ...botStatusMock6.bot_status,
+                mission_state: MissionState.PRE_DEPLOYMENT__IDLE,
+            },
+        });
+        await userEvent.click(screen.getByText("Start Missions"));
+
+        expect(sentBotIDs()).toEqual([1]);
+        expect(getNotifications().map((notification) => notification.message)).toContain(
+            "Mission not sent to Bot: 6 because it is no longer ready to start a mission.",
+        );
+    });
+
+    test("does not send to a Bot that became ready after the dialog opened", async () => {
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+
+        bots.setBot({
+            ...botStatusMock3,
+            bot_status: {
+                ...botStatusMock3.bot_status,
+                mission_state: MissionState.PRE_DEPLOYMENT__WAIT_FOR_MISSION_PLAN,
+                battery_percent: 75,
+            },
+        });
+        await userEvent.click(screen.getByText("Start Missions"));
+
+        expect(sentBotIDs()).toEqual([1, 6]);
+    });
 });
 
 describe("route warnings", () => {
