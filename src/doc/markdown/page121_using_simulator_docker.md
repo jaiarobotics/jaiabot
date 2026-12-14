@@ -1,7 +1,7 @@
 # Using the Jaiabot Simulator in Docker
 
-- [Introduction](#introduction)
-  - [Install Docker](#install-docker)
+- [Introduction to the Docker Simulator](#introduction-to-the-docker-simulator)
+  - [Install Docker Desktop](#install-docker-desktop)
   - [Using Docker to run the Jaia Simulator](#using-docker-to-run-the-jaia-simulator)
 - [Run the Jaia Simulator in Docker](#run-the-jaia-simulator-in-docker)
 - [Open JCC](#open-jcc)
@@ -10,7 +10,7 @@
 - [Congfigure the Simulator](#congfigure-the-simulator)
 - [Additional Features](#additional-features)
   - [Use the Jaia REST API](#use-the-jaia-rest-api)
-    - [Example](#example)
+    - [REST API Example](#rest-api-example)
   - [Manage additional Docker images lcoally](#manage-additional-docker-images-lcoally)
 - [Appendix: Advanced Use](#appendix-advanced-use)
   - [Using docker run](#using-docker-run)
@@ -18,11 +18,11 @@
   - [Stop the simulator](#stop-the-simulator-1)
   - [Working with images locally (Linux platforms only)](#working-with-images-locally-linux-platforms-only)
 
-## Introduction
+## Introduction to the Docker Simulator
 
 Docker allows applications to run in environments other than the one they were developed for by encapsulating the application in a container.  The container will run an image, which is a self contained run time environment for the application.  The Jaia Simulator, including JCC, JDV and the REST API can be run on any machine using Docker.
 
-### Install Docker
+### Install Docker Desktop
 
 We recommend installing Docker Desktop for your host machine as this provides all of the Docker tools necessary with a single installation.  The installation of Docker Desktop is outside of the scope of this document.  Docker provides very good documentation on thier website.
 
@@ -137,7 +137,7 @@ The Jaia REST API can be exercised in the Docker simulation by submitting the ap
 
 For more information on using the REST API see [REST API](page012_rest_api.md) .
 
-#### Example
+#### REST API Example
 
 **Get status of bot #2**
 

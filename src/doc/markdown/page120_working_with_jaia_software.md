@@ -14,7 +14,7 @@
 - [Modifying the Code](#modifying-code)
     - [Creating an SSH Key Pair (MacBooks)](#creating-an-ssh-key-macbooks)
 - [Deploying the Code](#deploying-code)
-    - [Debugging Deployment Issues](#debugging)
+    - [Debugging Deployment Issues](#debugging-deployment-issues)
 
 If you experience any errors, please visit the troubleshooting section. If that does not resolve the problem, create an issue on GitHub.
 
@@ -299,7 +299,7 @@ If you are modifying code on a Mac, [create an SSH Key](#creating-an-ssh-key-mac
     ```
     Note: (takes about 1 min to start)
 
-### Debugging
+### Debugging Deployment Issues
 * Make sure if you are upgrading that you do the entire fleet or stop the services on the systems you are not using.
 * This will limit any unexpected issues as mismatched dccl packets cannot be interpreted.
 * If you get errors during this upgrade process please contact your Jaia representative.
