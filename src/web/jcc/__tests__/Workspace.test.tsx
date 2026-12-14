@@ -1,7 +1,7 @@
 import { offlineLayerManager } from "../../openlayers/layers/offline/offline-layer-manager";
 import { LayerTitles } from "../../types/openlayers-types";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
+import { JaiaContext, JaiaContextProvider, JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaActions } from "../../context/jaia-actions";
 import {
     makeMutableState,
@@ -94,9 +94,23 @@ test("full map keeps the map and waypoint selection and returns to the previous 
     expect(dispatch).not.toHaveBeenCalled();
 });
 
+test("startup keeps both toolbars visible and Fleet minimized until the first click", () => {
+    render(
+        <JaiaContextProvider>
+            <Workspace map={null} details={null} panel={null} />
+        </JaiaContextProvider>,
+    );
+    expect(screen.getByLabelText("Fleet controls")).toBeVisible();
+    expect(screen.getByRole("navigation", { name: "Workspaces" })).toBeVisible();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    click("Fleet");
+    expect(screen.getByRole("complementary")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Fleet", expanded: true })).toBeVisible();
+});
+
 test("switching workspaces from minimized navigates once and opens the panel", () => {
     const { state, dispatch, refresh } = setup(ButtonNames.NONE);
-    click("Fleet");
+    expect(screen.getByRole("button", { name: "Fleet", expanded: false })).toBeVisible();
     click("Planner");
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledWith({
@@ -300,6 +314,7 @@ describe("fleet units", () => {
     });
     test("the overview counts healthy units and lists only those needing attention", () => {
         const { dispatch, refresh } = setup(ButtonNames.NONE);
+        click("Fleet");
         expect(screen.getByText("1 of 3 healthy")).toBeVisible();
         expect(screen.getByRole("button", { name: "Hub 1" })).toHaveAttribute("title", "Healthy");
         expect(screen.queryByText("Hub 1")).toBeNull();
@@ -319,6 +334,7 @@ describe("fleet units", () => {
 
     test("bot icons display charge independently of reported health and hide unavailable readings", () => {
         const { refresh } = setup(ButtonNames.NONE);
+        click("Fleet");
         const bot = state.bots.getBot(1);
         const icon = screen.getByRole("button", { name: "Bot 1" });
         expect(icon).toHaveTextContent(/^1$/);

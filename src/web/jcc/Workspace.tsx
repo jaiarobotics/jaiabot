@@ -74,7 +74,7 @@ interface Props {
 export default function Workspace({ map, panel, details }: Props) {
     const context = useContext(JaiaContext);
     const dispatch = useContext(JaiaDispatchContext);
-    const [minimized, setMinimized] = useState(false);
+    const [minimized, setMinimized] = useState(true);
     const [fullMap, setFullMap] = useState(false);
     const [meters, setMeters] = useState(100);
     const [fullData, setFullData] = useState(false);
@@ -96,7 +96,7 @@ export default function Workspace({ map, panel, details }: Props) {
         packet?.startTime,
         packet?.type,
     ].join("/");
-    const previousPanel = useRef(panelKey);
+    const previousPanel = useRef<string | null>(null);
 
     useLayoutEffect(() => {
         missionLayer.setWorkspaceSets(context?.inactiveMissionSets, context?.missionSetHidden);
@@ -108,13 +108,23 @@ export default function Workspace({ map, panel, details }: Props) {
     }
 
     useLayoutEffect(() => {
-        if (previousPanel.current !== panelKey && inspecting) {
+        if (visiblePanel == null) return;
+        const panelChanged = previousPanel.current !== null && previousPanel.current !== panelKey;
+        if (panelChanged && inspecting) {
             dispatch({ type: JaiaActions.CLOSED_DETAILS });
         }
         if (!data || inspecting) setFullData(false);
         previousPanel.current = panelKey;
-        restore();
-    }, [panelKey, inspecting, selectedNode?.id, selectedNode?.type, waypoint, dispatch]);
+        if (panelChanged || inspecting || visiblePanel !== ButtonNames.NONE) restore();
+    }, [
+        visiblePanel,
+        panelKey,
+        inspecting,
+        selectedNode?.id,
+        selectedNode?.type,
+        waypoint,
+        dispatch,
+    ]);
 
     useLayoutEffect(() => {
         if (inspecting && selectedNode.type === NodeTypes.BOT) content.current.scrollTop = 0;
