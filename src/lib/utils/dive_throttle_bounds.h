@@ -12,18 +12,31 @@ namespace utils
 class DiveThrottleBounds
 {
   public:
-    /// Fields that are not set in bounds keep their current value. So does the zero net
-    /// buoyancy throttle when the new one would leave the depth PID no output range.
+    /// Clears a zero net buoyancy throttle that is outside the throttle range, or that would
+    /// leave the depth PID no output range
+    /// \return false if the throttle was cleared
+    static bool clear_unusable_zero_net_buoyancy(protobuf::Bounds& bounds)
+    {
+        if (!bounds.motor().has_throttle_zero_net_buoyancy())
+            return true;
+
+        const int throttle = bounds.motor().throttle_zero_net_buoyancy();
+        if (throttle >= throttle_min && throttle < -depth_pid_output_min)
+            return true;
+
+        bounds.mutable_motor()->clear_throttle_zero_net_buoyancy();
+        return false;
+    }
+
+    /// Fields that are not set in bounds, and an unusable zero net buoyancy throttle, keep
+    /// their current value
     /// \return false if the zero net buoyancy throttle in bounds was refused
     bool merge(const protobuf::Bounds& bounds)
     {
-        const int previous = throttle_zero_net_buoyancy();
-        bounds_.MergeFrom(bounds);
-        if (-throttle_zero_net_buoyancy() > depth_pid_output_min)
-            return true;
-
-        bounds_.mutable_motor()->set_throttle_zero_net_buoyancy(previous);
-        return false;
+        protobuf::Bounds usable_bounds = bounds;
+        const bool accepted = clear_unusable_zero_net_buoyancy(usable_bounds);
+        bounds_.MergeFrom(usable_bounds);
+        return accepted;
     }
 
     int throttle_zero_net_buoyancy() const
@@ -56,6 +69,7 @@ class DiveThrottleBounds
     }
 
   private:
+    static constexpr int throttle_min{-100};
     static constexpr int depth_pid_output_min{-100};
 
     protobuf::Bounds bounds_;

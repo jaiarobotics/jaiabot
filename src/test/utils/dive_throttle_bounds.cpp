@@ -1,6 +1,8 @@
 #define BOOST_TEST_MODULE jaiabot_test_utils_dive_throttle_bounds
 #include <boost/test/included/unit_test.hpp>
 
+#include <limits>
+
 #include "PID/PID.h"
 #include "jaiabot/utils/dive_throttle_bounds.h"
 
@@ -171,4 +173,62 @@ BOOST_AUTO_TEST_CASE(RefusedZeroNetBuoyancyThrottleLeavesTheDefault)
 
     BOOST_CHECK(!bounds.merge(zero_net_buoyancy_throttle(100)));
     BOOST_CHECK_EQUAL(bounds.throttle_zero_net_buoyancy(), -35);
+}
+
+BOOST_AUTO_TEST_CASE(ZeroNetBuoyancyThrottleOutsideTheThrottleRangeIsRefused)
+{
+    DiveThrottleBounds bounds;
+
+    BOOST_CHECK(bounds.merge(zero_net_buoyancy_throttle(-100)));
+    BOOST_CHECK_EQUAL(bounds.throttle_zero_net_buoyancy(), -100);
+
+    for (int throttle :
+         {-101, 101, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()})
+    {
+        BOOST_CHECK(!bounds.merge(zero_net_buoyancy_throttle(throttle)));
+        BOOST_CHECK_EQUAL(bounds.throttle_zero_net_buoyancy(), -100);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(ClearingAnUnusableZeroNetBuoyancyThrottleKeepsTheOtherBounds)
+{
+    Bounds update = motor_throttles(100, -60, 30);
+    update.mutable_rudder()->set_center(1400);
+
+    BOOST_CHECK(!DiveThrottleBounds::clear_unusable_zero_net_buoyancy(update));
+    BOOST_CHECK(!update.motor().has_throttle_zero_net_buoyancy());
+    BOOST_CHECK_EQUAL(update.motor().throttle_dive(), -60);
+    BOOST_CHECK_EQUAL(update.motor().throttle_ascent(), 30);
+    BOOST_CHECK_EQUAL(update.rudder().center(), 1400);
+}
+
+BOOST_AUTO_TEST_CASE(UsableOrUnsetZeroNetBuoyancyThrottleIsNotCleared)
+{
+    Bounds usable = zero_net_buoyancy_throttle(-50);
+    BOOST_CHECK(DiveThrottleBounds::clear_unusable_zero_net_buoyancy(usable));
+    BOOST_CHECK_EQUAL(usable.motor().throttle_zero_net_buoyancy(), -50);
+
+    Bounds unset;
+    unset.mutable_rudder()->set_center(1400);
+    BOOST_CHECK(DiveThrottleBounds::clear_unusable_zero_net_buoyancy(unset));
+    BOOST_CHECK(!unset.has_motor());
+}
+
+BOOST_AUTO_TEST_CASE(SavedBoundsKeepTheThrottleThatARefusedUpdateLeftInUse)
+{
+    const Bounds saved = zero_net_buoyancy_throttle(-50);
+    DiveThrottleBounds in_use;
+    in_use.merge(saved);
+
+    Bounds update = zero_net_buoyancy_throttle(100);
+    in_use.merge(update);
+    DiveThrottleBounds::clear_unusable_zero_net_buoyancy(update);
+    Bounds resaved = saved;
+    resaved.MergeFrom(update);
+
+    DiveThrottleBounds after_restart;
+    after_restart.merge(resaved);
+    BOOST_CHECK_EQUAL(after_restart.throttle_zero_net_buoyancy(), -50);
+    BOOST_CHECK_EQUAL(after_restart.throttle_zero_net_buoyancy(),
+                      in_use.throttle_zero_net_buoyancy());
 }
