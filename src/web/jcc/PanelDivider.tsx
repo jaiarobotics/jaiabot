@@ -5,11 +5,10 @@ import Icon from "@mdi/react";
 
 interface Props {
     panel: RefObject<HTMLElement>;
-    minimized: boolean;
-    setMinimized: (value: boolean) => void;
+    onMinimize: () => void;
 }
 
-export default function PanelDivider({ panel, minimized, setMinimized }: Props) {
+export default function PanelDivider({ panel, onMinimize }: Props) {
     const stacked = useMediaQuery("(max-width: 740px)");
     const [size, setSize] = useState(0);
     const drag = useRef({ start: 0, size: 0 });
@@ -32,23 +31,12 @@ export default function PanelDivider({ panel, minimized, setMinimized }: Props) 
         const property = stacked ? "--sheet-size" : "--panel-size";
         if (value === undefined) style.removeProperty(property);
         else style.setProperty(property, `${Math.max(minSize(), value)}px`);
-        if (minimized) setMinimized(false);
     }
 
-    const toggle = minimized ? "Restore" : "Minimize";
     return (
         <div className="panel-handle">
-            <button
-                aria-label={toggle}
-                title={toggle + " panel"}
-                aria-expanded={!minimized}
-                onClick={() => setMinimized(!minimized)}
-            >
-                <Icon
-                    path={mdiChevronRight}
-                    size={1}
-                    rotate={(stacked ? 90 : 0) + (minimized ? 180 : 0)}
-                />
+            <button aria-label="Minimize" title="Minimize panel" onClick={onMinimize}>
+                <Icon path={mdiChevronRight} size={1} rotate={stacked ? 90 : 0} />
             </button>
             <div
                 className="panel-divider"
@@ -59,7 +47,7 @@ export default function PanelDivider({ panel, minimized, setMinimized }: Props) 
                 aria-orientation={stacked ? "horizontal" : "vertical"}
                 aria-valuenow={size}
                 aria-valuemax={stacked ? window.innerHeight : window.innerWidth}
-                aria-valuetext={minimized ? "Minimized" : `${size} pixels`}
+                aria-valuetext={`${size} pixels`}
                 onDoubleClick={() => resize()}
                 onPointerDown={(event) => {
                     event.preventDefault();
@@ -67,21 +55,20 @@ export default function PanelDivider({ panel, minimized, setMinimized }: Props) 
                     const bounds = panel.current.getBoundingClientRect();
                     drag.current = {
                         start: stacked ? event.clientY : event.clientX,
-                        size: minimized ? minSize() : stacked ? bounds.height : bounds.width,
+                        size: stacked ? bounds.height : bounds.width,
                     };
                     event.currentTarget.setPointerCapture(event.pointerId);
                 }}
                 onPointerMove={(event) => {
                     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
                     const delta = drag.current.start - (stacked ? event.clientY : event.clientX);
-                    if (minimized && delta < 6) return;
                     resize(drag.current.size + delta);
                 }}
                 onKeyDown={(event) => {
-                    if (event.key === "Home") setMinimized(true);
+                    if (event.key === "Home") onMinimize();
                     else if (event.key === "Enter") resize();
                     else if (event.key === (stacked ? "ArrowUp" : "ArrowLeft")) resize(size + 32);
-                    else if (!minimized && event.key === (stacked ? "ArrowDown" : "ArrowRight"))
+                    else if (event.key === (stacked ? "ArrowDown" : "ArrowRight"))
                         resize(size - 32);
                     else return;
                     event.preventDefault();

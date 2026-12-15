@@ -2,7 +2,7 @@ import { useContext, useId, useRef, useState } from "react";
 import cloneDeep from "lodash/cloneDeep";
 import isEqual from "lodash/isEqual";
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
-import { mdiDownload, mdiPlay, mdiStop } from "@mdi/js";
+import { mdiCheckboxMarkedCirclePlusOutline, mdiDownload, mdiPlay, mdiStop } from "@mdi/js";
 import Icon from "@mdi/react";
 import TakeControlDialog from "../components/__buttons__/TakeControl/TakeControlDialog/TakeControlDialog";
 import { JaiaContext, JaiaDispatchContext } from "../context/JaiaContext";
@@ -202,6 +202,22 @@ function CommandReview({ action, botID, close }: Props & { close: () => void }) 
                         {rows.length === 0 && (
                             <p>No bots connected. Reopen when fleet status is available.</p>
                         )}
+                        {rows.some((row) => row.needsActivation) && (
+                            <p>
+                                {fleet ? (
+                                    "To activate the fleet, use Tools → Activate all bots."
+                                ) : (
+                                    <>
+                                        To activate this bot, open Commands and select{" "}
+                                        <Icon
+                                            path={mdiCheckboxMarkedCirclePlusOutline}
+                                            size={0.8}
+                                        />{" "}
+                                        System Check.
+                                    </>
+                                )}
+                            </p>
+                        )}
                         {fleet && rows.length > 0 && (
                             <div className="target-summary">
                                 <strong>
@@ -228,7 +244,9 @@ function CommandReview({ action, botID, close }: Props & { close: () => void }) 
                                         onChange={() => toggleBot(row.id)}
                                     />
                                 )}
-                                <span>
+                                <span
+                                    className={row.needsActivation ? "needs-activation" : undefined}
+                                >
                                     <strong>Bot {row.id}</strong> · {row.detail}
                                     {selected.includes(row.id) &&
                                         row.warnings?.map((warning) => (

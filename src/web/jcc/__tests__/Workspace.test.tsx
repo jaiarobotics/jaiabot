@@ -12,6 +12,7 @@ import { ButtonNames, ButtonTypes, WaypointSections } from "../../types/context-
 import { NodeTypes, CoordinateTypes } from "../../types/jaia-system-types";
 import Mission from "../../data/mission_set/mission";
 import { missionSet } from "../../data/mission_set/mission-set";
+import { historyManager } from "../../data/history/histroy-manager";
 import { jaiaGlobal } from "../../data/jaia_global/jaia-global";
 import SurveyPlanner from "../../components/SurveyPlanner/SurveyPlanner";
 import WaypointPanel from "../../components/WaypointPanel/WaypointPanel";
@@ -128,7 +129,7 @@ test("a map selection replaces bot details and opens the new editor", () => {
     state.visibleDetails = NodeTypes.BOT;
     refresh();
     expect(screen.getByLabelText("Fleet details")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Restore" })).toBeVisible();
+    expect(screen.queryByRole("separator")).toBeNull();
     state.visiblePanel = ButtonNames.TASK_PACKET_PANEL;
     refresh();
     expect(dispatch).toHaveBeenCalledWith({ type: JaiaActions.CLOSED_DETAILS });
@@ -277,14 +278,28 @@ test("the grip stops at the minimum and the edge button toggles without losing p
     click("Minimize");
     expect(panel).not.toBeVisible();
     expect(screen.getByLabelText("Stop fleet")).toBeVisible();
-    expect(divider).toBeVisible();
-    click("Restore");
+    expect(screen.queryByRole("separator")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Restore" })).toBeNull();
+    click("Map");
     expect(screen.getByLabelText("Bot paths")).toHaveValue("150");
-    fireEvent.keyDown(divider, { key: "Home" });
+    expect(panel.parentElement.style.getPropertyValue("--panel-size")).toBe("340px");
+    fireEvent.keyDown(screen.getByRole("separator"), { key: "Home" });
     expect(panel).not.toBeVisible();
-    drag(900, 800);
-    expect(panel).toBeVisible();
-    expect(panel.parentElement.style.getPropertyValue("--panel-size")).toBe("440px");
+});
+
+test("Undo is available from Planner only when history has an edit", () => {
+    const canUndo = jest.spyOn(historyManager, "canUndo").mockReturnValue(false);
+    try {
+        const { dispatch, refresh } = setup(ButtonNames.PLANNER);
+        expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+        canUndo.mockReturnValue(true);
+        refresh();
+        click("Undo");
+        expect(dispatch.mock.calls).toEqual([[{ type: JaiaActions.CLICKED_UNDO }]]);
+        expect(screen.getByRole("button", { name: /Manual mission/ })).toBeVisible();
+    } finally {
+        canUndo.mockRestore();
+    }
 });
 
 describe("fleet units", () => {
@@ -338,28 +353,39 @@ describe("fleet units", () => {
         click("Fleet");
         const bot = state.bots.getBot(1);
         const icon = screen.getByRole("button", { name: "Bot 1" });
-        expect(icon).toHaveTextContent(/^1$/);
-        const charge = () => icon.querySelector(".node-battery span");
-        expect(charge()).toHaveStyle({ width: "0%" });
-        expect(icon).toHaveAccessibleDescription("Degraded · Battery 0%");
+        expect(icon).toHaveTextContent("Idle");
+        const charge = () => icon.querySelector(".node-battery");
+        expect(charge()).toHaveTextContent("0%");
+        expect(icon).toHaveAccessibleDescription("Degraded · Idle · Battery 0%");
         expect(icon).toHaveClass("faultLevel1");
         bot.setHealthState(HealthState.HEALTH__FAILED);
         bot.setBatteryPercent(19.9);
         refresh();
-        expect(charge()).toHaveStyle({ width: "19%" });
+        expect(charge()).toHaveTextContent("19%");
         expect(icon).toHaveClass("faultLevel2");
         bot.setHealthState(HealthState.HEALTH__OK);
         bot.setBatteryPercent(20);
         click("Fleet");
-        expect(icon).toHaveAccessibleDescription("Healthy · Battery 20%");
-        expect(charge()).toHaveStyle({ width: "20%" });
+        expect(icon).toHaveAccessibleDescription("Healthy · Idle · Battery 20%");
+        expect(charge()).toHaveTextContent("20%");
         bot.setBatteryPercent(undefined);
         state.bots.getBot(2).setBatteryPercent(78);
         refresh();
         expect(charge()).toBeNull();
         expect(screen.getByRole("button", { name: "Bot 2" })).toHaveAccessibleDescription(
-            "Disconnected · Battery unavailable",
+            "Disconnected · Offline · Battery unavailable",
         );
+    });
+
+    test.each([
+        [MissionState.IN_MISSION__UNDERWAY__MOVEMENT__TRANSIT, "Active"],
+        [MissionState.IN_MISSION__UNDERWAY__RECOVERY__STOPPED, "Pick up"],
+        [MissionState.IN_MISSION__PAUSE__MANUAL, "Paused"],
+        [MissionState.POST_DEPLOYMENT__DATA_OFFLOAD, "Offload"],
+    ] as const)("the tile reports %s even with the panel closed", (missionState, label) => {
+        state.bots.getBot(1).setMissionStatus({ missionState });
+        setup(ButtonNames.NONE);
+        expect(screen.getByLabelText("Bot 1")).toHaveTextContent(label);
     });
 
     test("the fleet list stays separate from commands and tools while a workspace is open", () => {

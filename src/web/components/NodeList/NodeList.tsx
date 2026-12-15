@@ -4,7 +4,7 @@ import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaContextType, JaiaAction } from "../../types/context-types";
 
 import { NodeTypes } from "../../types/jaia-system-types";
-import { nodeStatus, healthLabels } from "./node-status";
+import { botActivity, nodeStatus, healthLabels } from "./node-status";
 import { CLOUD_HUB_ID } from "../../utils/constants";
 import Bot from "../../data/bots/bot";
 import Hub from "../../data/hubs/hub";
@@ -89,6 +89,7 @@ export default function NodeList({
             {bots.map((bot) => {
                 const id = bot.getBotID();
                 const charge = workspace ? batteryPercent(bot) : undefined;
+                const activity = workspace ? botActivity(bot) : undefined;
                 return (
                     <button
                         key={`bot-${id}`}
@@ -96,16 +97,17 @@ export default function NodeList({
                         {...nodeButton(NodeTypes.BOT, id, bot)}
                         title={
                             workspace
-                                ? `${nodeStatus(bot)} · Battery ${charge ?? "unavailable"}`
+                                ? `${nodeStatus(bot)} · ${activity} · Battery ${charge ?? "unavailable"}`
                                 : undefined
                         }
                     >
                         {id}
                         {charge && (
                             <span className="node-battery" aria-hidden="true">
-                                <span style={{ width: charge }} />
+                                {charge}
                             </span>
                         )}
+                        {activity && <span className="node-activity">{activity}</span>}
                     </button>
                 );
             })}

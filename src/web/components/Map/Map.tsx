@@ -13,6 +13,7 @@ import { toLonLat } from "ol/proj";
 import { map } from "../../openlayers/maps/map";
 import { view } from "../../openlayers/views/view";
 import { gridLayer } from "../../openlayers/layers/vector/grid-layer";
+import { botLayer } from "../../openlayers/layers/vector/bot-layer";
 import { exclusionZoneLayer } from "../../openlayers/layers/vector/exclusion-zone-layer";
 import { styleControlButtons } from "../../openlayers/controls/controls";
 import { generateSurveyEndpoint } from "../../openlayers/features/survey/survey-endpoints";
@@ -52,6 +53,12 @@ export default function Map({ workspace = false }) {
         initExclusionZoneDraw();
         return () => map.un("click", handleMapClick);
     }, []);
+
+    useEffect(() => {
+        if (!workspace) return;
+        botLayer.setHealthRings(getComputedStyle(map.getTargetElement()));
+        return () => botLayer.setHealthRings();
+    }, [workspace]);
 
     /**
      * Distributes map clicks to appropriate handlers

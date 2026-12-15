@@ -10,7 +10,6 @@ import {
 } from "@mdi/js";
 import { JaiaContext, JaiaDispatchContext } from "../../context/JaiaContext";
 import { JaiaActions } from "../../context/jaia-actions";
-import { historyManager } from "../../data/history/histroy-manager";
 import { InactiveMissionSet } from "../../types/context-types";
 import { fitMissionSetName } from "../../utils/input";
 import { MissionSetStorageDialog } from "./MissionSetStorage/MissionSetStorageDialog";
@@ -148,16 +147,6 @@ export default function MissionSets({ children }: { children: ReactNode }) {
             <div className="route-actions set-actions">
                 <button onClick={() => open("Load")}>Load</button>
                 <button onClick={() => open("Combine")}>Combine</button>
-                <button
-                    disabled={!historyManager.canUndo()}
-                    onClick={() => {
-                        setDraft(undefined);
-                        setExpanded(true);
-                        dispatch({ type: JaiaActions.CLICKED_UNDO });
-                    }}
-                >
-                    Undo
-                </button>
             </div>
             {sets.length > 0 && (
                 <div className="set-list">

@@ -1,7 +1,6 @@
 import { useContext } from "react";
 import { JaiaContext, JaiaDispatchContext } from "../context/JaiaContext";
 import { JaiaActions } from "../context/jaia-actions";
-import { historyManager } from "../data/history/histroy-manager";
 import { ButtonNames, ButtonTypes } from "../types/context-types";
 import ActivateAllButton from "../components/__buttons__/ActivateAllButton/ActivateAllButton";
 import RallyButton from "../components/__buttons__/RallyButton/RallyButton";
@@ -26,12 +25,6 @@ export default function WorkspaceTools() {
                 <RallyButton />
                 Add rally point
             </div>
-            <button
-                disabled={!historyManager.canUndo()}
-                onClick={() => dispatch({ type: JaiaActions.CLICKED_UNDO })}
-            >
-                Undo
-            </button>
             <button onClick={() => open(ButtonNames.MEASURE_TOOL, ButtonTypes.MAP_MODE)}>
                 Measure distance
             </button>

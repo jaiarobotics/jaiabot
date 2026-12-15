@@ -23,7 +23,7 @@ import { angleToXY } from "../../utils/style";
 import botIcon from "../../style/icons/bot.svg";
 import satellite from "../../style/icons/satellite.svg";
 
-export function generateBotFeature(botID: number) {
+export function generateBotFeature(botID: number, healthRing?: Style) {
     const bot = bots.getBot(botID);
 
     if (!bot) {
@@ -40,7 +40,9 @@ export function generateBotFeature(botID: number) {
     });
     feature.set("type", MapFeatureTypes.BOT);
     feature.set("id", botID);
-    feature.setStyle(generateBotStyle(bot));
+    const styles = generateBotStyle(bot);
+    if (healthRing) styles.push(healthRing);
+    feature.setStyle(styles);
     return feature;
 }
 

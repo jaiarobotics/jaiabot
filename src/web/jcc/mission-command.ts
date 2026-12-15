@@ -14,6 +14,7 @@ export type MissionAction = "Start" | "Stop" | OffloadAction;
 export interface CommandTarget {
     id: number;
     detail: string;
+    needsActivation?: boolean;
     warnings?: string[];
     override?: boolean;
     command?: Command;
@@ -58,10 +59,9 @@ export function reviewTargets(
                 Command_CommandType.ACTIVATE,
                 bot.getMissionStatus().missionState,
             );
-            return {
-                id,
-                detail: canActivate ? "Activate the bot first" : "Not ready for a mission",
-            };
+            return canActivate
+                ? { id, detail: "Needs activation", needsActivation: true }
+                : { id, detail: "Not ready for a mission" };
         }
         if (action === "Stop") {
             return {

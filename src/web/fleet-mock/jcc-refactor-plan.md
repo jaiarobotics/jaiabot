@@ -24,11 +24,23 @@ On the feature branch, open the running JCC with `?layout=workspace` appended to
 
 The left column lists hubs and bots vertically. Select **Fleet** for a health summary, or select a unit to open its details beside the list. Tap the same unit again to close it. On narrower screens the right panel temporarily minimizes during inspection and returns when the details close.
 
-Fleet commands and workspace tools are on the right. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens task packet charts and downloads, and Offload shows bot-to-hub transfers and retries. Map holds base maps, overlays, obstacle zones and offline maps. Tools includes the remaining commands, measurement, help and undo.
+Fleet commands and workspace tools are on the right. Missions opens the mission set editor, Planner offers manual and survey missions, Data opens task packet charts and downloads, and Offload shows bot-to-hub transfers and retries. Map holds base maps, overlays, obstacle zones and offline maps. Tools includes activation, measurement and help. Undo appears after Map when an edit can be undone.
+
+### Operator review
+
+Use simulated telemetry. Start with the panel minimized and let the operator try each task before giving hints. Repeat at phone width. Record the first tap, any wrong selection and where the operator needed help.
+
+| Ask the operator                                                           | Check                                                                                                                                                |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which fleet is connected? Which bot needs attention?                       | The header identifies the fleet and hub link. The amber or red ring matches the bot tile, even when the marker is selected.                          |
+| Which bot is active, idle or waiting for pickup? How much battery remains? | Read the activity and charge from the left column. A disconnected bot shows Offline and hides stale charge.                                          |
+| Which bots would receive Start? Where would you activate an idle bot?      | Open the Start review and cancel. The review identifies unavailable bots and distinguishes individual activation from **Tools → Activate all bots**. |
+| Move a waypoint and undo the change.                                       | Find **Undo** after Map without opening Tools. Check the waypoint returns to its previous position.                                                  |
+| Clear the panel and return to the edit.                                    | The grip disappears on minimize. Reopening the workspace preserves the draft.                                                                        |
 
 ### Check data visualization (5A)
 
-Open **Data** with task packets loaded. Tap the edge chevron to minimize or restore the panel. Drag the grip beside it to resize, or use its arrow keys. Double-click it or press Enter to reset. Switch between **Full data** and **Split view**. Select a dive on the map or a chart and check that the same bot and time are highlighted. Depth is the depth achieved. Temperature and salinity are unweighted means of the available measurement values for each dive. Missing readings leave gaps.
+Open **Data** with task packets loaded. Tap the edge chevron to minimize the panel. Tap **Data** to reopen it. Drag the grip beside it to resize, or use its arrow keys. Double-click it or press Enter to reset. Switch between **Full data** and **Split view**. Select a dive on the map or a chart and check that the same bot and time are highlighted. Depth is the depth achieved. Temperature and salinity are unweighted means of the available measurement values for each dive. Missing readings leave gaps.
 
 Filter by bot and open **Mission & time** to narrow the selection. Check that **KMZ** and **CSV** use only matching included packets. **CTD** requests all available hub profiles, even when the filtered selection is empty.
 
@@ -48,7 +60,7 @@ Minimize and reopen **Map** to check that the length stays selected. Toggle the 
 
 Open **Map** and switch between Streets, Satellite, NOAA charts and Natural Earth. Check that the street map falls back to Natural Earth on startup without internet. Toggle a saved layer and a mission overlay independently. Pan and zoom, then choose **Save visible area to hub** and review the source, tile count and estimated download. Check available hub storage before saving. Test a partial download, cancel a transfer and import a GeoTIFF on a test hub.
 
-Create a three-stop manual mission with a dive at stop 2. In **Map → Obstacle zones**, draw a polygon around that stop. Open **Planner → Zone conflict → Preview reroute**. Compare the dashed cyan legs with the original route. The distances count legs between stops for one pass. Check the skipped dive, cancel and verify the original route. Repeat and apply the change, then preview restoring the original waypoints and check the conflict warning. Check Undo in Missions. Compare a running bot's transmitted plan before and after the edit.
+Create a three-stop manual mission with a dive at stop 2. In **Map → Obstacle zones**, draw a polygon around that stop. Open **Planner → Zone conflict → Preview reroute**. Compare the dashed cyan legs with the original route. The distances count legs between stops for one pass. Check the skipped dive, cancel and verify the original route. Repeat and apply the change, then preview restoring the original waypoints and check the conflict warning. Use **Undo** below Map and check the route in Missions. Compare a running bot's transmitted plan before and after the edit.
 
 ### Check command targeting
 

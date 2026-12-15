@@ -1,8 +1,9 @@
-import { ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
 import Icon from "@mdi/react";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import {
     mdiAccessPoint,
+    mdiUndo,
     mdiChartLine,
     mdiChevronRight,
     mdiCog,
@@ -16,6 +17,7 @@ import {
     mdiChevronLeft,
 } from "@mdi/js";
 import { JaiaContext, JaiaDispatchContext } from "../context/JaiaContext";
+import { historyManager } from "../data/history/histroy-manager";
 import { JaiaActions } from "../context/jaia-actions";
 import { ButtonNames, ButtonTypes } from "../types/context-types";
 import { MapModes } from "../types/openlayers-types";
@@ -184,15 +186,6 @@ export default function Workspace({ map, panel, details }: Props) {
         restore();
     }
 
-    function toggleTools(collapse: boolean) {
-        if (!collapse && visiblePanel === ButtonNames.NONE) {
-            navigate(ButtonNames.MISSIONS_PANEL);
-            return;
-        }
-        if (narrowFleet) closeFleet();
-        setMinimized(collapse);
-    }
-
     const hubs = Array.from(context?.hubs.getHubs().values() ?? []);
     const fleet = hubs[0]?.getFleetID();
     const open = !minimized && !fullMap;
@@ -235,12 +228,8 @@ export default function Workspace({ map, panel, details }: Props) {
             </div>
             {context && (
                 <>
-                    {!fullMap && !expanded && (
-                        <PanelDivider
-                            panel={content}
-                            minimized={minimized}
-                            setMinimized={toggleTools}
-                        />
+                    {open && !expanded && (
+                        <PanelDivider panel={content} onMinimize={() => setMinimized(true)} />
                     )}
                     <section
                         className="fleet-rail"
@@ -335,17 +324,29 @@ export default function Workspace({ map, panel, details }: Props) {
                     </aside>
                     <nav aria-label="Workspaces" hidden={fullMap}>
                         {workspaces.map(({ name, icon, panel }) => (
-                            <button
-                                key={name}
-                                aria-expanded={open && active === panel}
-                                onClick={() => navigate(panel)}
-                            >
-                                <Icon path={icon} size={1.1} />
-                                {name}
-                                {panel === ButtonNames.WORKSPACE_TOOLS && (
-                                    <NotificationDot className="jaia-about-button" />
-                                )}
-                            </button>
+                            <Fragment key={name}>
+                                <button
+                                    aria-expanded={open && active === panel}
+                                    onClick={() => navigate(panel)}
+                                >
+                                    <Icon path={icon} size={1.1} />
+                                    {name}
+                                    {panel === ButtonNames.WORKSPACE_TOOLS && (
+                                        <NotificationDot className="jaia-about-button" />
+                                    )}
+                                </button>
+                                {panel === ButtonNames.WORKSPACE_MAP &&
+                                    historyManager.canUndo() && (
+                                        <button
+                                            onClick={() =>
+                                                dispatch({ type: JaiaActions.CLICKED_UNDO })
+                                            }
+                                        >
+                                            <Icon path={mdiUndo} size={1.1} />
+                                            Undo
+                                        </button>
+                                    )}
+                            </Fragment>
                         ))}
                     </nav>
                 </>

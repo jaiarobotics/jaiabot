@@ -84,16 +84,27 @@ test("selecting a subset sends only those commands and reports each result", asy
     });
 });
 
+test("an individual start directs an idle bot to its own activation command", () => {
+    bot(1, MissionState.PRE_DEPLOYMENT__IDLE);
+    const review = open("Start", 1);
+    expect(review.getByText(/Commands and select.*System Check/)).toBeVisible();
+    expect(review.queryByText(/Activate all bots/)).toBeNull();
+    expect(review.getByText("Start 0 bots")).toBeDisabled();
+});
+
 test("fleet starts skip unassigned, empty, disconnected and low battery bots including zero percent", async () => {
     for (const id of [1, 2, 3, 4, 5]) bot(id, ready);
     const mission = assign(1);
     assign(2);
     bot(2, ready, 0);
+    bot(6, MissionState.PRE_DEPLOYMENT__IDLE);
     bot(3, ready, 90, 100_000_000);
     state.missionsManager.assign(4, state.missionSet.addMission(new Mission()));
     const review = open("Start");
-    for (const id of [2, 3, 4, 5]) expect(review.getByLabelText(`Bot ${id}`)).toBeDisabled();
+    for (const id of [2, 3, 4, 5, 6]) expect(review.getByLabelText(`Bot ${id}`)).toBeDisabled();
     for (const reason of [
+        /Needs activation/,
+        /Tools → Activate all bots/,
         /Battery below/,
         /No contact/,
         /has no waypoints/,

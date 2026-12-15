@@ -2,6 +2,8 @@
 
 .jcc-workspace {
     font-family: @workspace-font;
+    --bot-warning: @warning;
+    --bot-error: @error-color;
     --panel-min: 340px;
     --detail-width: 440px;
     --panel: clamp(360px, 30vw, var(--detail-width));
@@ -239,38 +241,42 @@
             }
             .bot-item {
                 flex-direction: column;
-                gap: 2px;
-                padding: 2px;
+                gap: 3px;
+                width: 46px;
+                border-radius: @card-radius @card-radius 0 0;
+                padding: 3px 0 0;
             }
             .node-battery {
                 position: relative;
-                width: 23px;
-                height: 10px;
+                width: 38px;
+                margin-right: 2px;
                 border: 1px solid;
-                border-radius: 2px;
-                padding: 1px;
-                opacity: 0.85;
-                span,
-                &::after {
-                    display: block;
-                    background: currentColor;
-                }
-                span {
-                    height: 100%;
-                }
+                border-radius: 3px;
+                font: bold 12px/16px @workspace-font;
                 &::after {
                     content: "";
                     position: absolute;
-                    top: 2px;
+                    top: 5px;
                     right: -3px;
                     width: 2px;
-                    height: 4px;
+                    height: 6px;
+                    background: currentColor;
                 }
+            }
+            .node-activity {
+                width: 100%;
+                padding: 3px 0 1px;
+                background: @chrome;
+                color: @text;
+                font: 600 11px/14px @workspace-font;
             }
             .hub-item {
                 font-size: 12px;
             }
-            button.node-item.faultLevelUnknown {
+            button.node-item.faultLevel1:not(.disconnected) {
+                background: var(--bot-warning);
+            }
+            button.node-item.faultLevelUnknown:not(.disconnected) {
                 background: @unknown;
                 color: @text;
             }
@@ -394,7 +400,7 @@
             font-weight: 600;
         }
         span[data-status] {
-            color: @accent;
+            color: @warning;
         }
         span[data-status="Failed"],
         span[data-status="Disconnected"] {
@@ -465,7 +471,7 @@
         }
         .health-state-degraded,
         .warning {
-            color: @accent;
+            color: @warning;
         }
         .health-state-failed,
         .error {
@@ -535,9 +541,6 @@
             font-size: 12px;
             padding: 0 6px;
             gap: 5px;
-            .workspace-connection {
-                display: none;
-            }
             strong {
                 font-size: 15px;
             }
@@ -621,8 +624,11 @@
                 > button {
                     flex: 1;
                     min-height: 0;
-                    min-width: 46px;
+                    min-width: 44px;
                     font-size: 11px;
+                    @media (max-width: 380px) {
+                        font-size: 10px;
+                    }
                     padding: 0;
                     &:nth-last-child(2) {
                         margin-top: 0;
