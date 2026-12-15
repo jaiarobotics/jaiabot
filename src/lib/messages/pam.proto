@@ -40,6 +40,7 @@ message PamData
     optional PamState pam_state = 1 [default = BOOTING];
 
     // AOS recorder only
+    // Recording was requested; audio_file is set only while a file is being written
     optional bool recording = 2;
     optional bool streaming = 3;
     optional string audio_file = 4;
