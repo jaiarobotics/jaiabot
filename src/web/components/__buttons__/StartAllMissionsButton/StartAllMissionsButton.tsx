@@ -156,17 +156,14 @@ export default function StartAllMissionsButton(props: Props) {
         setIsDialogVisible(false);
 
         if (dialogAction === DialogActions.CONFIRMED) {
-            // A Bot's state can change while the dialog is open
-            const stillReady = new Set(findBotReadyStates().get(DisabledCodes.NONE));
-            const confirmedBotIDs = botReadyStates.get(DisabledCodes.NONE);
-            const skippedBotIDs = confirmedBotIDs.filter((botID) => !stillReady.has(botID));
-            if (skippedBotIDs.length > 0) {
-                warning(
-                    `Mission not sent to Bot${skippedBotIDs.length > 1 ? "s" : ""}: ${skippedBotIDs.join(", ")} because ${skippedBotIDs.length > 1 ? "they are" : "it is"} no longer ready to start a mission.`,
-                );
-            }
+            const skippedBotIDs: number[] = [];
 
-            for (const botID of confirmedBotIDs.filter((botID) => stillReady.has(botID))) {
+            for (const botID of botReadyStates.get(DisabledCodes.NONE)) {
+                // A Bot's state can change while the dialog is open or an earlier send is pending
+                if (!findBotReadyStates().get(DisabledCodes.NONE).includes(botID)) {
+                    skippedBotIDs.push(botID);
+                    continue;
+                }
                 const missionID = missionsManager.getMissionID(botID);
                 const missionPlan = props.missions
                     .get(missionID)
@@ -181,6 +178,12 @@ export default function StartAllMissionsButton(props: Props) {
                 if (!res.error) {
                     jaiaDispatch({ type: JaiaActions.SENT_COMMAND, command: startMissionCommand });
                 }
+            }
+
+            if (skippedBotIDs.length > 0) {
+                warning(
+                    `Mission not sent to Bot${skippedBotIDs.length > 1 ? "s" : ""}: ${skippedBotIDs.join(", ")} because ${skippedBotIDs.length > 1 ? "they are" : "it is"} no longer ready to start a mission.`,
+                );
             }
         }
     };

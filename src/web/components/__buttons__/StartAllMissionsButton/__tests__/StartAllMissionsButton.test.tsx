@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 
 import StartAllMissionsButton from "../StartAllMissionsButton";
@@ -13,7 +13,7 @@ import { PortalBotStatus } from "@proto/jaiabot/messages/rest_api";
 import { MissionState } from "@proto/jaiabot/messages/mission";
 import { missionsManager } from "../../../../data/missions_manager/missions-manager";
 import { exclusionZoneSet } from "../../../../data/exclusion_zones/exclusion-zone-set";
-import { getNotifications } from "../../../../utils/notifications";
+import { dismissNotification, getNotifications } from "../../../../utils/notifications";
 
 // Place user in control by default
 jest.mock("../../../../utils/commands", () => {
@@ -305,8 +305,22 @@ describe("confirming Start All Missions", () => {
         jest
             .mocked(jaia_rest_api.request)
             .mock.calls.flatMap(([apiRequest]) => apiRequest.target?.bots);
+    const notSentToBot6 =
+        "Mission not sent to Bot: 6 because it is no longer ready to start a mission.";
+
+    const holdFirstRequest = () => {
+        let release: () => void;
+        jest.mocked(jaia_rest_api.request).mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    release = () => resolve({ command_result: { command_sent: true } });
+                }),
+        );
+        return () => act(async () => release());
+    };
 
     beforeEach(() => {
+        getNotifications().forEach((notification) => dismissNotification(notification.id));
         bots.getBots().clear();
         missionsManager.clear();
         bots.setBot(botStatusMock1);
@@ -350,7 +364,37 @@ describe("confirming Start All Missions", () => {
 
         expect(sentBotIDs()).toEqual([1]);
         expect(getNotifications().map((notification) => notification.message)).toContain(
-            "Mission not sent to Bot: 6 because it is no longer ready to start a mission.",
+            notSentToBot6,
+        );
+    });
+
+    test("skips a Bot that stopped being ready while an earlier mission was being sent", async () => {
+        const releaseFirstRequest = holdFirstRequest();
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+        await userEvent.click(screen.getByText("Start Missions"));
+        expect(sentBotIDs()).toEqual([1]);
+
+        bots.setBot({ ...botStatusMock6, status_age: 40_000_000 });
+        await releaseFirstRequest();
+
+        expect(sentBotIDs()).toEqual([1]);
+        expect(getNotifications().map((notification) => notification.message)).toContain(
+            notSentToBot6,
+        );
+    });
+
+    test("skips a Bot reassigned to a mission without waypoints while an earlier mission was being sent", async () => {
+        const releaseFirstRequest = holdFirstRequest();
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+        await userEvent.click(screen.getByText("Start Missions"));
+        expect(sentBotIDs()).toEqual([1]);
+
+        missionsManager.assign(6, missionSet.addMission(new Mission()));
+        await releaseFirstRequest();
+
+        expect(sentBotIDs()).toEqual([1]);
+        expect(getNotifications().map((notification) => notification.message)).toContain(
+            notSentToBot6,
         );
     });
 
