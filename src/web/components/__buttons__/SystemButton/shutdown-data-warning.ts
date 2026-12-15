@@ -4,7 +4,6 @@ import { MissionState } from "@proto/jaiabot/messages/mission";
 const OFFLOAD_FAILED_WARNINGS: readonly Warning[] = [
     Warning.WARNING__MISSION__DATA_OFFLOAD_FAILED,
     Warning.WARNING__MISSION__DATA_PRE_OFFLOAD_FAILED,
-    Warning.WARNING__MISSION__DATA_POST_OFFLOAD_FAILED,
 ];
 
 const STATES_BEFORE_OFFLOAD_COMPLETES: readonly MissionState[] = [
@@ -27,6 +26,10 @@ export function getShutdownDataWarning(missionState: MissionState, warnings: rea
     }
     if (STATES_BEFORE_OFFLOAD_COMPLETES.includes(missionState)) {
         return "Mission data has not been offloaded from the Bot.";
+    }
+    // The Bot only runs its post-offload step once the Hub reports the offload complete
+    if (warnings.includes(Warning.WARNING__MISSION__DATA_POST_OFFLOAD_FAILED)) {
+        return "The last data offload reached the Hub, but the Bot's cleanup afterwards failed.";
     }
     return "";
 }
