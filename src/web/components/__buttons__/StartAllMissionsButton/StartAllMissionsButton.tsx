@@ -1,4 +1,5 @@
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
+import isEqual from "lodash/isEqual";
 import { JaiaDispatchContext } from "../../../context/JaiaContext";
 import { JaiaActions } from "../../../context/jaia-actions";
 
@@ -20,6 +21,7 @@ import { buildZoneGeometry } from "../../../utils/routing/router";
 import { getRouteWarnings, RouteWarning } from "../../../utils/routing/routing-status";
 
 import { Command, Command_CommandType } from "@proto/jaiabot/messages/jaia_dccl";
+import { MissionPlan } from "@proto/jaiabot/messages/mission";
 import { ButtonNames, ButtonTypes, DialogActions } from "../../../types/context-types";
 import { isCommandAvailable, isControllingClient, sendBotCommand } from "../../../utils/commands";
 import { MDI_BUTTON_SIZE, MIN_BATTERY_PERCENT, UNASSIGNED_ID } from "../../../utils/constants";
@@ -33,6 +35,11 @@ interface Props {
 
 type DisabledCodeGroup = [DisabledCodes, number[]];
 
+enum SkipReasons {
+    NOT_READY,
+    MISSION_CHANGED,
+}
+
 /**
  * Produces the button to start all missions.
  * It manages the alert/confirm dialog that appears when clicking on the button.
@@ -45,6 +52,11 @@ export default function StartAllMissionsButton(props: Props) {
     );
     const [isTakeControlVisible, setIsTakeControlVisible] = useState(false);
     const [routeWarnings, setRouteWarnings] = useState<string[]>([]);
+    const confirmedPlans = useRef(new Map<number, MissionPlan>());
+
+    // The sends outlive the render that started them, so they must not read that render's props
+    const latestProps = useRef(props);
+    latestProps.current = props;
 
     /**
      * Loops through the connected Bots and categorizes them based on their
@@ -55,7 +67,9 @@ export default function StartAllMissionsButton(props: Props) {
     const findBotReadyStates = () => {
         const updatedBotReadyStates = new Map<DisabledCodes, number[]>(initBotReadyStates());
 
-        for (const [botID, bot] of props.bots.entries()) {
+        const { bots, missions } = latestProps.current;
+
+        for (const [botID, bot] of bots.entries()) {
             if (bot.isCommsDropped()) {
                 updatedBotReadyStates.get(DisabledCodes.NO_COMMS).push(botID);
             } else if (
@@ -67,7 +81,7 @@ export default function StartAllMissionsButton(props: Props) {
                 updatedBotReadyStates.get(DisabledCodes.MISSION_STATE).push(botID);
             } else if (isMissionUnassigned(botID)) {
                 updatedBotReadyStates.get(DisabledCodes.NO_MISSION).push(botID);
-            } else if (!props.missions.get(missionsManager.getMissionID(botID))?.hasGoals()) {
+            } else if (!missions.get(missionsManager.getMissionID(botID))?.hasGoals()) {
                 updatedBotReadyStates.get(DisabledCodes.NO_WAYPOINTS).push(botID);
             }
 
@@ -90,8 +104,41 @@ export default function StartAllMissionsButton(props: Props) {
      */
     const groupBotsByReadyState = () => {
         const updatedBotReadyStates = findBotReadyStates();
+        const readyBotIDs = updatedBotReadyStates.get(DisabledCodes.NONE);
         setBotReadyStates(updatedBotReadyStates);
-        setRouteWarnings(findRouteWarnings(updatedBotReadyStates.get(DisabledCodes.NONE)));
+        setRouteWarnings(findRouteWarnings(readyBotIDs));
+        confirmedPlans.current = new Map(
+            readyBotIDs.map((botID) => [botID, packageAssignedMission(botID)]),
+        );
+    };
+
+    /**
+     * Packages the mission currently assigned to a Bot
+     *
+     * @param {number} botID Bot whose mission to package
+     * @returns {MissionPlan | undefined} Plan for the Hub/Bot, or undefined without a mission
+     */
+    const packageAssignedMission = (botID: number) => {
+        const { missions, missionSetName } = latestProps.current;
+        return missions
+            .get(missionsManager.getMissionID(botID))
+            ?.packageMissionForHub(missionSetName);
+    };
+
+    /**
+     * Checks whether a Bot can still be sent the mission the operator was shown
+     *
+     * @param {number} botID Bot to check
+     * @returns {SkipReasons | undefined} Why the Bot must be skipped, or undefined to send
+     */
+    const findSkipReason = (botID: number) => {
+        if (!findBotReadyStates().get(DisabledCodes.NONE).includes(botID)) {
+            return SkipReasons.NOT_READY;
+        }
+        if (!isEqual(packageAssignedMission(botID), confirmedPlans.current.get(botID))) {
+            return SkipReasons.MISSION_CHANGED;
+        }
+        return undefined;
     };
 
     /**
@@ -110,9 +157,10 @@ export default function StartAllMissionsButton(props: Props) {
             [RouteWarning.START_INSIDE_ZONE, []],
         ]);
         for (const botID of readyBotIDs) {
-            const mission = props.missions.get(missionsManager.getMissionID(botID));
+            const { bots, missions } = latestProps.current;
+            const mission = missions.get(missionsManager.getMissionID(botID));
             if (!mission) continue;
-            const start = props.bots.get(botID).getLocation();
+            const start = bots.get(botID).getLocation();
             for (const warning of getRouteWarnings(mission, start, geometry)) {
                 botsByWarning.get(warning).push(botID);
             }
@@ -156,34 +204,38 @@ export default function StartAllMissionsButton(props: Props) {
         setIsDialogVisible(false);
 
         if (dialogAction === DialogActions.CONFIRMED) {
-            const skippedBotIDs: number[] = [];
-
+            const sendableBotIDs: number[] = [];
+            const skippedBotIDs = new Map<SkipReasons, number[]>([
+                [SkipReasons.NOT_READY, []],
+                [SkipReasons.MISSION_CHANGED, []],
+            ]);
             for (const botID of botReadyStates.get(DisabledCodes.NONE)) {
-                // A Bot's state can change while the dialog is open or an earlier send is pending
-                if (!findBotReadyStates().get(DisabledCodes.NONE).includes(botID)) {
-                    skippedBotIDs.push(botID);
+                const skipReason = findSkipReason(botID);
+                if (skipReason === undefined) {
+                    sendableBotIDs.push(botID);
+                } else {
+                    skippedBotIDs.get(skipReason).push(botID);
+                }
+            }
+            skippedBotIDs.forEach((botIDs, skipReason) => warnOfSkippedBots(botIDs, skipReason));
+
+            for (const botID of sendableBotIDs) {
+                // A Bot or its mission can change while an earlier send is pending
+                const skipReason = findSkipReason(botID);
+                if (skipReason !== undefined) {
+                    warnOfSkippedBots([botID], skipReason);
                     continue;
                 }
-                const missionID = missionsManager.getMissionID(botID);
-                const missionPlan = props.missions
-                    .get(missionID)
-                    .packageMissionForHub(props.missionSetName);
 
                 const startMissionCommand: Command = {
                     bot_id: botID,
                     type: Command_CommandType.MISSION_PLAN,
-                    plan: missionPlan,
+                    plan: packageAssignedMission(botID),
                 };
                 const res = await sendBotCommand(startMissionCommand);
                 if (!res.error) {
                     jaiaDispatch({ type: JaiaActions.SENT_COMMAND, command: startMissionCommand });
                 }
-            }
-
-            if (skippedBotIDs.length > 0) {
-                warning(
-                    `Mission not sent to Bot${skippedBotIDs.length > 1 ? "s" : ""}: ${skippedBotIDs.join(", ")} because ${skippedBotIDs.length > 1 ? "they are" : "it is"} no longer ready to start a mission.`,
-                );
             }
         }
     };
@@ -211,6 +263,27 @@ export default function StartAllMissionsButton(props: Props) {
                 groupBotsByReadyState={groupBotsByReadyState}
             />
         </div>
+    );
+}
+
+/**
+ * Tells the operator which confirmed Bots were not sent a mission
+ *
+ * @param {number[]} botIDs Bots that were skipped
+ * @param {SkipReasons} skipReason Why they were skipped
+ * @returns {void}
+ */
+function warnOfSkippedBots(botIDs: number[], skipReason: SkipReasons) {
+    if (botIDs.length === 0) {
+        return;
+    }
+    const isPlural = botIDs.length > 1;
+    const reason =
+        skipReason === SkipReasons.NOT_READY
+            ? `${isPlural ? "they are" : "it is"} no longer ready to start a mission`
+            : `${isPlural ? "their missions" : "its mission"} changed since the confirmation dialog opened`;
+    warning(
+        `Mission not sent to Bot${isPlural ? "s" : ""}: ${botIDs.join(", ")} because ${reason}.`,
     );
 }
 

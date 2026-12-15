@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, RenderResult, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 
 import StartAllMissionsButton from "../StartAllMissionsButton";
@@ -307,6 +307,20 @@ describe("confirming Start All Missions", () => {
             .mock.calls.flatMap(([apiRequest]) => apiRequest.target?.bots);
     const notSentToBot6 =
         "Mission not sent to Bot: 6 because it is no longer ready to start a mission.";
+    const missionChangedForBot6 =
+        "Mission not sent to Bot: 6 because its mission changed since the confirmation dialog opened.";
+    const warnings = () => getNotifications().map((notification) => notification.message);
+
+    let view: RenderResult;
+    const button = (missions: Map<number, Mission>) => (
+        <JaiaContextProvider>
+            <StartAllMissionsButton
+                bots={bots.getBots()}
+                missions={missions}
+                missionSetName="Mission Set"
+            />
+        </JaiaContextProvider>
+    );
 
     const holdFirstRequest = () => {
         let release: () => void;
@@ -330,15 +344,7 @@ describe("confirming Start All Missions", () => {
         missionsManager.assign(3, missionID2);
         missionsManager.assign(6, missionID3);
 
-        render(
-            <JaiaContextProvider>
-                <StartAllMissionsButton
-                    bots={bots.getBots()}
-                    missions={missionSet.getMissions()}
-                    missionSetName="Mission Set"
-                />
-            </JaiaContextProvider>,
-        );
+        view = render(button(missionSet.getMissions()));
     });
 
     test("sends one mission plan to each ready Bot and none to the rest", async () => {
@@ -363,9 +369,7 @@ describe("confirming Start All Missions", () => {
         await userEvent.click(screen.getByText("Start Missions"));
 
         expect(sentBotIDs()).toEqual([1]);
-        expect(getNotifications().map((notification) => notification.message)).toContain(
-            notSentToBot6,
-        );
+        expect(warnings()).toContain(notSentToBot6);
     });
 
     test("skips a Bot that stopped being ready while an earlier mission was being sent", async () => {
@@ -378,9 +382,7 @@ describe("confirming Start All Missions", () => {
         await releaseFirstRequest();
 
         expect(sentBotIDs()).toEqual([1]);
-        expect(getNotifications().map((notification) => notification.message)).toContain(
-            notSentToBot6,
-        );
+        expect(warnings()).toContain(notSentToBot6);
     });
 
     test("skips a Bot reassigned to a mission without waypoints while an earlier mission was being sent", async () => {
@@ -393,9 +395,94 @@ describe("confirming Start All Missions", () => {
         await releaseFirstRequest();
 
         expect(sentBotIDs()).toEqual([1]);
-        expect(getNotifications().map((notification) => notification.message)).toContain(
-            notSentToBot6,
+        expect(warnings()).toContain(notSentToBot6);
+    });
+
+    test("skips a Bot whose mission was emptied by a replaced mission set while an earlier mission was being sent", async () => {
+        const releaseFirstRequest = holdFirstRequest();
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+        await userEvent.click(screen.getByText("Start Missions"));
+
+        const replacedMissions = new Map(missionSet.getMissions());
+        replacedMissions.set(missionID3, new Mission());
+        view.rerender(button(replacedMissions));
+        await releaseFirstRequest();
+
+        expect(sentBotIDs()).toEqual([1]);
+        expect(warnings()).toContain(notSentToBot6);
+    });
+
+    test("skips a Bot whose mission was edited while an earlier mission was being sent", async () => {
+        const editedMission = missionWithWaypoint();
+        missionsManager.assign(6, missionSet.addMission(editedMission));
+        const releaseFirstRequest = holdFirstRequest();
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+        await userEvent.click(screen.getByText("Start Missions"));
+
+        editedMission.addWaypoint({ lat: 41.5, lon: -72.5 });
+        await releaseFirstRequest();
+
+        expect(sentBotIDs()).toEqual([1]);
+        expect(warnings()).toContain(missionChangedForBot6);
+    });
+
+    test("skips a Bot reassigned to a different route while an earlier mission was being sent", async () => {
+        const otherMission = new Mission();
+        otherMission.addWaypoint({ lat: 41.5, lon: -72.5 });
+        const otherMissionID = missionSet.addMission(otherMission);
+        const releaseFirstRequest = holdFirstRequest();
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+        await userEvent.click(screen.getByText("Start Missions"));
+
+        missionsManager.assign(6, otherMissionID);
+        await releaseFirstRequest();
+
+        expect(sentBotIDs()).toEqual([1]);
+        expect(warnings()).toContain(missionChangedForBot6);
+    });
+
+    test("skips a Bot whose mission was edited while the dialog was open", async () => {
+        const editedMission = missionWithWaypoint();
+        missionsManager.assign(6, missionSet.addMission(editedMission));
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+
+        editedMission.addWaypoint({ lat: 41.5, lon: -72.5 });
+        await userEvent.click(screen.getByText("Start Missions"));
+
+        expect(sentBotIDs()).toEqual([1]);
+        expect(warnings()).toContain(missionChangedForBot6);
+    });
+
+    test("reports a Bot skipped at confirmation while a mission is still being sent", async () => {
+        holdFirstRequest();
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+
+        bots.setBot({ ...botStatusMock1, status_age: 40_000_000 });
+        await userEvent.click(screen.getByText("Start Missions"));
+
+        expect(sentBotIDs()).toEqual([6]);
+        expect(warnings()).toContain(
+            "Mission not sent to Bot: 1 because it is no longer ready to start a mission.",
         );
+    });
+
+    test("reports a Bot skipped between sends while a later mission is still being sent", async () => {
+        bots.setBot({
+            ...botStatusMock1,
+            bot_status: { ...botStatusMock1.bot_status, bot_id: 7 },
+        });
+        missionsManager.assign(7, missionID2);
+        view.rerender(button(missionSet.getMissions()));
+        const releaseFirstRequest = holdFirstRequest();
+        holdFirstRequest();
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+        await userEvent.click(screen.getByText("Start Missions"));
+
+        bots.setBot({ ...botStatusMock6, status_age: 40_000_000 });
+        await releaseFirstRequest();
+
+        expect(sentBotIDs()).toEqual([1, 7]);
+        expect(warnings()).toContain(notSentToBot6);
     });
 
     test("does not send to a Bot that became ready after the dialog opened", async () => {
