@@ -16,14 +16,17 @@ class PidHandover
 
     void compute(Pid& pid)
     {
+        if (!pid.need_compute())
+            return;
+
+        // Reset only now: the input can still change while the PID waits out its sample period
         if (&pid != active_)
         {
             pid.reset();
             active_ = &pid;
         }
 
-        if (pid.need_compute())
-            pid.compute();
+        pid.compute();
     }
 
   private:

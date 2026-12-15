@@ -161,6 +161,22 @@ BOOST_FIXTURE_TEST_CASE(FirstHeadingGivesNoDerivativeKick, DerivativeOnly)
     BOOST_CHECK_SMALL(step(transit), 1e-6f);
 }
 
+BOOST_FIXTURE_TEST_CASE(HeadingChangeWhileWaitingToTakeOverGivesNoDerivativeKick, DerivativeOnly)
+{
+    heading = 0;
+    step(transit);
+    now_ms += 20;
+    rudder_pid.compute(constant);
+    now_ms += 20;
+    rudder_pid.compute(transit);
+
+    heading = 15;
+    now_ms += 60;
+    rudder_pid.compute(transit);
+
+    BOOST_CHECK_SMALL(rudder, 1e-6f);
+}
+
 BOOST_FIXTURE_TEST_CASE(PidTakingOverWaitsForItsSamplePeriod, IntegralOnly)
 {
     heading = 0;
