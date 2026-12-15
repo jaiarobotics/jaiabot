@@ -33,7 +33,7 @@ The goal is to keep the state machine as simple as possible while still supporti
 		+ Task: Bot is performing a sampling, station keeping, or other discrete task.
 			* StationKeep: Bot is actively maintaining a position on the surface.
 			* SurfaceDrift: Bot is drifting (propulsor off).
-			* Dive: Bot performs a dive maneuver.
+			* Dive: Bot performs a dive maneuver. Depth comes from the pressure sensor: a reading more than `max_pressure_step` (default 1 dbar) from the last accepted one is ignored, with no depth and no `pressure_adjusted` published for it, unless the next reading agrees with it.
 				- DivePrep: Bot is stopping at dive location.
 					+ MeasureMotorTemperature: Bot stops and reads the motor temperature.
 					+ WaitForMotorToCool: Bot station keeps at the dive location until the motor cools.
