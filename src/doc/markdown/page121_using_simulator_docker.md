@@ -106,6 +106,8 @@ Steps 2 to 5 are only needed the first time. After that, start the simulator aga
     [all] 20:28:02: All processes running
     ```
     If the line names a missing process instead, see [Troubleshooting the Docker Simulator](#troubleshooting-the-docker-simulator).
+
+    That line only covers the programs the launcher starts: the simulated bots and hubs, and the REST API. The JCC and JDV web servers are started separately, before the launcher, and are not part of it. To check them, open their addresses in the next two sections. If one of them failed to start, its error is near the top of the `docker logs` output.
 3. [Open JCC](#open-jcc).
 
 ## Open JCC
@@ -176,7 +178,7 @@ With `docker run`, the same setting is `--sysctl net.ipv6.conf.all.disable_ipv6=
 
 **Finding out more**
 
-`docker logs` only carries the output of the launcher. Each simulated program runs in its own `screen` session inside the container:
+`docker logs` carries the output of the JCC and JDV web servers and of the launcher, not of the simulated programs. Each of those runs in its own `screen` session inside the container:
 
 1. Open a shell in the running container.
     ```
@@ -207,7 +209,7 @@ Docker compose provides a platform-independent way to configure and run docker c
 | --- | --- | --- |
 | `JAIA_SIM_BOTS` | Number of simulated bots | none, always set it |
 | `JAIA_SIM_WARP` | Time warp: how many times faster than real time the simulation runs | none, always set it |
-| `JAIA_SIM_FLEET` | Fleet number | none, always set it |
+| `JAIA_SIM_FLEET` | Fleet number. The supplied `docker-compose.yml` sets 30 | 0 |
 | `JAIA_SIM_HUBS` | Number of simulated hubs. Each hub runs its own REST API: hub 1 on port 9092, hub 2 on 9093, and so on, so also add a line such as `- "9093:9093"` under `ports:` to reach the second | 1 |
 | `JAIA_SIM_COMMS` | The links to simulate, any of (x)bee, (w)ifi and (i)ridium, for example `wi`. See [Iridium simulation](page050_communications.md#simulation) | `w` |
 | `JAIA_SIM_IRIDIUM_ARGS` | Extra arguments for each bot's Iridium modem simulator, for example `--sbdix_failure_rate 0.2` | none |
