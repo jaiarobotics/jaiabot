@@ -17,14 +17,21 @@
 	Author website: http://www.geekfactory.mx
 	Author e-mail: ruben at geekfactory dot mx
  */
+#ifndef JAIABOT_PID_CONTROL_PID_H
+#define JAIABOT_PID_CONTROL_PID_H
+
 /*-------------------------------------------------------------*/
 /*		Includes and dependencies			*/
 /*-------------------------------------------------------------*/
 #include <stdbool.h>
 #include <stdint.h>
+#include <time.h>
 
+#include <cmath>
+#include <functional>
 #include <iostream>
 #include <sstream>
+#include <string>
 
 /*-------------------------------------------------------------*/
 /*		Macros and definitions				*/
@@ -98,15 +105,16 @@ public:
 
         set_direction(E_PID_DIRECT);
 
+        Kp = Ki = Kd = 0;
         tune(kp, ki, kd);
 
-        lasttime = t_milliseconds() - sampletime;
+        lasttime = now_ms() - sampletime;
     }
 
     bool need_compute()
     {
         // Check if the PID period has elapsed
-        return(t_milliseconds() - lasttime >= sampletime) ? true : false;
+        return (now_ms() - lasttime >= sampletime) ? true : false;
     }
 
     void compute()
@@ -137,7 +145,7 @@ public:
         (*output) = out;
         // Keep track of some variables for next execution
         lastin = in;
-        lasttime = t_milliseconds();
+        lasttime = now_ms();
     }
 
     /**
@@ -147,6 +155,8 @@ public:
     void tune(float kp, float ki, float kd)
     {
         // Check for validity
+        if (!std::isfinite(kp) || !std::isfinite(ki) || !std::isfinite(kd))
+            return;
         if (kp < 0 || ki < 0 || kd < 0)
             return;
 
@@ -278,4 +288,21 @@ public:
         iterm = 0;
     }
 
+    // For a controller that has not been computing: its integral and last input are out of date
+    void reset()
+    {
+        iterm = 0;
+        lastin = *input;
+    }
+
+    void set_clock(std::function<uint64_t()> clock)
+    {
+        now_ms = clock;
+        lasttime = now_ms() - sampletime;
+    }
+
+  private:
+    std::function<uint64_t()> now_ms = t_milliseconds;
 };
+
+#endif

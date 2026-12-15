@@ -14,6 +14,7 @@
 #include "jaiabot/messages/low_control.pb.h"
 
 #include "PID/PID.h"
+#include "pid_handover.h"
 
 namespace jaiabot
 {
@@ -79,6 +80,7 @@ class BotPidControl : public goby::zeromq::MultiThreadApplication<config::BotPid
     void toggleRudderPid(const bool enabled, const bool is_heading_constant = false);
     Pid* heading_pid_;
     Pid* heading_constant_pid_;
+    PidHandover rudder_pid_handover_;
 
     // Roll targeting
     float target_roll_ = 0.0;
