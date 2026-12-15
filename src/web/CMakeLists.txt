@@ -70,6 +70,7 @@ list(REMOVE_ITEM src_files
   ${CMAKE_CURRENT_SOURCE_DIR}/node_modules
   ${CMAKE_CURRENT_SOURCE_DIR}/dist
   ${CMAKE_CURRENT_SOURCE_DIR}/package.json
+  ${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js
 )
 
 # Types run.sh generated into the source tree may be from older protos; the build generates its own
@@ -77,8 +78,8 @@ file(COPY ${src_files} DESTINATION ${intermediate_web_dir}
   REGEX "/types/proto$" EXCLUDE)
 
 set(web_out_dir ${project_SHARE_DIR}/jaiabot/web)
-# webpack reads the copy of its config made above, which is only refreshed when CMake runs;
-# configure_file makes an edit of the config re-run CMake
+# webpack reads this copy of its config. Only configure_file may write it: file(COPY) truncates
+# the copy's time to the second, so an edit could look older than bundles built just before it
 set(webpack_config ${intermediate_web_dir}/webpack.config.js)
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js ${webpack_config} COPYONLY)
 set(check_web_bundle_script ${CMAKE_SOURCE_DIR}/cmake/CheckWebBundle.cmake)
