@@ -4,7 +4,7 @@ import { Collection, View } from "ol";
 import { map } from "../../maps/map";
 import { view } from "../../views/view";
 import { jaiaAPI } from "../../../utils/jaia-api";
-import { countTiles, zoomTileRanges } from "./offline-tile-ranges";
+import { ZoomTileRange, zoomTileRanges } from "./offline-tile-ranges";
 
 interface TileDescriptior {
     layerTitle: string;
@@ -75,13 +75,14 @@ class OfflineLayerManager {
     }
 
     /**
-     * Collects the layer's tiles from the viewport and begins the download
+     * Collects the layer's tiles in the given ranges and begins the download
      *
      * @param {TileLayer<TileImage>} layer Which layer to save to Hub
+     * @param {ZoomTileRange[]} ranges Which of the layer's tiles to save
      * @returns {void}
      */
-    async add(layer: TileLayer<TileImage>) {
-        for (const tile of tileGenerator(view, layer)) {
+    async add(layer: TileLayer<TileImage>, ranges: ZoomTileRange[]) {
+        for (const tile of tileGenerator(view, layer, ranges)) {
             this.tileDescriptors.push(tile);
         }
         this.startDownloading();
@@ -105,13 +106,13 @@ class OfflineLayerManager {
     }
 
     /**
-     * Calculates the number of tiles to be downloaded in the viewport
+     * Finds the tiles covering the viewport at each zoom level up to the max zoom level
      *
      * @param {TileLayer<TileImage>} layer Layer of interest
-     * @returns {number} Number of tiles up to the max zoom level
+     * @returns {ZoomTileRange[]} One range of tile indices per zoom level
      */
-    getTileCount(layer: TileLayer<TileImage>) {
-        return countTiles(tileRanges(view, layer));
+    getTileRanges(layer: TileLayer<TileImage>) {
+        return tileRanges(view, layer);
     }
 
     /**
@@ -198,17 +199,18 @@ export const offlineLayerManager = new OfflineLayerManager();
 
 /**
  * A generator function that creates TileDescriptors containing
- * URLs to download each tile up to the max zoom level
+ * URLs to download each tile in the given ranges
  *
- * @param {View} view Contains the extent and projection for identifying tile area
+ * @param {View} view Contains the projection for identifying tile area
  * @param {TileLayer<TileImage>} layer Contains the source for getting tile data
+ * @param {ZoomTileRange[]} ranges Tiles to describe at each zoom level
  * @returns {Generator<TileDescriptor>} A generator of TileDescriptors which can be used to download the tiles
  */
-function* tileGenerator(view: View, layer: TileLayer<TileImage>) {
+function* tileGenerator(view: View, layer: TileLayer<TileImage>, ranges: ZoomTileRange[]) {
     const projection = view.getProjection();
     const source = layer.getSource();
 
-    for (const { zoom: z, xRange, yRange } of tileRanges(view, layer)) {
+    for (const { zoom: z, xRange, yRange } of ranges) {
         for (let x = xRange[0]; x <= xRange[1]; x++) {
             for (let y = yRange[0]; y <= yRange[1]; y++) {
                 const tileCoordAdjusted = source.getTileCoordForTileUrlFunction(

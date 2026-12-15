@@ -13,6 +13,7 @@ import TileLayer from "ol/layer/Tile";
 import { TileImage } from "ol/source";
 import { layers } from "../../../openlayers/layers/layers";
 import { offlineLayerManager } from "../../../openlayers/layers/offline/offline-layer-manager";
+import { countTiles, ZoomTileRange } from "../../../openlayers/layers/offline/offline-tile-ranges";
 import { LayerTitles } from "../../../types/openlayers-types";
 import { DialogActions } from "../../../types/context-types";
 import { jaiaAPI } from "../../../utils/jaia-api";
@@ -50,6 +51,7 @@ export default function OfflineMaps() {
     const [isDialogVisible, setIsDialogVisible] = useState(false);
     const [estimatedDownloadSize, setEstimatedDownloadSize] = useState("");
     const [isDownloadTooLarge, setIsDownloadTooLarge] = useState(false);
+    const [estimatedTileRanges, setEstimatedTileRanges] = useState<ZoomTileRange[]>([]);
     const isLayerSelected = selectedOnlineLayerTitle !== LayerTitles.NONE;
 
     /**
@@ -76,8 +78,10 @@ export default function OfflineMaps() {
         if (!layer) {
             return;
         }
-        const estimatedSize = offlineLayerManager.getTileCount(layer) * ESTIMATED_TILE_SIZE;
+        const tileRanges = offlineLayerManager.getTileRanges(layer);
+        const estimatedSize = countTiles(tileRanges) * ESTIMATED_TILE_SIZE;
         const isTooLarge = estimatedSize > MAX_DOWNLOAD_BYTES;
+        setEstimatedTileRanges(tileRanges);
         setIsDownloadTooLarge(isTooLarge);
         setEstimatedDownloadSize(
             isTooLarge
@@ -97,7 +101,7 @@ export default function OfflineMaps() {
         setIsDialogVisible(false);
         if (dialogAction === DialogActions.CONFIRMED) {
             const layer = layers.getLayer(selectedOnlineLayerTitle) as TileLayer<TileImage>;
-            offlineLayerManager.add(layer);
+            offlineLayerManager.add(layer, estimatedTileRanges);
         }
     };
 

@@ -4,6 +4,7 @@ import { userEvent } from "@testing-library/user-event";
 import OfflineMaps from "../OfflineMaps";
 import { layers } from "../../../../openlayers/layers/layers";
 import { offlineLayerManager } from "../../../../openlayers/layers/offline/offline-layer-manager";
+import { ZoomTileRange } from "../../../../openlayers/layers/offline/offline-tile-ranges";
 import { LayerTitles } from "../../../../types/openlayers-types";
 
 jest.mock("../../../../openlayers/layers/layers", () => ({
@@ -13,7 +14,7 @@ jest.mock("../../../../openlayers/layers/layers", () => ({
 jest.mock("../../../../openlayers/layers/offline/offline-layer-manager", () => ({
     offlineLayerManager: {
         add: jest.fn(),
-        getTileCount: jest.fn(),
+        getTileRanges: jest.fn(),
         getTileDescriptors: (): unknown[] => [],
         getIsRunning: () => false,
         getCompletedTiles: () => 0,
@@ -23,6 +24,9 @@ jest.mock("../../../../openlayers/layers/offline/offline-layer-manager", () => (
 }));
 
 const onlineLayer = { title: LayerTitles.OSM_LAYER };
+const rangesOfTileCount = (tileCount: number): ZoomTileRange[] => [
+    { zoom: 0, xRange: [0, tileCount - 1], yRange: [0, 0] },
+];
 
 async function selectLayer(user: ReturnType<typeof userEvent.setup>) {
     await user.click(screen.getByRole("combobox"));
@@ -44,12 +48,13 @@ describe("Save Map to Hub", () => {
         expect(arrow).toHaveAttribute("aria-disabled", "true");
         await user.click(arrow);
 
-        expect(offlineLayerManager.getTileCount).not.toHaveBeenCalled();
+        expect(offlineLayerManager.getTileRanges).not.toHaveBeenCalled();
         expect(screen.queryByText("Confirm")).not.toBeInTheDocument();
     });
 
     test("shows the estimated size and saves the selected layer on confirm", async () => {
-        (offlineLayerManager.getTileCount as jest.Mock).mockReturnValue(1000);
+        const tileRanges = rangesOfTileCount(1000);
+        (offlineLayerManager.getTileRanges as jest.Mock).mockReturnValue(tileRanges);
         const user = userEvent.setup();
         render(<OfflineMaps />);
 
@@ -60,11 +65,13 @@ describe("Save Map to Hub", () => {
 
         expect(screen.getByText("Approximate download size: 11 MB")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Save" }));
-        expect(offlineLayerManager.add).toHaveBeenCalledWith(onlineLayer);
+        expect(offlineLayerManager.add).toHaveBeenCalledWith(onlineLayer, tileRanges);
     });
 
     test("blocks a download estimated at more than 2 GB", async () => {
-        (offlineLayerManager.getTileCount as jest.Mock).mockReturnValue(1_000_000);
+        (offlineLayerManager.getTileRanges as jest.Mock).mockReturnValue(
+            rangesOfTileCount(1_000_000),
+        );
         const user = userEvent.setup();
         render(<OfflineMaps />);
 
