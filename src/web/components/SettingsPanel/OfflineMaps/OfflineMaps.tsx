@@ -118,7 +118,11 @@ export default function OfflineMaps() {
         setGeoTIFFTotalBytes(geoTIFF.size);
         setGeoTIFFBytesUploaded(0);
         try {
-            await uploadGeoTIFFChunks(geoTIFF.name, geoTIFF.stream().getReader(), setGeoTIFFBytesUploaded);
+            await uploadGeoTIFFChunks(
+                geoTIFF.name,
+                geoTIFF.stream().getReader(),
+                setGeoTIFFBytesUploaded,
+            );
         } catch (e) {
             setIsUploadingGeoTIFF(false);
             error(`Could not upload ${geoTIFF.name}: ${(e as Error)?.message ?? e}`);

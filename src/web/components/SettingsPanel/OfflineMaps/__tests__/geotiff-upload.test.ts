@@ -11,7 +11,9 @@ function readerOf(chunks: number[][]) {
     let i = 0;
     return {
         read: jest.fn(async () =>
-            i < chunks.length ? { done: false, value: new Uint8Array(chunks[i++]) } : { done: true },
+            i < chunks.length
+                ? { done: false, value: new Uint8Array(chunks[i++]) }
+                : { done: true },
         ),
         cancel: jest.fn(async (): Promise<void> => undefined),
     } as unknown as ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>> & { cancel: jest.Mock };
@@ -22,7 +24,12 @@ function ok() {
 }
 
 function refused(message: string) {
-    return { ok: false, status: 400, statusText: "BAD REQUEST", json: async () => ({ error: { message } }) };
+    return {
+        ok: false,
+        status: 400,
+        statusText: "BAD REQUEST",
+        json: async () => ({ error: { message } }),
+    };
 }
 
 beforeEach(() => putChunk.mockReset());
@@ -44,7 +51,9 @@ test("a refused chunk stops the upload with the hub's message and never starts e
     putChunk.mockResolvedValueOnce(ok()).mockResolvedValueOnce(refused("Invalid map name: '..'"));
     const reader = readerOf([[1], [2], [3]]);
 
-    await expect(uploadGeoTIFFChunks("..", reader, () => undefined)).rejects.toThrow("Invalid map name: '..'");
+    await expect(uploadGeoTIFFChunks("..", reader, () => undefined)).rejects.toThrow(
+        "Invalid map name: '..'",
+    );
     expect(putChunk).toHaveBeenCalledTimes(2);
     expect(putChunk.mock.calls.some(([, , chunk]) => chunk.length === 0)).toBe(false);
     expect(reader.cancel).toHaveBeenCalled();
@@ -52,7 +61,9 @@ test("a refused chunk stops the upload with the hub's message and never starts e
 
 test("a refused completion is reported", async () => {
     putChunk.mockResolvedValueOnce(ok()).mockResolvedValueOnce(refused("disk full"));
-    await expect(uploadGeoTIFFChunks("map", readerOf([[1]]), () => undefined)).rejects.toThrow("disk full");
+    await expect(uploadGeoTIFFChunks("map", readerOf([[1]]), () => undefined)).rejects.toThrow(
+        "disk full",
+    );
 });
 
 test("a reply without a JSON body is reported by its status", async () => {
@@ -64,5 +75,7 @@ test("a reply without a JSON body is reported by its status", async () => {
             throw new SyntaxError("not JSON");
         },
     });
-    await expect(uploadGeoTIFFChunks("map", readerOf([[1]]), () => undefined)).rejects.toThrow("502 Bad Gateway");
+    await expect(uploadGeoTIFFChunks("map", readerOf([[1]]), () => undefined)).rejects.toThrow(
+        "502 Bad Gateway",
+    );
 });
