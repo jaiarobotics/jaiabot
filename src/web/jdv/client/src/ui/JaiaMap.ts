@@ -732,13 +732,13 @@ export default class JaiaMap {
         this.depthContourVectorSource.addFeatures(this.depthContourFeatures);
     }
 
-    exportKml() {
+    exportKmz() {
         const kmz = new KMLDocument();
         kmz.setTaskPackets(this.task_packets);
 
         kmz.getKMZ()
-            .then((kml) => {
-                downloadBlobToFile("map.kmz", kml);
+            .then((blob) => {
+                downloadBlobToFile("map.kmz", blob);
             })
             .catch((reason) => {
                 CustomAlert.presentAlert({ text: `Error: ${reason}` });
