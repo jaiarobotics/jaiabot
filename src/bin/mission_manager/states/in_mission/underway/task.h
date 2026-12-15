@@ -90,9 +90,8 @@ struct Task : boost::statechart::state<Task, Underway, task::TaskSelection>, App
                 // Check if it is a new task packet file
                 if (this->machine().create_task_packet_file())
                 {
-                    this->machine().set_task_packet_file_name(
-                        cfg().interprocess().platform() + "_" +
-                        this->machine().create_file_date_time() + ".taskpacket");
+                    this->machine().set_task_packet_file_name(jaiabot::utils::task_packet_file_name(
+                        cfg().interprocess().platform(), goby::time::SystemClock::now()));
                     this->machine().set_create_task_packet_file(false);
                 }
                 else
