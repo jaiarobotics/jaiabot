@@ -15,9 +15,10 @@ import { layers } from "../../../openlayers/layers/layers";
 import { offlineLayerManager } from "../../../openlayers/layers/offline/offline-layer-manager";
 import { LayerTitles } from "../../../types/openlayers-types";
 import { DialogActions } from "../../../types/context-types";
-import { jaiaAPI } from "../../../utils/jaia-api";
 import { bytesString } from "../../../utils/conversions";
 import { openFileDialog } from "../../../utils/file";
+import { error } from "../../../utils/notifications";
+import { uploadGeoTIFFChunks } from "./geotiff-upload";
 import { DownloadTilesDialog } from "./DownloadTilesDialog";
 import "./OfflineMaps.less";
 
@@ -113,22 +114,15 @@ export default function OfflineMaps() {
         if (offlineLayerManager.getLayer(geoTIFF.name)) {
             return;
         }
-        const reader = geoTIFF.stream().getReader();
         setIsUploadingGeoTIFF(true);
         setGeoTIFFTotalBytes(geoTIFF.size);
-        let bytesUploaded = 0;
-        let chunkIndex = 0;
-
-        while (true) {
-            const result = await reader.read();
-            if (result.done) {
-                await jaiaAPI.putOfflineGeoTiffChunk(geoTIFF.name, chunkIndex, new Uint8Array());
-                break;
-            }
-            await jaiaAPI.putOfflineGeoTiffChunk(geoTIFF.name, chunkIndex, result.value);
-            bytesUploaded += result.value.length;
-            setGeoTIFFBytesUploaded(bytesUploaded);
-            chunkIndex += 1;
+        setGeoTIFFBytesUploaded(0);
+        try {
+            await uploadGeoTIFFChunks(geoTIFF.name, geoTIFF.stream().getReader(), setGeoTIFFBytesUploaded);
+        } catch (e) {
+            setIsUploadingGeoTIFF(false);
+            error(`Could not upload ${geoTIFF.name}: ${(e as Error)?.message ?? e}`);
+            return;
         }
         setTimeout(() => {
             // After the geoTIFF upload, the server extracts a tileset of PNGs from the geoTIFF

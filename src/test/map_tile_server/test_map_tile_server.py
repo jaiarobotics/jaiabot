@@ -130,6 +130,19 @@ class TestMapTileServer(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             self.server.delete_map("map")
 
+    def test_deleting_a_linked_map_keeps_its_target(self):
+        self.server.put_tile("map", 0, 0, 0, b"png")
+        self.server.put_tile("other", 0, 0, 0, b"png")
+        os.symlink(os.path.join(self.server.tiles_directory, "map"),
+                   os.path.join(self.server.tiles_directory, "alias"))
+        self.assertIn("alias", [m["name"] for m in self.server.get_maps()["maps"]])
+
+        self.server.delete_map("alias")
+        self.assertFalse(os.path.lexists(os.path.join(self.server.tiles_directory, "alias")))
+        self.assertEqual(sorted(m["name"] for m in self.server.get_maps()["maps"]), ["map", "other"])
+        self.assertEqual(self.server.get_tile("map", 0, 0, 0), b"png")
+        self.assertEqual(self.server.get_tile("other", 0, 0, 0), b"png")
+
     def test_delete_traversal_refused(self):
         self.server.put_tile("map", 0, 0, 0, b"png")
         for name in INVALID_NAMES:

@@ -201,7 +201,12 @@ class MapTileServer:
         Args:
             map_name (str): Name of the map layer to delete.
         """
-        rmtree(self._map_path(self.tiles_directory, map_name))
+        entry = os.path.join(self.tiles_directory, validate_map_name(map_name))
+        # A linked map is an alias: remove the link, never the tiles it points to
+        if os.path.islink(entry):
+            os.unlink(entry)
+        else:
+            rmtree(self._map_path(self.tiles_directory, map_name))
 
 
     def _map_path(self, directory: str, map_name: str, *parts: str) -> str:
