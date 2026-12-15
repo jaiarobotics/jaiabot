@@ -37,6 +37,10 @@ message SalinityDriver
     // How long the driver may go without publishing a reading before it reports itself
     // degraded; jaiabot_health has no separate watchdog for these sensors.
     optional int32 data_timeout_seconds = 90 [default = 60];
+
+    // How long reads must keep failing before the sensor is reported as not responding, so a
+    // dropped sample isn't.
+    optional int32 not_responding_after_seconds = 91 [default = 10];
 }
 
 message PressureDriver
