@@ -50,6 +50,11 @@ class CheckWebBundleTest(unittest.TestCase):
             '<script src="bundle.js" type="text/javascript"></script>',
             '<script src="bundle.js" type=""></script>',
             '<SCRIPT SRC="bundle.js" TYPE="Module"></SCRIPT>',
+            '<script src="bundle.js" type="text/ecmascript"></script>',
+            '<script src="bundle.js" type=" application/x-javascript "></script>',
+            '<script src="bundle.js" language="javascript"></script>',
+            '<script src="bundle.js" type="module" nomodule></script>',
+            '<template><script src="main.js"></script></template><script src="bundle.js"></script>',
         ]
         for index_html in pages:
             with self.subTest(index_html=index_html):
@@ -92,6 +97,12 @@ class CheckWebBundleTest(unittest.TestCase):
             '<script>const tag = \'<script src="bundle.js">\';</script>',
             '<div title=\'<script src="bundle.js">\'></div>',
             '<script src=""></script>',
+            '<template><script src="bundle.js"></script></template>',
+            '<template><template></template><script src="bundle.js"></script></template>',
+            '<noscript><script src="bundle.js"></script></noscript>',
+            '<script src="bundle.js" type="text/javascript; charset=utf-8"></script>',
+            '<script src="bundle.js" language="vbscript"></script>',
+            '<script src="bundle.js" nomodule></script>',
         ]
         for index_html in pages:
             with self.subTest(index_html=index_html):
