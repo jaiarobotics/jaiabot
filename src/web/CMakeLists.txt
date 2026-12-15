@@ -82,7 +82,7 @@ set(web_out_dir ${project_SHARE_DIR}/jaiabot/web)
 # the copy's time to the second, so an edit could look older than bundles built just before it
 set(webpack_config ${intermediate_web_dir}/webpack.config.js)
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js ${webpack_config} COPYONLY)
-set(check_web_bundle_script ${CMAKE_SOURCE_DIR}/cmake/CheckWebBundle.cmake)
+set(check_web_bundle ${PYTHON3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_web_bundle.py)
 
 set(jcc_jed_outputs
   ${web_out_dir}/jcc/client.js ${web_out_dir}/jcc/index.html
@@ -92,8 +92,8 @@ set(jcc_jed_outputs
 add_custom_command(OUTPUT ${jcc_jed_outputs}
   COMMAND npx webpack
   ARGS --mode production --env OUTPUT_DIR=${web_out_dir} --config-name jcc --config-name jed --stats errors-only
-  COMMAND ${CMAKE_COMMAND} -DBUNDLE=${web_out_dir}/jcc/client.js -P ${check_web_bundle_script}
-  COMMAND ${CMAKE_COMMAND} -DBUNDLE=${web_out_dir}/jed/script.js -P ${check_web_bundle_script}
+  COMMAND ${check_web_bundle} ${web_out_dir}/jcc/client.js
+  COMMAND ${check_web_bundle} ${web_out_dir}/jed/script.js
   COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${jcc_jed_outputs}
   WORKING_DIRECTORY ${intermediate_web_dir}/
   COMMENT "Building jcc and jed"

@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Runs `cmake/CheckWebBundle.cmake`, the check the web build makes on each bundle it writes."""
+"""Runs `src/web/check_web_bundle.py`, the check the web build makes on each bundle it writes."""
 
-import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO_DIR = Path(__file__).resolve().parents[3]
-CHECK_SCRIPT = REPO_DIR / "cmake" / "CheckWebBundle.cmake"
-CMAKE = os.environ.get("CMAKE_COMMAND", "cmake")
+CHECK_SCRIPT = REPO_DIR / "src" / "web" / "check_web_bundle.py"
 
 
 class CheckWebBundleTest(unittest.TestCase):
@@ -26,11 +25,11 @@ class CheckWebBundleTest(unittest.TestCase):
             (self.app_dir / "index.html").write_text(index_html)
 
     def check(self, *args):
-        return subprocess.run((CMAKE,) + args + ("-P", str(CHECK_SCRIPT)),
+        return subprocess.run((sys.executable, str(CHECK_SCRIPT)) + args,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     def check_bundle(self):
-        return self.check("-DBUNDLE={}".format(self.bundle))
+        return self.check(str(self.bundle))
 
     def assert_refused(self, result, message):
         self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -46,6 +45,11 @@ class CheckWebBundleTest(unittest.TestCase):
             "<script\n    defer='defer'\n    src='./bundle.js'></script>",
             '<!-- <script src="main.js"></script> --><script src="bundle.js"></script>',
             '<!-- one --><script src="bundle.js"></script><!-- two -->',
+            '<div title="<!--"></div><script src="bundle.js"></script>',
+            "<div title='-->'></div><script src=\"bundle.js\"></script>",
+            '<script src="bundle.js" type="text/javascript"></script>',
+            '<script src="bundle.js" type=""></script>',
+            '<SCRIPT SRC="bundle.js" TYPE="Module"></SCRIPT>',
         ]
         for index_html in pages:
             with self.subTest(index_html=index_html):
@@ -83,6 +87,11 @@ class CheckWebBundleTest(unittest.TestCase):
             '<!--\n<script src="bundle.js"></script>\n-->\n<script src="main.js"></script>',
             '<!-- one --><!-- <script src="bundle.js"></script> --><!-- two -->',
             '<script src="main.js"></script><!-- <script src="bundle.js"></script>',
+            '<script src="bundle.js" type="application/json"></script>',
+            '<script src="bundle.js" type="text/plain"></script>',
+            '<script>const tag = \'<script src="bundle.js">\';</script>',
+            '<div title=\'<script src="bundle.js">\'></div>',
+            '<script src=""></script>',
         ]
         for index_html in pages:
             with self.subTest(index_html=index_html):
@@ -91,7 +100,7 @@ class CheckWebBundleTest(unittest.TestCase):
                 self.assert_refused(self.check_bundle(), "does not load bundle.js")
 
     def test_refuses_to_run_without_a_bundle_path(self):
-        self.assert_refused(self.check(), "Usage:")
+        self.assert_refused(self.check(), "usage:")
 
 
 if __name__ == "__main__":

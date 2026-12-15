@@ -21,7 +21,7 @@ set(jdv_outputs ${jdv_client_outdir}/bundle.js ${jdv_client_outdir}/index.html)
 add_custom_command(OUTPUT ${jdv_outputs}
   COMMAND npx webpack
   ARGS --mode production --env OUTPUT_DIR=${web_out_dir} --config-name jdv --stats errors-only
-  COMMAND ${CMAKE_COMMAND} -DBUNDLE=${jdv_client_outdir}/bundle.js -P ${check_web_bundle_script}
+  COMMAND ${check_web_bundle} ${jdv_client_outdir}/bundle.js
   COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${jdv_outputs}
   WORKING_DIRECTORY ${intermediate_web_dir}/
   COMMENT "Building jdv"
