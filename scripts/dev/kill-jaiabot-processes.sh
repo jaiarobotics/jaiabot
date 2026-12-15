@@ -57,12 +57,22 @@ for process in ${ProcessArray[@]}; do
     fi
 done
 
+status=0
+
 for script in ${PythonScriptArray[@]}; do
-    # "sudo pkill -f" would match its own sudo, which has the script on its command line
-    if pids=$(pgrep -f $script); then
-        sudo kill $pids
-        echo "found and killed: $script"
+    # a Python interpreter, any options, then this script as a whole argument
+    pattern="^([^ ]*/)?python[^ /]*( -[^ ]*)* ([^ ]*/)?${script//./\\.}( |\$)"
+    # pkill would report a failed kill the same way as no match
+    if pids=$(pgrep -f "$pattern"); then
+        if sudo kill $pids; then
+            echo "found and killed: $script"
+        else
+            echo "  failed to kill: $script"
+            status=1
+        fi
     else
         echo "       not found: $script"
     fi
 done
+
+exit $status
