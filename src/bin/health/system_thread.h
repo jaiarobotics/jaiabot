@@ -20,6 +20,7 @@
 #include <goby/zeromq/application/multi_thread.h>
 #include <sqlite3.h>
 
+#include "jaiabot/health/helm_desired_data_check.h"
 #include "jaiabot/messages/arduino.pb.h"
 #include "jaiabot/messages/health.pb.h"
 #include "jaiabot/utils/wifi_chip_watchdog.h"
@@ -131,7 +132,7 @@ class HelmIVPStatusThread : public HealthMonitorThread<jaiabot::config::HelmIVPS
 
   private:
     jaiabot::protobuf::HelmIVPStatus status_;
-    bool helm_ivp_in_mission_{false};
+    jaiabot::health::HelmDesiredDataCheck desired_data_check_;
     goby::time::SteadyClock::time_point helm_ivp_state_last_updated_{std::chrono::seconds(0)};
     goby::time::SteadyClock::time_point helm_ivp_desired_last_updated_{std::chrono::seconds(0)};
     goby::time::SteadyClock::time_point helm_ivp_data_last_updated_{std::chrono::seconds(0)};

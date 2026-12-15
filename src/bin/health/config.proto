@@ -89,6 +89,8 @@ message HelmIVPStatusConfig
         unit_system: "si"
     };
     optional int32 time_out_helm_status = 10 [default = 20];
+    // after entering transit, before reporting ERROR__MOOS__HELMIVP_NO_DESIRED_DATA
+    optional int32 no_desired_data_grace_period_seconds = 11 [default = 5];
 }
 
 message MotorStatusConfig
