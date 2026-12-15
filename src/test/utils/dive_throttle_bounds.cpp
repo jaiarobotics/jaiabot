@@ -1,6 +1,7 @@
 #define BOOST_TEST_MODULE jaiabot_test_utils_dive_throttle_bounds
 #include <boost/test/included/unit_test.hpp>
 
+#include "PID/PID.h"
 #include "jaiabot/utils/dive_throttle_bounds.h"
 
 using jaiabot::protobuf::Bounds;
@@ -24,6 +25,44 @@ DiveThrottleBounds configured()
     bounds.merge(motor_throttles(-30, -50, 40));
     return bounds;
 }
+
+Bounds zero_net_buoyancy_throttle(int throttle)
+{
+    Bounds bounds;
+    bounds.mutable_motor()->set_throttle_zero_net_buoyancy(throttle);
+    return bounds;
+}
+
+// The depth PID as jaiabot_pid_control sets it up, with proportional gain only
+struct DepthPid
+{
+    float depth{0};
+    float target_depth{0};
+    float output{0};
+    Pid pid{&depth, &output, &target_depth, 10, 0, 0};
+    DiveThrottleBounds bounds{configured()};
+
+    DepthPid()
+    {
+        pid.set_auto();
+        pid.set_direction(E_PID_REVERSE);
+        bounds.limit_depth_pid(pid);
+    }
+
+    void update_bounds(const Bounds& update)
+    {
+        bounds.merge(update);
+        bounds.limit_depth_pid(pid);
+    }
+
+    float motor_throttle(float at_depth, float to_depth)
+    {
+        depth = at_depth;
+        target_depth = to_depth;
+        pid.compute();
+        return bounds.motor_throttle(output);
+    }
+};
 } // namespace
 
 BOOST_AUTO_TEST_CASE(UnsetThrottlesUseDefaults)
@@ -76,4 +115,60 @@ BOOST_AUTO_TEST_CASE(UpdateOfOtherBoundsKeepsThrottles)
     BOOST_CHECK_EQUAL(bounds.throttle_zero_net_buoyancy(), -30);
     BOOST_CHECK_EQUAL(bounds.throttle_dive(), -50);
     BOOST_CHECK_EQUAL(bounds.throttle_ascent(), 40);
+}
+
+BOOST_FIXTURE_TEST_CASE(DepthPidHoldsDepthWithTheZeroNetBuoyancyThrottle, DepthPid)
+{
+    BOOST_CHECK_EQUAL(motor_throttle(2, 2), -30);
+    BOOST_CHECK_EQUAL(motor_throttle(2, 3), -40);
+    BOOST_CHECK_EQUAL(motor_throttle(6, 2), 0);
+}
+
+BOOST_FIXTURE_TEST_CASE(DepthPidThrottleFollowsAnUpdate, DepthPid)
+{
+    update_bounds(zero_net_buoyancy_throttle(-10));
+
+    BOOST_CHECK_EQUAL(motor_throttle(2, 2), -10);
+    BOOST_CHECK_EQUAL(motor_throttle(2, 3), -20);
+    BOOST_CHECK_EQUAL(motor_throttle(6, 2), 0);
+}
+
+BOOST_FIXTURE_TEST_CASE(ZeroNetBuoyancyThrottleThatLeavesNoDepthPidRangeIsRefused, DepthPid)
+{
+    update_bounds(motor_throttles(100, -60, 30));
+
+    BOOST_CHECK_EQUAL(bounds.throttle_zero_net_buoyancy(), -30);
+    BOOST_CHECK_EQUAL(bounds.throttle_dive(), -60);
+    BOOST_CHECK_EQUAL(bounds.throttle_ascent(), 30);
+    BOOST_CHECK_EQUAL(motor_throttle(2, 3), -40);
+    BOOST_CHECK_EQUAL(motor_throttle(6, 2), 0);
+}
+
+BOOST_FIXTURE_TEST_CASE(DepthPidNeverDrivesForwardAfterAnUpdate, DepthPid)
+{
+    for (int throttle = -100; throttle <= 100; ++throttle)
+    {
+        update_bounds(zero_net_buoyancy_throttle(throttle));
+
+        BOOST_CHECK_LE(motor_throttle(6, 2), 0);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(MergeReportsARefusedZeroNetBuoyancyThrottle)
+{
+    DiveThrottleBounds bounds;
+
+    BOOST_CHECK(bounds.merge(zero_net_buoyancy_throttle(99)));
+    BOOST_CHECK_EQUAL(bounds.throttle_zero_net_buoyancy(), 99);
+
+    BOOST_CHECK(!bounds.merge(zero_net_buoyancy_throttle(100)));
+    BOOST_CHECK_EQUAL(bounds.throttle_zero_net_buoyancy(), 99);
+}
+
+BOOST_AUTO_TEST_CASE(RefusedZeroNetBuoyancyThrottleLeavesTheDefault)
+{
+    DiveThrottleBounds bounds;
+
+    BOOST_CHECK(!bounds.merge(zero_net_buoyancy_throttle(100)));
+    BOOST_CHECK_EQUAL(bounds.throttle_zero_net_buoyancy(), -35);
 }
