@@ -1,0 +1,2 @@
+add_executable(jaiabot_test_health_helm_desired_data_check helm_desired_data_check.cpp)
+add_test(NAME jaiabot_test_health_helm_desired_data_check COMMAND jaiabot_test_health_helm_desired_data_check)
