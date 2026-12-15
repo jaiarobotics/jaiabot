@@ -191,10 +191,18 @@ Each instantiation:
 
 * symlinks `build/<arch>/include/{nanopb,jaiabot}` into the sketch dir (so the Makefile sees the
   `.pb.h` files CMake generated for the rest of the project),
+* keeps the system nanopb headers (`/usr/include/nanopb`) off the include path, so every file is
+  compiled against the vendored 0.4.1 runtime's `pb.h`. The two versions lay out `pb_msgdesc_t`
+  differently, and mixing them produces firmware that can't encode or decode messages. A
+  `_Static_assert` in `main.c` fails the build if that ever happens. The result is byte-identical
+  to the standalone build in §5a,
 * depends on the `jaiabot_messages_c` target, so nanopb sources are always current,
 * builds into `build/<arch>/share/jaiabot/stm32/bio_payload/<nickname>/`,
 * generates `upload.sh` there — and for the `uart` nickname, **overwrites it with a copy of
   [deploy-bio-payload.sh](deploy-bio-payload.sh)** and drops `stm32flash-0.7.tar.gz` alongside it.
+
+The firmware is rebuilt only when a source file changes, so after changing compiler flags or
+include paths, delete `build/<arch>/share/jaiabot/stm32/bio_payload/` to force a clean build.
 
 Useful targets:
 
@@ -207,7 +215,8 @@ cmake --build build/amd64 --target stm32_upload_bio_payload_stlink   # builds, t
 
 ## 6. Deploy
 
-Three routes. **Route A is the normal one for development.**
+Three routes. **Route A is the normal one for development.** Bots that install the Debian
+packages are flashed automatically; see [Package install](#package-install).
 
 ### The bootloader constraint (read this once)
 
@@ -281,23 +290,35 @@ upload script, because flashing takes the payload board offline. Finish the job 
 
 ```bash
 ssh jaia@172.20.11.102
-cd ~/jaiabot/build/<distro>-<version>-arm64/share/jaiabot/stm32/bio_payload/uart
-bash upload.sh
+bash ~/jaiabot/build/<distro>-<version>-arm64/share/jaiabot/stm32/bio_payload/uart/upload.sh
 ```
 
-> **`cd` into that directory first.** `upload.sh` here is a copy of
-> [deploy-bio-payload.sh](deploy-bio-payload.sh), which refers to `bio_payload.elf` and
-> `stm32flash-0.7.tar.gz` by relative path. Running it as `bash <full/path>/upload.sh` from
-> `$HOME` will fail.
-
-The on-bot script does the same dance as Route A, plus two extra steps: it runs
-`arm-none-eabi-objcopy` on the ELF locally (so it `apt install`s `gcc-arm-none-eabi` and
-`binutils-arm-none-eabi` on the Pi), and on success it saves
-`bio_payload_uploaded.{bin,elf}` next to the originals as a record of what is actually on the
-board.
+`upload.sh` here is a copy of [deploy-bio-payload.sh](deploy-bio-payload.sh). It flashes the
+`bio_payload.bin` next to it, from any working directory, the same way as Route A. It uses the
+system `stm32flash` if one is installed (the `jaiabot-stm32` package depends on it), and
+otherwise builds one from the bundled tarball. Pass `--if-changed` to skip the flash when this
+firmware is already on the board.
 
 If you installed the Debian package rather than deploying a build tree, the same script lives at
 `/usr/share/jaiabot/stm32/bio_payload/uart/upload.sh`.
+
+### Package install
+
+On a bot whose `bot_type` is `bio`, the `jaiabot-embedded` postinst runs
+`/usr/share/jaiabot/stm32/bio_payload/uart/upload.sh --if-changed` right after flashing the
+Arduino. The Arduino is reflashed on every install, but the payload board is flashed only when
+the packaged `bio_payload.bin` differs from the last image flashed. That image's SHA-256 is
+recorded in `/var/lib/jaiabot/stm32/bio_payload.sha256` by both this script and Route A, so a
+package install puts the released firmware back over a development flash. The first install
+with this behavior always flashes, because no record exists yet.
+
+* **Skipped** when `/dev/bio-payload` doesn't exist or systemd isn't running (e.g. when the
+  packages are installed into a rootfs image).
+* **A failed flash doesn't fail the install.** The postinst prints a warning and carries on.
+  No record is written, so the next install tries again. You can also run `upload.sh` by hand.
+* **The board must already run firmware that accepts `ENTER_BOOTLOADER_MODE`** (2.8.0 or later).
+  Older firmware ignores the command, the flash fails without touching the board, and the first
+  update has to be done with Route C.
 
 ### Route C — ST-Link / SWD (bench work and recovery)
 
@@ -344,7 +365,8 @@ verbose), and that no driver reported a failed initialization.
 | `jaiabot_sensors is not running` from the deploy script | The service relays `ENTER_BOOTLOADER_MODE`. `sudo systemctl start jaiabot_sensors`, wait for it to come up, retry. |
 | `stm32flash` can't open the port / no response | Check `ls -l /dev/bio-payload` (udev symlink), that nothing else holds the port, and re-run — the USB re-authorize cycle plus bootloader entry sometimes needs a second attempt. |
 | Flash failed, board now unresponsive | Expected intermediate state: page 0 was erased, so the board is in the bootloader. Re-run the deploy. If that fails, use Route C (ST-Link). |
-| `bio_payload.elf: No such file` when running `upload.sh` on the bot | You didn't `cd` into the `.../bio_payload/uart/` directory first. |
+| `bio_payload.bin not found` when running `upload.sh` on the bot | The build or package predates the `.bin` being installed alongside the hex; rebuild or reinstall. |
+| Package install printed `WARNING: Flashing the BIO payload board failed` | See the rows above; then `sudo /usr/share/jaiabot/stm32/bio_payload/uart/upload.sh`. Pre-2.8.0 firmware can only be updated with Route C. |
 | Linux app and firmware disagree (decode failures, `Failed to decode message from MCU`) | A proto changed on one side only. Rebuild both: `./build.sh` **and** the STM32 firmware, and redeploy both. |
 | CMake says "Did not find arm-none-eabi-gcc, so not building STM32 firmware" | Toolchain missing at configure time; install it and re-run CMake (a fresh `./build.sh` reconfigures). |
 
@@ -357,5 +379,5 @@ verbose), and that no driver reported a failed initialization.
 | [build-bio-payload-package.sh](build-bio-payload-package.sh) | Standalone firmware build: toolchain check, change detection, nanopb generation, `make`, size report |
 | [fetch-drivers.sh](fetch-drivers.sh) | Downloads the pinned STM32L4 HAL + CMSIS trees into `src/stm32/Drivers/` |
 | [remote-deploy-bio-payload.sh](remote-deploy-bio-payload.sh) | Build locally, flash one or more bots over SSH (Route A) |
-| [deploy-bio-payload.sh](deploy-bio-payload.sh) | Runs on the bot; installed/copied as `.../bio_payload/uart/upload.sh` (Route B) |
+| [deploy-bio-payload.sh](deploy-bio-payload.sh) | Runs on the bot; installed/copied as `.../bio_payload/uart/upload.sh` (Route B, package install) |
 | `stm32flash-0.7.tar.gz` | Vendored [stm32flash](https://sourceforge.net/projects/stm32flash/) source, compiled on the target |

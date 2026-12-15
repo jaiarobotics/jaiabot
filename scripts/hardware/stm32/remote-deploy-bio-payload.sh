@@ -193,6 +193,12 @@ fi
 cp bio_payload.bin bio_payload_uploaded.bin
 echo "   saved bio_payload_uploaded.bin for reference"
 
+# what the package's upload.sh --if-changed compares against, so a package install restores
+# the released firmware over this one
+FLASHED_RECORD=/var/lib/jaiabot/stm32/bio_payload.sha256
+sudo mkdir -p "$(dirname "${FLASHED_RECORD}")"
+sha256sum bio_payload.bin | awk '{print $1}' | sudo tee "${FLASHED_RECORD}" >/dev/null
+
 echo "   resetting board"
 reset_board
 
