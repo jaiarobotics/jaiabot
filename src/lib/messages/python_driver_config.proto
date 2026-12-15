@@ -62,6 +62,10 @@ message PressureDriver
     // How long the driver may go without publishing a reading before it reports itself
     // degraded; jaiabot_health has no separate watchdog for these sensors.
     optional int32 data_timeout_seconds = 90 [default = 60];
+
+    // How long reads must keep failing before the sensor is reported as not responding, so a
+    // dropped sample isn't.
+    optional int32 not_responding_after_seconds = 91 [default = 10];
 }
 
 // jaiabot_pressure_inject.py publishes readings straight onto pressure_temperature, bypassing
@@ -102,6 +106,10 @@ message IMUDriver
     // Simulated sea state, used only when simulate: true and no simulator is publishing.
     optional double simulated_wave_height = 20 [default = 1];
     optional double simulated_wave_period = 21 [default = 5];
+
+    // How long the IMU must go without a good reading before it is reported as not responding,
+    // so a dropped sample isn't.
+    optional int32 not_responding_after_seconds = 91 [default = 10];
 }
 
 message PamDriver
