@@ -23,7 +23,11 @@ function GPSData(props: SensorProps) {
     const gps = props.botSensors.getGPS();
 
     return (
-        <DetailsAccordion name={BotAccordionNames.GPS} title="GPS" expanded={props.expanded}>
+        <DetailsAccordion
+            botAccordionName={BotAccordionNames.GPS}
+            title="GPS"
+            expanded={props.expanded}
+        >
             <table>
                 <tbody>
                     <tr>
@@ -60,7 +64,11 @@ function IMUData(props: SensorProps) {
     const imu = props.botSensors.getIMU();
 
     return (
-        <DetailsAccordion name={BotAccordionNames.IMU} title="IMU" expanded={props.expanded}>
+        <DetailsAccordion
+            botAccordionName={BotAccordionNames.IMU}
+            title="IMU"
+            expanded={props.expanded}
+        >
             <table>
                 <tbody>
                     <tr>
@@ -83,7 +91,11 @@ function IMUData(props: SensorProps) {
 
 function SensorData(props: SensorProps) {
     return (
-        <DetailsAccordion name={BotAccordionNames.SENSOR} title="Sensors" expanded={props.expanded}>
+        <DetailsAccordion
+            botAccordionName={BotAccordionNames.SENSOR}
+            title="Sensors"
+            expanded={props.expanded}
+        >
             <table>
                 <tbody>
                     <tr>
@@ -120,7 +132,7 @@ export default function BotData(props: Props) {
 
     return (
         <DetailsAccordion
-            name={BotAccordionNames.DATA}
+            botAccordionName={BotAccordionNames.DATA}
             title="Data"
             expanded={accordionStates.data}
         >

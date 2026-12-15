@@ -24,7 +24,7 @@ export default function BotCommands(props: Props) {
 
     return (
         <DetailsAccordion
-            name={BotAccordionNames.COMMANDS}
+            botAccordionName={BotAccordionNames.COMMANDS}
             title="Commands"
             expanded={jaiaContext.botAccordionStates.commands}
         >
@@ -35,7 +35,7 @@ export default function BotCommands(props: Props) {
                 <NextTaskButton bot={bot} />
             </div>
             <DetailsAccordion
-                name={BotAccordionNames.ADVANCED_COMMANDS}
+                botAccordionName={BotAccordionNames.ADVANCED_COMMANDS}
                 title="Advanced Commands"
                 expanded={jaiaContext.botAccordionStates.advancedCommands}
                 detailsClassName="accordion-details-buttons advanced-commands"

@@ -84,7 +84,7 @@ export default function BotDetails() {
                     <QuickLook bot={bot} hub={hub} />
                     <BotCommands bot={bot} />
                     <DetailsAccordion
-                        name={BotAccordionNames.HEALTH}
+                        botAccordionName={BotAccordionNames.HEALTH}
                         title="Health"
                         expanded={jaiaContext.botAccordionStates.health}
                     >
