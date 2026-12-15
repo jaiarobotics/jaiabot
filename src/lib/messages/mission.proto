@@ -94,7 +94,8 @@ message Speeds
             max: 3,
             precision: 0,
             units { base_dimensions: "LT^-1" }
-        }
+        },
+        (jaia.field).rest_api.presence = GUARANTEED
     ];
     optional uint32 stationkeep_outer = 2 [
         default = 1,
@@ -103,7 +104,8 @@ message Speeds
             max: 3,
             precision: 0,
             units { base_dimensions: "LT^-1" }
-        }
+        },
+        (jaia.field).rest_api.presence = GUARANTEED
     ];
 }
 
@@ -120,7 +122,8 @@ message BottomDepthSafetyParams
             max: 360
             precision: 0
             units { derived_dimensions: "plane_angle" system: "angle::degree" }
-        }
+        },
+        (jaia.field).rest_api.presence = GUARANTEED
     ];
 
     required int32 constant_heading_time = 2 [
@@ -130,7 +133,8 @@ message BottomDepthSafetyParams
             max: 360
             precision: 0
             units { base_dimensions: "T" }
-        }
+        },
+        (jaia.field).rest_api.presence = GUARANTEED
     ];
 
     required uint32 constant_heading_speed = 3 [
@@ -140,7 +144,8 @@ message BottomDepthSafetyParams
             max: 3,
             precision: 0,
             units { base_dimensions: "LT^-1" }
-        }
+        },
+        (jaia.field).rest_api.presence = GUARANTEED
     ];
 
     required double safety_depth = 4 [
@@ -150,7 +155,8 @@ message BottomDepthSafetyParams
             max: 10,
             precision: 1,
             units { base_dimensions: "L" }
-        }
+        },
+        (jaia.field).rest_api.presence = GUARANTEED
     ];
 }
 
@@ -443,18 +449,18 @@ message MissionPlan
         // Start of this segment (inclusive). End is inferred from the
         // next segment's start_goal_index, or the total goal count for
         // the last segment.
-        required uint32 start_goal_index = 2
-            [(dccl.field) = { min: 0, max: 79 }];
+        required uint32 start_goal_index = 2 [
+            (dccl.field) = { min: 0, max: 79 },
+            (jaia.field).rest_api.presence = GUARANTEED
+        ];
 
         // Global goal indices marking the start of each survey lane within
         // this segment.
-        repeated uint32 lane_start_goal_indices = 6
-            [(dccl.field) = { max_repeat: 7, min: 1, max: 80 }];
+        repeated uint32 lane_start_goal_indices = 6 [
+            (dccl.field) = { max_repeat: 7, min: 1, max: 80 },
+            (jaia.field).rest_api.presence = GUARANTEED
+        ];
 
-        // Per-segment transit speed override (m/s). A segment that omits this
-        // keeps the speed already in effect: the previous segment's value, or
-        // MissionPlan.speeds.transit when the mission is received and at the
-        // start of each repeat.
         optional uint32 speed = 4 [
             default = 2,
             (dccl.field) = {
@@ -462,14 +468,18 @@ message MissionPlan
                 max: 3,
                 precision: 0,
                 units { base_dimensions: "LT^-1" }
+            },
+            (jaia.field).rest_api = {
+                presence: GUARANTEED,
+                doc: "Transit speed for this segment in m/s. If not set, the speed already in effect is kept: the previous segment's, or the mission plan's speeds.transit, which applies when the bot receives the plan and at the start of each repeat."
             }
         ];
 
-        // Per-segment safety return parameters. A segment that omits this keeps
-        // the params already in effect rather than clearing them, so it inherits
-        // the previous segment's. MissionPlan.bottom_depth_safety_params is
-        // applied when the mission is received and at the start of each repeat.
-        optional BottomDepthSafetyParams bottom_depth_safety_params = 5;
+        optional BottomDepthSafetyParams bottom_depth_safety_params = 5
+            [(jaia.field).rest_api = {
+                presence: GUARANTEED,
+                doc: "Safety return settings for this segment. If not set, the settings already in effect are kept rather than cleared: the previous segment's, or the mission plan's bottom_depth_safety_params, which apply when the bot receives the plan and at the start of each repeat."
+            }];
     }
 
     // Segments in mission execution order. Non-overlapping goal index
