@@ -138,12 +138,24 @@ class TestTSYS01Driver(unittest.TestCase):
         self.step(app)
         self.assert_healthy(app)
 
+    def test_failures_shorter_than_ten_seconds_are_not_reported(self):
+        app = self.make_app()
+        self.assert_publishes(app)
+        self.bus.missing = True
+        with self.assertLogs('jaiabot_driver_tsys01', 'WARNING'):
+            for _ in range(50):
+                self.step(app)
+            self.assert_healthy(app)
+            self.bus.missing = False
+            self.assert_publishes(app)
+        self.assert_healthy(app)
+
     def test_sustained_failure_reported_then_cleared(self):
         app = self.make_app()
         self.assert_publishes(app)
         self.bus.missing = True
         with self.assertLogs('jaiabot_driver_tsys01', 'WARNING') as logs:
-            for _ in range(19):
+            for _ in range(99):
                 self.step(app)
             self.assert_healthy(app)
             self.step(app)
@@ -153,13 +165,25 @@ class TestTSYS01Driver(unittest.TestCase):
             self.assert_publishes(app)
         self.assert_healthy(app)
         self.assertEqual(sum('not responding' in line for line in logs.output), 1)
-        self.assertIn('answered again after 21 failed read(s)', logs.output[-1])
-        self.assertIn('21 I2C errors', logs.output[-1])
+        self.assertIn('answered again after 101 failed read(s)', logs.output[-1])
+        self.assertIn('101 I2C errors', logs.output[-1])
+
+    def test_limit_set_in_config(self):
+        app = self.make_app(not_responding_after_seconds=3)
+        self.assert_publishes(app)
+        self.bus.missing = True
+        with self.assertLogs('jaiabot_driver_tsys01', 'WARNING'):
+            for _ in range(29):
+                self.step(app)
+            self.assert_healthy(app)
+            self.step(app)
+            self.step(app)
+            self.assert_not_responding(app)
 
     def test_sensor_missing_at_start_up(self):
         app = self.make_app()
         self.bus.missing = True
-        for _ in range(30):
+        for _ in range(101):
             self.assertEqual(self.step(app), [])
         self.assert_not_responding(app)
         self.bus.missing = False

@@ -12,3 +12,6 @@ add_test(NAME jaiabot_test_utils_seafloor_depth COMMAND jaiabot_test_utils_seafl
 
 add_executable(jaiabot_test_utils_wifi_chip_watchdog wifi_chip_watchdog.cpp)
 add_test(NAME jaiabot_test_utils_wifi_chip_watchdog COMMAND jaiabot_test_utils_wifi_chip_watchdog)
+
+add_executable(jaiabot_test_utils_spike_filter spike_filter.cpp)
+add_test(NAME jaiabot_test_utils_spike_filter COMMAND jaiabot_test_utils_spike_filter)

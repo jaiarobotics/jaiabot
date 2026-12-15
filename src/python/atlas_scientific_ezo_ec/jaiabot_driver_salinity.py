@@ -59,7 +59,7 @@ class JaiabotDriverSalinity(SingleThreadApplication):
         super().__init__(loop_frequency_hertz=self.cfg.sample_frequency)
         goby.glog.install()
 
-        self._responding = True
+        self._failing_since = None
         self._last_published = goby.time.now()
         self._failed_reads = 0
         # since start-up, so the log shows the error rate and not just the first error
@@ -77,16 +77,16 @@ class JaiabotDriverSalinity(SingleThreadApplication):
         except Exception as e:
             self._i2c_errors += 1
             self._failed_reads += 1
-            if self._responding:
+            if self._failing_since is None:
                 log.warning(f'sensor not responding: {e}')
-            self._responding = False
+                self._failing_since = goby.time.now()
             return
 
-        if not self._responding:
+        if self._failing_since is not None:
             log.warning(f'sensor answered again after {self._failed_reads} failed read(s); '
                         f'{self._i2c_errors} I2C errors since start-up')
             self._failed_reads = 0
-        self._responding = True
+            self._failing_since = None
         if data is None:  # no new reading yet, which is normal between conversions
             return
 
@@ -98,9 +98,12 @@ class JaiabotDriverSalinity(SingleThreadApplication):
         from goby.middleware.protobuf import coroner_pb2
         from jaiabot.messages import health_pb2
 
+        now = goby.time.now()
+        not_responding = self._failing_since is not None and \
+            now - self._failing_since >= self.cfg.not_responding_after_seconds
         # reading without error but publishing nothing looks healthy from the outside
-        stale = goby.time.now() - self._last_published > self.cfg.data_timeout_seconds
-        if not self._responding or stale:
+        stale = now - self._last_published > self.cfg.data_timeout_seconds
+        if not_responding or stale:
             health.state = coroner_pb2.HEALTH__DEGRADED
             health.Extensions[health_pb2.jaiabot_thread].warning.append(
                 health_pb2.WARNING__NOT_RESPONDING__JAIABOT_ATLAS_SCIENTIFIC_EZO_EC_DRIVER)
