@@ -2,3 +2,4 @@
 /etc/profile.d/jaia.sh
 /etc/jaiabot/ssh/*
 usr/share/jaiabot/init/*
+usr/lib/systemd/network/*

@@ -1,0 +1,6 @@
+# The AOS SCARI PAM recorder's USB IDs (0000:0001) and MAC are placeholders, so match its vendor and product names
+[Match]
+Property=ID_VENDOR=AOS ID_MODEL=SCARI2
+
+[Link]
+Name=scari0

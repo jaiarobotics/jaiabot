@@ -1,0 +1,12 @@
+[Match]
+Name=scari0
+
+[Link]
+# Usually unplugged at boot
+RequiredForOnline=no
+
+[Network]
+# The recorder is 192.168.7.1
+Address=192.168.7.2/24
+LinkLocalAddressing=no
+IPv6AcceptRA=no

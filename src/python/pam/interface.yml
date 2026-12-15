@@ -14,3 +14,9 @@ interprocess:
     - group: jaiabot::groups::pam
       scheme: PROTOBUF
       type: jaiabot.protobuf.PamCommand
+    - group: goby::middleware::frontseat::groups::node_status
+      scheme: PROTOBUF
+      type: goby.middleware.frontseat.protobuf.NodeStatus
+    - group: jaiabot::groups::mission_report
+      scheme: PROTOBUF
+      type: jaiabot.protobuf.MissionReport

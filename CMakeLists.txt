@@ -113,6 +113,7 @@ endif()
 
 option(build_web "Build web ui code (requires npm)" ON)
 option(build_jdv "Build jdv ui code (requires npm)" ON)
+option(build_udp_to_shm "Fetch and build AOS's udp_to_shm for AOS PAM bots (requires network access)" ON)
 option(build_python_venv "Build the Python venv used by the dev/sim scripts (requires python3-venv)" ON)
 
 
@@ -219,6 +220,11 @@ option(install_profile "Install /etc/profile.d script providing the jaia environ
 option(install_ssh_authorized_keys "Install SSH authorized keys to /etc/jaiabot/ssh" ON)
 if(install_ssh_authorized_keys)
   install(DIRECTORY ${CMAKE_SOURCE_DIR}/config/ssh DESTINATION /etc/jaiabot)
+endif()
+
+option(install_systemd_network "Install systemd-networkd files naming and addressing the AOS PAM recorder's network link" ON)
+if(install_systemd_network)
+  install(DIRECTORY ${CMAKE_SOURCE_DIR}/config/systemd/network DESTINATION /usr/lib/systemd)
 endif()
 
 # for use by Docker build install

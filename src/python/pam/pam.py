@@ -1,13 +1,17 @@
 import glob
 import logging
 import os
+import re
 import serial
+import socket
 import termios
 import time
 
 from datetime import datetime
 from enum import Enum
 from threading import Lock
+
+from pam_audio import AudioRecorder, AudioStream
 
 logging.basicConfig(format='%(asctime)s %(levelname)10s %(message)s')
 log = logging.getLogger('pam')
@@ -54,6 +58,7 @@ class EarCommands(Enum):
 class PamStackType(Enum):
     LEGACY = 'Legacy ($REC)'
     EP = 'EP ($EAR)'
+    AOS = 'AOS ($PCFG)'
 
 # Edge Processing (EP) recorders enumerate two USB serial ports named
 # DBV_EAR_STREAM and DBV_EAR_CMD, and take $EAR,KEY[,VALUE] commands on the CMD
@@ -108,16 +113,31 @@ def detect_pam_stack_type(connection_type) -> PamStackType | None:
 
     return None
 
+def parse_version(text) -> dict:
+    """firmware_version and board_serial from the AOS recorder's undocumented `version`
+    reply, e.g. 'scari_usb: built from d728b8f (20261130T1836Z) (333 h ago)' and
+    'scari: serial number 2CCA0769 4D06B437'. Whatever isn't recognised is left out."""
+    version = {}
+    if built := re.search(r'built from (\S+) \((\S+)\)', text):
+        version['firmware_version'] = f'{built[1]} {built[2]}'
+    if serial_number := re.search(r'serial number ([0-9A-Fa-f ]+?)\s*$', text, re.MULTILINE):
+        version['board_serial'] = serial_number[1]
+    return version
+
+
+def nmea_checksum(body) -> str:
+    checksum = 0
+    for c in body.encode('utf-8'):
+        checksum ^= c
+    return f"{checksum:02X}"
+
 def gpzda(with_checksum) -> str:
     """$GPZDA time message. EP recorders get the NMEA checksum, as in the EP user
     guide example; legacy recorders have always been sent a bare '*'."""
     body = datetime.utcnow().strftime("GPZDA,%H%M%S.00,%d,%m,%Y,00,00")
     if not with_checksum:
         return f"${body}*"
-    checksum = 0
-    for c in body.encode('utf-8'):
-        checksum ^= c
-    return f"${body}*{checksum:02X}"
+    return f"${body}*{nmea_checksum(body)}"
 
 class PamCommon:
     """Behavior shared by both PAM stack types. Use LegacyPam or EpPam, chosen
@@ -368,6 +388,150 @@ class EpPam(PamCommon):
             # e.g. a $RSP with no value; don't keep reporting the previous state
             self.pam_state = None
             log.warning(f"Error trying to get status! {error}")
+
+class AosPam:
+    """AOS SCARI recorder: commands as UDP lines over its USB network link. Each
+    $PCFG sets the whole configuration and is echoed back once acted upon, and a
+    repeated one changes nothing, so resending it also checks the recorder is there."""
+    PAM_STACK_TYPE = PamStackType.AOS
+
+    def __init__(self, aos_cfg, position=lambda: None, mission=lambda: None):
+        log.info(f'Device: {self.PAM_STACK_TYPE.value}')
+
+        self.address = aos_cfg.address
+        self.command_port = aos_cfg.command_port
+        self.sample_rate = aos_cfg.sample_rate
+        self.sd_backup = aos_cfg.sd_backup
+        self.stream_timeout_sec = aos_cfg.stream_timeout_sec
+        self.console_port = aos_cfg.console_port
+        self.version = None
+
+        self.is_setup = False
+        self.pam_state = None
+        self.recording = False
+        self.sock = None
+        self._lock = Lock()
+        self._state_read_at = None
+        self._acknowledged = True
+
+        self.audio = AudioRecorder(aos_cfg.audio_dir, aos_cfg.bot_id, aos_cfg.fleet_id,
+                                   aos_cfg.audio_file_duration_sec,
+                                   aos_cfg.audio_min_free_gb * 1e9, position, mission,
+                                   lambda: self.version)
+        self.recording = self.audio.recording
+        self.stream = AudioStream(aos_cfg.shm_name, self.audio)
+        self.stream.start()
+
+    def streaming(self) -> bool:
+        return self.stream.receiving(self.stream_timeout_sec)
+
+    def status(self) -> dict:
+        return {**self.audio.status(), 'streaming': self.streaming(), **(self.version or {})}
+
+    def close(self) -> None:
+        self.stream.stop()
+
+    def setup(self) -> None:
+        if not self.is_setup:
+            self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self.is_setup = True
+
+    def pcfg(self, recording) -> str:
+        # The stream to the bot stays on so the audio writer and the health checks always see it
+        flags = ['usb'] + (['rec'] if recording and self.sd_backup else [])
+        body = 'PCFG,' + ','.join([str(self.sample_rate)] + flags)
+        return f"${body}*{nmea_checksum(body)}"
+
+    def sendCMD(self, line, expect_echo=False) -> bool | None:
+        """Send one command line. With expect_echo, True once the recorder echoes it back,
+        False if it doesn't in time. None if the recorder can't be reached at all."""
+        with self._lock:
+            try:
+                self.sock.sendto(f"{line}\n".encode('utf-8'), (self.address, self.command_port))
+                if not expect_echo:
+                    return True
+                deadline = time.monotonic() + REPLY_TIMEOUT_SEC
+                while (remaining := deadline - time.monotonic()) > 0:
+                    self.sock.settimeout(remaining)
+                    try:
+                        data, (sender, _) = self.sock.recvfrom(4096)
+                    except socket.timeout:
+                        break
+                    if sender != self.address:
+                        continue
+                    for reply in data.decode('utf-8', errors='replace').splitlines():
+                        log.debug(reply)
+                        if reply.strip() == line:
+                            return True
+            except OSError as error:
+                # e.g. scari0 isn't up yet because the recorder isn't connected
+                log.debug(f'Could not reach AOS recorder at {self.address}: {error}')
+                return None
+
+        return False
+
+    def readVersion(self) -> dict:
+        """Asks the recorder's console for its firmware version and serial number."""
+        replies = []
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            try:
+                sock.sendto(b"version\n", (self.address, self.console_port))
+                deadline = time.monotonic() + REPLY_TIMEOUT_SEC
+                while (remaining := deadline - time.monotonic()) > 0:
+                    sock.settimeout(remaining)
+                    data, (sender, _) = sock.recvfrom(4096)
+                    if sender == self.address:
+                        replies.append(data.decode('utf-8', errors='replace'))
+                        version = parse_version(''.join(replies))
+                        if len(version) == 2:
+                            return version
+            except (OSError, socket.timeout) as error:
+                log.debug(f'No version reply from the AOS recorder: {error}')
+        return parse_version(''.join(replies))
+
+    def getStatus(self) -> None:
+        self.setup()
+        self._state_read_at = time.monotonic()
+        line = self.pcfg(self.recording)
+        # Sent with every check, so a recorder connected after startup still gets the time
+        acknowledged = (self.sendCMD(gpzda(with_checksum=True)) is not None
+                        and bool(self.sendCMD(line, expect_echo=True)))
+        if acknowledged:
+            self.pam_state = PamState.RUNNING.value if self.recording else PamState.READY.value
+            # Asked again after every reconnect, as the recorder may have been reflashed
+            if self.version is None:
+                self.version = self.readVersion()
+                if self.version:
+                    log.info(f'AOS recorder {self.version}')
+                else:
+                    log.warning('Could not read the AOS recorder firmware version')
+        else:
+            self.pam_state = None
+            self.version = None
+
+        if acknowledged != self._acknowledged:
+            self._acknowledged = acknowledged
+            if acknowledged:
+                log.info(f'AOS recorder at {self.address} acknowledged {line}')
+            else:
+                log.warning(f'No echo of {line} from the AOS recorder at {self.address}')
+
+    def getState(self) -> int | None:
+        if (not self.is_setup or self._state_read_at is None
+                or time.monotonic() - self._state_read_at >= STATE_REFRESH_SEC):
+            self.getStatus()
+        return self.pam_state
+
+    def startDevice(self) -> None:
+        self._setRecording(True)
+
+    def stopDevice(self) -> None:
+        self._setRecording(False)
+
+    def _setRecording(self, recording) -> None:
+        self.recording = recording
+        self.audio.set_recording(recording)
+        self.getStatus()
 
 class PamSimulator:
     def __init__(self):

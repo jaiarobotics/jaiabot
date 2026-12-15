@@ -8,6 +8,10 @@ add_subdirectory(lib)
 add_subdirectory(bin)
 add_subdirectory(python)
 
+if(build_udp_to_shm)
+  add_subdirectory(thirdparty/udp_to_shm)
+endif()
+
 if(build_doc)
   find_package(Doxygen REQUIRED dot)
   add_subdirectory(doc)
