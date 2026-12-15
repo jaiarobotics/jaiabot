@@ -173,6 +173,8 @@ def generate_response_section(action: str):
 
     field = jaiabot.messages.rest_api_pb2.APIResponse.DESCRIPTOR.fields_by_name[action]
     section.content += field.GetOptions().Extensions[jaiabot.messages.option_extensions_pb2.field].rest_api.doc
+    if field.type == field.TYPE_MESSAGE:
+        section.add_subsections(generate_field_doc_section(field.message_type, f'Fields [{section.title}]'))
 
     jaia_response = jaiabot.messages.rest_api_pb2.APIResponse()
 
@@ -234,39 +236,35 @@ def generate_response_section(action: str):
 def generate_parameter_section(action, parent):
     action_field_desc = jaiabot.messages.rest_api_pb2.APIRequest.DESCRIPTOR.fields_by_name[action]
     if action_field_desc.type != google.protobuf.descriptor.FieldDescriptor.TYPE_MESSAGE:
-        return ""
+        return None
 
-    action_desc: Descriptor = action_field_desc.message_type
+    return generate_field_doc_section(action_field_desc.message_type, f'Parameters [{parent}]')
 
-    jaia_request = jaiabot.messages.rest_api_pb2.APIRequest()
-    jaia_request_action = getattr(jaia_request, action_field_desc.name)
 
-    parameter_docs = []
+def collect_field_docs(desc: Descriptor, path_prefix: str = ''):
+    field_docs = []
+    for field in desc.fields:
+        field: FieldDescriptor
+        doc = field.GetOptions().Extensions[jaiabot.messages.option_extensions_pb2.field].rest_api.doc
+        path = path_prefix + field.name
 
-    # Function to recursively get the parameter doc strings
-    def get_parameter_docs(desc: Descriptor):
-        parameter_docs = []
-        for field in desc.fields:
-            field: FieldDescriptor
-            
-            if field.type == field.TYPE_MESSAGE:
-                parameter_docs.extend(get_parameter_docs(field.message_type))
+        if doc:
+            field_docs.append(f'* `{path}`  {doc}')
+        if field.type == field.TYPE_MESSAGE:
+            field_docs.extend(collect_field_docs(field.message_type, path + '.'))
+    return field_docs
 
-            else:
-                doc = field.GetOptions().Extensions[jaiabot.messages.option_extensions_pb2.field].rest_api.doc
-                if doc:
-                    parameter_docs.append(f'* `{field.name}`  {doc}')
-        return parameter_docs
 
-    parameter_docs = get_parameter_docs(action_desc)
+def generate_field_doc_section(desc: Descriptor, title: str):
+    field_docs = collect_field_docs(desc)
 
-    if len(parameter_docs) == 0:
-        return ''
-    
-    section = Section(title=f'Parameters [{parent}]')
+    if len(field_docs) == 0:
+        return None
 
-    for parameter_doc in parameter_docs:
-        section.content += (parameter_doc + '\n')
+    section = Section(title=title)
+
+    for field_doc in field_docs:
+        section.content += (field_doc + '\n')
 
     return section
 
