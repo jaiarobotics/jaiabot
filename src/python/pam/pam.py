@@ -464,7 +464,7 @@ class AosPam:
                         if reply.strip() == line:
                             return True
             except OSError as error:
-                # e.g. usb0 isn't up yet because the recorder isn't connected
+                # e.g. scari0 isn't up yet because the recorder isn't connected
                 log.debug(f'Could not reach AOS recorder at {self.address}: {error}')
                 return None
 

@@ -222,6 +222,11 @@ if(install_ssh_authorized_keys)
   install(DIRECTORY ${CMAKE_SOURCE_DIR}/config/ssh DESTINATION /etc/jaiabot)
 endif()
 
+option(install_systemd_network "Install systemd-networkd files naming and addressing the AOS PAM recorder's network link" ON)
+if(install_systemd_network)
+  install(DIRECTORY ${CMAKE_SOURCE_DIR}/config/systemd/network DESTINATION /usr/lib/systemd)
+endif()
+
 # for use by Docker build install
 file(MAKE_DIRECTORY ${project_BIN_DIR})
 
