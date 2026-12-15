@@ -3,10 +3,17 @@
   "extends": ["config:recommended"],
   "baseBranchPatterns": ["3.y"],
   "enabledManagers": ["gomod", "custom.regex", "pip_requirements", "npm"],
+  "includePaths": [
+    "src/web/thirdparty/caddy/go.mod",
+    "scripts/common-versions.env",
+    "src/python/requirements.txt",
+    "src/web/package.json"
+  ],
   "labels": ["thirdparty"],
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "labels": ["thirdparty", "security"],
+    "rangeStrategy": "bump",
     "dependencyDashboardApproval": false,
     "prHourlyLimit": 0,
     "prConcurrentLimit": 0
