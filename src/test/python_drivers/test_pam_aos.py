@@ -3,9 +3,12 @@ import os
 import socket
 import sys
 import threading
+import types
 import unittest
 from types import SimpleNamespace
 
+# pyserial is only for the dBV recorder and isn't installed where the tests run
+sys.modules.setdefault('serial', types.ModuleType('serial'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'python', 'pam'))
 import pam  # noqa: E402
 
