@@ -601,7 +601,15 @@ EOF
 
     echo ">>>>>> Begin installing local VPN to /etc/wireguard/${CLOUD_VPN}.conf"
 
-    sudo install -o root -g root -m 600 "$CLIENT_VPN_CONF" /etc/wireguard/${CLOUD_VPN}.conf
+    # Written beside the old config and renamed over it, so a failed write leaves an existing fleet's tunnel intact
+    INSTALLED_VPN_CONF=/etc/wireguard/${CLOUD_VPN}.conf
+    if ! sudo install -o root -g root -m 600 "$CLIENT_VPN_CONF" "${INSTALLED_VPN_CONF}.new"; then
+        sudo rm -f "${INSTALLED_VPN_CONF}.new"
+        rm -f "$CLIENT_VPN_CONF"
+        echo ">>>>>> Could not write ${INSTALLED_VPN_CONF}; it is unchanged" >&2
+        exit 1
+    fi
+    sudo mv -f "${INSTALLED_VPN_CONF}.new" "$INSTALLED_VPN_CONF"
     rm -f "$CLIENT_VPN_CONF"
     sudo systemctl enable wg-quick@${CLOUD_VPN}
     sudo systemctl restart wg-quick@${CLOUD_VPN}

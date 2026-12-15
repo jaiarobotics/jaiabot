@@ -37,10 +37,15 @@ PASS_THROUGH = RECORD + """os.execv({real!r}, [{real!r}] + sys.argv[1:])
 SUCCEED = RECORD
 
 # Runs the command unprivileged: service control is recorded only, and install keeps
-# its mode but cannot give the file to root
+# its mode but cannot give the file to root. STUB_INSTALL_FAILS makes install stop
+# part way through writing its destination.
 SUDO = RECORD + """args = sys.argv[1:]
 if args[0] in ("systemctl", "wg"):
     sys.exit(0)
+if args[0] == "install" and os.environ.get("STUB_INSTALL_FAILS"):
+    with open(args[-1], "w") as f:
+        f.write("[Interface]\\nPrivateKey = ")
+    sys.exit(1)
 if args[0] == "install":
     kept, i = [], 1
     while i < len(args):
@@ -116,9 +121,11 @@ class CreateVpcClientVpnTest(unittest.TestCase):
             section,
         ])
 
-    def run_section(self, reply):
+    def run_section(self, reply, install_fails=False):
         env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], STUB_DIR=self.dir,
                    STUB_REPLY=reply)
+        if install_fails:
+            env["STUB_INSTALL_FAILS"] = "1"
         return subprocess.run(["bash", "-c", self.script], env=env, capture_output=True, text=True, timeout=60)
 
     def calls(self):
@@ -130,6 +137,9 @@ class CreateVpcClientVpnTest(unittest.TestCase):
 
     def installed(self):
         return pathlib.Path(self.etc_wireguard, CONF_NAME)
+
+    def assert_only_the_config_in_etc_wireguard(self):
+        self.assertEqual(os.listdir(self.etc_wireguard), [CONF_NAME])
 
     def assert_private_key_on_no_command_line(self):
         for call in self.calls():
@@ -159,12 +169,34 @@ class CreateVpcClientVpnTest(unittest.TestCase):
         self.assertEqual(args[args.index("-o") + 1], "root")
         self.assertEqual(args[args.index("-g") + 1], "root")
         self.assertIn(args[args.index("-m") + 1], ("600", "0600"))
-        self.assertEqual(args[-1], str(self.installed()))
-        self.assertEqual(self.sudo_calls("mv"), [])
+        self.assertEqual(self.sudo_calls("mv"), [["mv", "-f", args[-1], str(self.installed())]])
+        self.assertEqual(os.path.dirname(args[-1]), self.etc_wireguard)
         self.assertIn(["systemctl", "restart", "wg-quick@wg_jaia_ch7"], self.sudo_calls("systemctl"))
 
+        self.assert_only_the_config_in_etc_wireguard()
         self.assert_no_copy_left()
         self.assert_private_key_on_no_command_line()
+
+    def test_a_failed_write_keeps_the_existing_config_and_a_retry_replaces_it(self):
+        old = "[Interface]\nPrivateKey = old fleet config\n"
+        self.installed().write_text(old)
+        os.chmod(self.installed(), 0o600)
+
+        result = self.run_section(self.server_key + "\n", install_fails=True)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.installed().read_text(), old)
+        self.assertEqual(self.sudo_calls("mv"), [])
+        self.assertEqual(self.sudo_calls("systemctl"), [])
+        self.assert_only_the_config_in_etc_wireguard()
+        self.assert_no_copy_left()
+
+        pathlib.Path(self.dir, "argv.jsonl").unlink()
+        result = self.run_section(self.server_key + "\n")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("PrivateKey = " + self.private_key, self.installed().read_text().splitlines())
+        self.assertEqual(stat.S_IMODE(self.installed().stat().st_mode), 0o600)
+        self.assert_only_the_config_in_etc_wireguard()
+        self.assert_no_copy_left()
 
     def test_anything_but_one_bare_key_installs_nothing(self):
         key = self.server_key
