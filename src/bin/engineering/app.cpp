@@ -99,10 +99,11 @@ jaiabot::apps::JaiabotEngineering::JaiabotEngineering() : ApplicationBase(0.5 * 
                 [this](const jaiabot::protobuf::PIDControl& pid_control)
                 { latest_engineering.mutable_pid_control()->CopyFrom(pid_control); });
 
-        // Subscribe to Arduino driver bounds changes, so they show up in the engineering_status messages
+        // Subscribe to Arduino driver bounds changes, so they show up in the engineering_status messages.
+        // A change carries only the fields that changed, so it must not replace the others
         interprocess().subscribe<jaiabot::groups::engineering_status>(
             [this](const jaiabot::protobuf::Bounds& bounds)
-            { latest_engineering.mutable_bounds()->CopyFrom(bounds); });
+            { latest_engineering.mutable_bounds()->MergeFrom(bounds); });
 
         // Subscribe to PAM driver data changes, so they show up in the engineering_status messages
         interprocess().subscribe<jaiabot::groups::pam>(
