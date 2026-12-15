@@ -40,9 +40,9 @@ Section: libdevel
 Architecture: any
 Multi-Arch: same
 Depends: libjaiabot (= ${binary:Version}),
-         libgoby3-dev,
-         libgoby3-moos-dev,
-         libgoby3-gui-dev
+         libgoby3-dev (>= ${goby:ABI}.0), libgoby3-dev (<< ${goby:NextABI}~),
+         libgoby3-moos-dev (>= ${goby:ABI}.0), libgoby3-moos-dev (<< ${goby:NextABI}~),
+         libgoby3-gui-dev (>= ${goby:ABI}.0), libgoby3-gui-dev (<< ${goby:NextABI}~)
 Description: Developers' package for the Jaiabot Project
  The jaiabot project provides binaries and libraries for the Jaiabot Autonomous Underwater Vehicle: https://www.jaia.tech/
 
@@ -144,7 +144,10 @@ Description: Compiled STM32 firmware and flashing tools for the Jaiabot Project
  The jaiabot project provides binaries and libraries for the Jaiabot Autonomous Underwater Vehicle: https://www.jaia.tech/
 
 Package: jaiabot-config
-Depends: ${shlibs:Depends}, ${misc:Depends}, python3-netifaces
+Depends: ${shlibs:Depends}, ${misc:Depends}, python3-netifaces,
+         goby3-apps (>= ${goby:ABI}.0), goby3-apps (<< ${goby:NextABI}~),
+         goby3-moos (>= ${goby:ABI}.0), goby3-moos (<< ${goby:NextABI}~),
+         goby3-gui (>= ${goby:ABI}.0), goby3-gui (<< ${goby:NextABI}~)
 Section: science
 Architecture: all
 Description: Runtime configuration generation for the Jaiabot Project applications

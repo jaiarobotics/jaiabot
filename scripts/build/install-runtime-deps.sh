@@ -82,7 +82,11 @@ while read -r pkg relation version; do
     elif [ -z "${relation}" ] && printf '%s\n' "${provided}" | grep -qxF "${pkg}"; then
         continue
     fi
-    missing+=("${pkg}")
+    if [ -n "${relation}" ]; then
+        missing+=("${pkg} (${relation} ${version})")
+    else
+        missing+=("${pkg}")
+    fi
 done <<< "${depends}"
 
 if [ ${#missing[@]} -eq 0 ]; then
@@ -101,10 +105,10 @@ else
     exit 0
 fi
 
-if ! $SUDO apt-get -y install "${missing[@]}"; then
+if ! $SUDO apt-get -y satisfy "${missing[@]}"; then
     # most likely just stale package lists
     $SUDO apt-get -y update || true
-    if ! $SUDO apt-get -y install "${missing[@]}"; then
+    if ! $SUDO apt-get -y satisfy "${missing[@]}"; then
         echo "⚠️  Could not install: ${missing[*]}" >&2
         echo "⚠️  Continuing anyway; later steps will fail if any of these are actually needed." >&2
     fi

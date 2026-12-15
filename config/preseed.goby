@@ -25,6 +25,12 @@ mkdir -p $jaia_log_dir
 export goby3_lib_dir=$(realpath "$(dirname $(which gobyd))/../lib")
 export jaia_lib_dir=$(realpath "$(dirname $(which jaiabot_single_thread_pattern))/../lib")
 export jaia_share_dir=$(realpath "$(dirname $(which jaiabot_single_thread_pattern))/../share")
+goby_abi_file="${jaia_share_dir}/jaiabot/config/goby-soversion"
+if ! read -r jaia_goby_soversion < "${goby_abi_file}"; then
+    echo "Could not read the Goby ABI from ${goby_abi_file}" >&2
+    return 1
+fi
+export jaia_goby_soversion
 export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:${goby3_lib_dir}:${jaia_lib_dir}
 
 export jaia_tool=$(realpath "$(which jaia)")
