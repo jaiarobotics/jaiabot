@@ -289,13 +289,24 @@ class NodeEnrollTest(unittest.TestCase):
         self.assertEqual(self.run_script().returncode, 0)
         with open(self.argv) as f:
             command_lines = f.read()
-        self.assertIn("install", command_lines)
+        self.assertIn("sudo awk", command_lines)
         self.assertNotIn(NODE_PRIVKEY, command_lines)
+
+    def config_mode(self):
+        return os.stat(os.path.join(self.wg_dir, "wg_jaia_ch7.conf")).st_mode & 0o777
 
     def test_the_installed_config_is_readable_by_root_only(self):
         self.assertEqual(self.run_script().returncode, 0)
-        mode = os.stat(os.path.join(self.wg_dir, "wg_jaia_ch7.conf")).st_mode
-        self.assertEqual(mode & 0o777, 0o600)
+        self.assertEqual(self.config_mode(), 0o600)
+
+    def test_pairing_again_over_a_world_readable_config_leaves_it_root_only(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        os.chmod(os.path.join(self.wg_dir, "wg_jaia_ch7.conf"), 0o644)
+        self.env.update(self.stale())
+        result = self.run_again()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Paired with fleet7.jaia.tech", result.stdout)
+        self.assertEqual(self.config_mode(), 0o600)
 
     def test_an_existing_key_is_kept(self):
         """Re-running must not change the identity the CloudHub already knows."""
