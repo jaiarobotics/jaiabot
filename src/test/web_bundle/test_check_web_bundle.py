@@ -44,6 +44,8 @@ class CheckWebBundleTest(unittest.TestCase):
             '<script src="bundle.js" type="module"></script>',
             "<script src=bundle.js type=module></script>",
             "<script\n    defer='defer'\n    src='./bundle.js'></script>",
+            '<!-- <script src="main.js"></script> --><script src="bundle.js"></script>',
+            '<!-- one --><script src="bundle.js"></script><!-- two -->',
         ]
         for index_html in pages:
             with self.subTest(index_html=index_html):
@@ -77,6 +79,10 @@ class CheckWebBundleTest(unittest.TestCase):
             '<script defer src="bundlexjs"></script>',
             '<script defer src="other/bundle.js"></script>',
             '<link href="bundle.js" rel="preload">',
+            '<!-- <script src="bundle.js"></script> -->',
+            '<!--\n<script src="bundle.js"></script>\n-->\n<script src="main.js"></script>',
+            '<!-- one --><!-- <script src="bundle.js"></script> --><!-- two -->',
+            '<script src="main.js"></script><!-- <script src="bundle.js"></script>',
         ]
         for index_html in pages:
             with self.subTest(index_html=index_html):

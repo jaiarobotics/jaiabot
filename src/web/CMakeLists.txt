@@ -77,23 +77,30 @@ file(COPY ${src_files} DESTINATION ${intermediate_web_dir}
   REGEX "/types/proto$" EXCLUDE)
 
 set(web_out_dir ${project_SHARE_DIR}/jaiabot/web)
-set(webpack_config ${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js)
+# webpack reads the copy of its config made above, which is only refreshed when CMake runs;
+# configure_file makes an edit of the config re-run CMake
+set(webpack_config ${intermediate_web_dir}/webpack.config.js)
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js ${webpack_config} COPYONLY)
 set(check_web_bundle_script ${CMAKE_SOURCE_DIR}/cmake/CheckWebBundle.cmake)
 
-# webpack does not rewrite an unchanged bundle, so touch it or it is rebuilt on every build
-add_custom_command(OUTPUT ${web_out_dir}/jcc/client.js ${web_out_dir}/jed/script.js
+set(jcc_jed_outputs
+  ${web_out_dir}/jcc/client.js ${web_out_dir}/jcc/index.html
+  ${web_out_dir}/jed/script.js ${web_out_dir}/jed/index.html)
+
+# webpack does not rewrite an unchanged file, so touch them or they are rebuilt on every build
+add_custom_command(OUTPUT ${jcc_jed_outputs}
   COMMAND npx webpack
   ARGS --mode production --env OUTPUT_DIR=${web_out_dir} --config-name jcc --config-name jed --stats errors-only
   COMMAND ${CMAKE_COMMAND} -DBUNDLE=${web_out_dir}/jcc/client.js -P ${check_web_bundle_script}
   COMMAND ${CMAKE_COMMAND} -DBUNDLE=${web_out_dir}/jed/script.js -P ${check_web_bundle_script}
-  COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${web_out_dir}/jcc/client.js ${web_out_dir}/jed/script.js
+  COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${jcc_jed_outputs}
   WORKING_DIRECTORY ${intermediate_web_dir}/
   COMMENT "Building jcc and jed"
   DEPENDS npm_dependencies web_protobuf_types ${web_protobuf_types_stamp} ${jcc_src_files} ${jed_src_files} ${shared_src_files} ${webpack_config}
   )
 add_custom_target(jcc_jed
   ALL
-  DEPENDS ${web_out_dir}/jcc/client.js npm_dependencies ${web_out_dir}/jed/script.js
+  DEPENDS npm_dependencies ${jcc_jed_outputs}
   )
 
 # Copy the jcc server
