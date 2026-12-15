@@ -135,6 +135,18 @@ class TestAudioRecorder(unittest.TestCase):
         self.assertEqual(details['mission_command_time'], 1796932700000000)
         self.assertEqual(details['command_from_hub_id'], 1)
 
+    def test_recorder_version_read_after_file_starts(self):
+        board, self.board = self.board, None
+        self.recorder.set_recording(True)
+        self.feed(10)
+        self.board = board
+        self.recorder.set_recording(False)
+
+        [name] = self.wavs()
+        details = self.details(name)
+        self.assertEqual(details['firmware_version'], 'd728b8f 20261130T1836Z')
+        self.assertEqual(details['board_serial'], '2CCA0769 4D06B437')
+
     def test_header_current_while_recording(self):
         self.recorder.set_recording(True)
         self.feed(int(pam_audio.FLUSH_SEC / PACKET_SEC) + 2)

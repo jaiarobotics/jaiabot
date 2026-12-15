@@ -769,7 +769,7 @@ jaiabot_apps = [
     ## PAM Services ##
 
     {'exe': 'jaiabot_driver_pam.py',
-     'description': 'JaiaBot MAI PAM Python Driver',
+     'description': 'JaiaBot PAM Python Driver',
      'template': 'goby-py-app.service.in',
      'subdir': 'pam',
      'error_on_fail': 'ERROR__FAILED__PYTHON_JAIABOT_PAM',

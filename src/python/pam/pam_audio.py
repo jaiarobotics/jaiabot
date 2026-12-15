@@ -225,7 +225,6 @@ class AudioRecorder:
         self._wav = WavFile(os.path.join(self.directory, name + '.wav'), packet.sample_rate,
                             packet.channels)
         mission = self.mission() or {}
-        recorder = self.recorder() or {}
         self._details = {
             'audio_file': name + '.wav',
             'bot_id': self.bot_id,
@@ -241,8 +240,8 @@ class AudioRecorder:
             # The hub knows the mission's name by bot ID and the time it sent the mission
             'mission_command_time': mission.get('mission_command_time'),
             'command_from_hub_id': mission.get('command_from_hub_id'),
-            'firmware_version': recorder.get('firmware_version'),
-            'board_serial': recorder.get('board_serial'),
+            'firmware_version': None,
+            'board_serial': None,
             'dropped_packets': 0,
             'silence_filled_sec': 0.0,
             'end_reason': None,
@@ -265,6 +264,11 @@ class AudioRecorder:
         self._write_details()
 
     def _write_details(self):
+        # The recorder may answer the version request only after its audio starts arriving
+        recorder = self.recorder() or {}
+        for field in ('firmware_version', 'board_serial'):
+            if self._details[field] is None:
+                self._details[field] = recorder.get(field)
         details = dict(self._details)
         details['end_position'] = self.position()
         details['duration_sec'] = self._wav.data_bytes / (
