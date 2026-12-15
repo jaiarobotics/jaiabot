@@ -129,13 +129,14 @@ export default function StartAllMissionsButton(props: Props) {
      * Checks whether a Bot can still be sent the mission the operator was shown
      *
      * @param {number} botID Bot to check
+     * @param {Map<number, MissionPlan>} plans Plans the operator was shown, by Bot ID
      * @returns {SkipReasons | undefined} Why the Bot must be skipped, or undefined to send
      */
-    const findSkipReason = (botID: number) => {
+    const findSkipReason = (botID: number, plans: Map<number, MissionPlan>) => {
         if (!findBotReadyStates().get(DisabledCodes.NONE).includes(botID)) {
             return SkipReasons.NOT_READY;
         }
-        if (!isEqual(packageAssignedMission(botID), confirmedPlans.current.get(botID))) {
+        if (!isEqual(packageAssignedMission(botID), plans.get(botID))) {
             return SkipReasons.MISSION_CHANGED;
         }
         return undefined;
@@ -204,13 +205,15 @@ export default function StartAllMissionsButton(props: Props) {
         setIsDialogVisible(false);
 
         if (dialogAction === DialogActions.CONFIRMED) {
+            // Opening the dialog again replaces the ref while these sends are still pending
+            const plans = confirmedPlans.current;
             const sendableBotIDs: number[] = [];
             const skippedBotIDs = new Map<SkipReasons, number[]>([
                 [SkipReasons.NOT_READY, []],
                 [SkipReasons.MISSION_CHANGED, []],
             ]);
-            for (const botID of botReadyStates.get(DisabledCodes.NONE)) {
-                const skipReason = findSkipReason(botID);
+            for (const botID of plans.keys()) {
+                const skipReason = findSkipReason(botID, plans);
                 if (skipReason === undefined) {
                     sendableBotIDs.push(botID);
                 } else {
@@ -221,7 +224,7 @@ export default function StartAllMissionsButton(props: Props) {
 
             for (const botID of sendableBotIDs) {
                 // A Bot or its mission can change while an earlier send is pending
-                const skipReason = findSkipReason(botID);
+                const skipReason = findSkipReason(botID, plans);
                 if (skipReason !== undefined) {
                     warnOfSkippedBots([botID], skipReason);
                     continue;
@@ -230,7 +233,7 @@ export default function StartAllMissionsButton(props: Props) {
                 const startMissionCommand: Command = {
                     bot_id: botID,
                     type: Command_CommandType.MISSION_PLAN,
-                    plan: packageAssignedMission(botID),
+                    plan: plans.get(botID),
                 };
                 const res = await sendBotCommand(startMissionCommand);
                 if (!res.error) {

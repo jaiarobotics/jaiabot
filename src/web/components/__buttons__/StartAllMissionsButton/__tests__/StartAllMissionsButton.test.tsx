@@ -441,6 +441,22 @@ describe("confirming Start All Missions", () => {
         expect(warnings()).toContain(missionChangedForBot6);
     });
 
+    test("keeps the plans it confirmed when a later dialog opens while it is sending", async () => {
+        const editedMission = missionWithWaypoint();
+        missionsManager.assign(6, missionSet.addMission(editedMission));
+        const releaseFirstRequest = holdFirstRequest();
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+        await userEvent.click(screen.getByText("Start Missions"));
+
+        editedMission.addWaypoint({ lat: 41.5, lon: -72.5 });
+        await userEvent.click(screen.getByRole("button", { name: "start-all-missions" }));
+        await userEvent.click(screen.getByText("Cancel"));
+        await releaseFirstRequest();
+
+        expect(sentBotIDs()).toEqual([1]);
+        expect(warnings()).toContain(missionChangedForBot6);
+    });
+
     test("skips a Bot whose mission was edited while the dialog was open", async () => {
         const editedMission = missionWithWaypoint();
         missionsManager.assign(6, missionSet.addMission(editedMission));
