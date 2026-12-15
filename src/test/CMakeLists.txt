@@ -1,4 +1,5 @@
 add_subdirectory(comms)
+add_subdirectory(health)
 add_subdirectory(hub)
 add_subdirectory(sensor)
 add_subdirectory(utils)

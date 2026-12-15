@@ -1,0 +1,3 @@
+add_executable(jaiabot_test_health_not_responding_error not_responding_error.cpp)
+target_link_libraries(jaiabot_test_health_not_responding_error jaiabot_messages)
+add_test(NAME jaiabot_test_health_not_responding_error COMMAND jaiabot_test_health_not_responding_error)
