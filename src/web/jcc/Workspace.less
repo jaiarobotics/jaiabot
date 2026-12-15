@@ -6,25 +6,29 @@
     --detail-width: 440px;
     --panel: clamp(360px, 30vw, var(--detail-width));
     --rail: 76px;
+    --fleet-width: 64px;
+    --fleet-panel: 360px;
+    --panel-max: calc(100vw - 300px);
     display: grid;
     height: 100dvh;
     grid-template:
-        "header header header" 50px
-        "map controls nav" auto
-        "map content nav" minmax(0, 1fr)
-        / minmax(0, 1fr) clamp(
+        "header header header header header" 50px
+        "fleet details map controls nav" auto
+        "fleet details map content nav" minmax(0, 1fr)
+        / var(--fleet-width) auto minmax(0, 1fr) clamp(
             var(--panel-min),
             var(--panel-size, var(--panel)),
-            calc(100vw - 300px)
+            var(--panel-max)
         )
         var(--rail);
     background: @surface;
 
     &[data-minimized="true"] {
         grid-template:
-            "header header header" 50px
-            "map controls nav" minmax(0, 1fr)
-            / minmax(0, 1fr) 68px var(--rail);
+            "header header header header" 50px
+            "fleet details map controls" auto
+            "fleet details map nav" minmax(0, 1fr)
+            / var(--fleet-width) auto minmax(0, 1fr) var(--rail);
     }
 
     &[data-full-map="true"] {
@@ -33,6 +37,7 @@
             "map" minmax(0, 1fr) / 100%;
     }
 
+    > .fleet-rail[hidden],
     > .workspace-controls[hidden],
     > [hidden] {
         display: none;
@@ -40,6 +45,7 @@
 
     > header,
     > nav,
+    .fleet-rail,
     .workspace-fleet,
     .workspace-tools {
         color: @text;
@@ -100,6 +106,12 @@
 
     > nav {
         grid-area: nav;
+        > button:nth-last-child(2) {
+            margin-top: auto;
+        }
+    }
+    .fleet-rail,
+    > nav {
         display: flex;
         flex-direction: column;
         background: @chrome;
@@ -121,9 +133,6 @@
                     color: inherit;
                 }
             }
-        }
-        > button:nth-last-child(2) {
-            margin-top: auto;
         }
     }
 
@@ -206,17 +215,22 @@
                 }
             }
         }
+    }
 
+    .fleet-rail {
+        grid-area: fleet;
+        overflow: hidden;
         #nodeList {
             position: static;
-            justify-content: safe center;
-            flex-direction: row;
+            flex-direction: column;
+            scrollbar-width: none;
             gap: 8px;
             padding: 4px;
             background: transparent;
             max-height: none;
             overflow: auto;
             .node-item {
+                flex: none;
                 min-width: 43px;
                 min-height: 43px;
                 border: none;
@@ -267,36 +281,32 @@
         }
     }
 
-    &:not([data-minimized="true"]) .workspace-controls #nodeList {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, 43px);
-        max-height: clamp(102px, calc(45dvh - 165px), 318px);
-        overflow-x: hidden;
+    .fleet-panel {
+        grid-area: details;
+        width: var(--fleet-panel);
+        background: @surface;
     }
 
-    .fleet-overflow {
-        padding: 6px 12px;
-        align-self: center;
-        min-height: 36px;
-        border: none;
-        background: transparent;
-        color: @focus;
-        cursor: pointer;
-        font: 600 14px @workspace-font;
-        span {
-            color: @accent;
+    @media (min-width: 1100px) {
+        &:has(.fleet-panel:not([hidden])) {
+            --panel-max: calc(100vw - var(--fleet-panel) - 300px);
+        }
+    }
+    @media (max-width: 740px) {
+        .fleet-panel {
+            position: absolute;
+            inset: 50px auto 0 var(--fleet-width);
+            grid-area: auto;
+            max-width: calc(100% - var(--fleet-width));
+            z-index: 3;
         }
     }
 
     &[data-minimized="true"] .workspace-controls {
         padding: 8px;
-        .fleet-actions,
-        #nodeList {
+        background: @chrome;
+        .fleet-actions {
             flex-direction: column;
-            justify-content: flex-start;
-        }
-        #nodeList button.selected:not(:focus-visible) {
-            outline: none;
         }
         .fleet-actions .jaia-button {
             flex-direction: column;
@@ -307,6 +317,9 @@
 
     .workspace-content {
         grid-area: content;
+    }
+    .fleet-panel,
+    .workspace-content {
         overflow: auto;
         scrollbar-color: @scrollbar @surface;
         .jaia-panel,
@@ -583,10 +596,10 @@
         }
         &:not([data-minimized="true"]):not([data-full-map="true"]) {
             grid-template:
-                "header" 50px
-                "controls" auto
-                "map" minmax(130px, 1fr)
-                "content" minmax(
+                "header header" 50px
+                "fleet controls" auto
+                "fleet map" minmax(130px, 1fr)
+                "content content" minmax(
                     0,
                     clamp(
                         var(--panel-min),
@@ -594,7 +607,7 @@
                         calc(100dvh - 340px)
                     )
                 )
-                "nav" 66px / 100%;
+                "nav nav" 66px / var(--fleet-width) minmax(0, 1fr);
             &[data-full-data="true"] {
                 grid-template:
                     "header" 50px

@@ -104,7 +104,7 @@ test("startup keeps both toolbars visible and Fleet minimized until the first cl
     expect(screen.getByRole("navigation", { name: "Workspaces" })).toBeVisible();
     expect(screen.queryByRole("complementary")).toBeNull();
     click("Fleet");
-    expect(screen.getByRole("complementary")).toBeVisible();
+    expect(screen.getByRole("complementary", { name: "Fleet details" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Fleet", expanded: true })).toBeVisible();
 });
 
@@ -127,7 +127,8 @@ test("a map selection replaces bot details and opens the new editor", () => {
     const { state, dispatch, refresh } = setup(ButtonNames.NONE);
     state.visibleDetails = NodeTypes.BOT;
     refresh();
-    click("Minimize");
+    expect(screen.getByLabelText("Fleet details")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Restore" })).toBeVisible();
     state.visiblePanel = ButtonNames.TASK_PACKET_PANEL;
     refresh();
     expect(dispatch).toHaveBeenCalledWith({ type: JaiaActions.CLOSED_DETAILS });
@@ -349,7 +350,7 @@ describe("fleet units", () => {
         expect(icon).toHaveClass("faultLevel2");
         bot.setHealthState(HealthState.HEALTH__OK);
         bot.setBatteryPercent(20);
-        click("Minimize");
+        click("Fleet");
         expect(icon).toHaveAccessibleDescription("Healthy · Battery 20%");
         expect(charge()).toHaveStyle({ width: "20%" });
         bot.setBatteryPercent(undefined);
@@ -361,7 +362,7 @@ describe("fleet units", () => {
         );
     });
 
-    test("compact workspaces count alerts past two rows and can reveal every bot", () => {
+    test("the fleet list stays separate from commands and tools while a workspace is open", () => {
         for (let id = 3; id <= 6; id++) {
             state.bots.setBot({
                 bot_status: {
@@ -371,23 +372,33 @@ describe("fleet units", () => {
                 status_age: 0,
             });
         }
-        const original = window.getComputedStyle;
-        const styles = jest.spyOn(window, "getComputedStyle").mockImplementation((el) => {
-            const result = original(el);
-            if (el.id === "nodeList") result.gridTemplateColumns = "43px 43px";
-            return result;
-        });
-        try {
-            setup(ButtonNames.WORKSPACE_MAP);
-            expect(screen.queryByLabelText("Bot 6")).toBeNull();
-            click("Show 3 more · 1 alert");
-            expect(screen.getByLabelText("Bot 6")).toBeVisible();
-            click("Show fewer");
-            expect(screen.queryByLabelText("Bot 6")).toBeNull();
-            click("Minimize");
-            expect(screen.getByLabelText("Bot 6")).toBeVisible();
-        } finally {
-            styles.mockRestore();
+        setup(ButtonNames.WORKSPACE_MAP);
+        const rail = screen.getByLabelText("Fleet status");
+        expect(rail).toContainElement(screen.getByLabelText("Hub 1"));
+        expect(rail).toContainElement(screen.getByLabelText("Bot 6"));
+        expect(rail).not.toContainElement(screen.getByLabelText("Stop fleet"));
+        click("Fleet");
+        expect(screen.getByLabelText("Bot paths")).toBeVisible();
+        click("Minimize");
+        expect(screen.getByLabelText("Fleet details")).toBeVisible();
+        expect(screen.getByLabelText("Bot 6")).toBeVisible();
+    });
+
+    test("tapping units toggles their own panel without resetting the open tool", () => {
+        render(
+            <JaiaContextProvider>
+                <Workspace map={null} details={<div>Unit details</div>} panel={null} />
+            </JaiaContextProvider>,
+        );
+        click("Map");
+        click("Lengthen bot paths");
+        for (const unit of ["Bot 1", "Hub 1"]) {
+            click(unit);
+            expect(screen.getByLabelText("Fleet details")).toHaveTextContent("Unit details");
+            expect(screen.getByRole("button", { name: unit, pressed: true })).toBeVisible();
+            expect(screen.getByLabelText("Bot paths")).toHaveValue("150");
+            click(unit);
+            expect(screen.getByLabelText("Fleet details")).not.toBeVisible();
         }
     });
 

@@ -1,5 +1,6 @@
 import { ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
 import Icon from "@mdi/react";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import {
     mdiAccessPoint,
     mdiChartLine,
@@ -35,7 +36,6 @@ import WorkspaceTools from "./WorkspaceTools";
 import "./Workspace.less";
 
 const workspaces = [
-    { name: "Fleet", icon: mdiAccessPoint, panel: ButtonNames.NONE },
     { name: "Missions", icon: mdiViewList, panel: ButtonNames.MISSIONS_PANEL },
     { name: "Planner", icon: mdiMapMarkerPath, panel: ButtonNames.PLANNER },
     { name: "Data", icon: mdiChartLine, panel: ButtonNames.TASK_PACKET_FILTER },
@@ -47,6 +47,8 @@ const workspaces = [
 
 function workspaceFor(panel: ButtonNames) {
     switch (panel) {
+        case ButtonNames.NONE:
+            return ButtonNames.NONE;
         case ButtonNames.SURVEY_TOOL:
             return ButtonNames.PLANNER;
         case ButtonNames.WAYPOINT_PANEL:
@@ -74,10 +76,12 @@ interface Props {
 export default function Workspace({ map, panel, details }: Props) {
     const context = useContext(JaiaContext);
     const dispatch = useContext(JaiaDispatchContext);
-    const [minimized, setMinimized] = useState(true);
+    const [toolsMinimized, setMinimized] = useState(true);
     const [fullMap, setFullMap] = useState(false);
     const [meters, setMeters] = useState(100);
     const [fullData, setFullData] = useState(false);
+    const [overview, setOverview] = useState(false);
+    const fleetPanel = useRef<HTMLElement>(null);
     const content = useRef<HTMLElement>(null);
     const visiblePanel = context?.visiblePanel;
     const data =
@@ -85,6 +89,9 @@ export default function Workspace({ map, panel, details }: Props) {
         visiblePanel === ButtonNames.TASK_PACKET_PANEL;
     const selectedNode = context?.jaiaGlobal.getSelectedNode();
     const inspecting = context && context.visibleDetails !== NodeTypes.NONE;
+    const fleetOpen = inspecting || overview;
+    const narrowFleet = useMediaQuery("(max-width: 1099px)") && fleetOpen;
+    const minimized = toolsMinimized || narrowFleet;
     const waypoint = context?.jaiaGlobal.getSelectedWaypoint();
     const packet = context?.jaiaGlobal.getSelectedTaskPacket();
 
@@ -110,33 +117,38 @@ export default function Workspace({ map, panel, details }: Props) {
     useLayoutEffect(() => {
         if (visiblePanel == null) return;
         const panelChanged = previousPanel.current !== null && previousPanel.current !== panelKey;
-        if (panelChanged && inspecting) {
-            dispatch({ type: JaiaActions.CLOSED_DETAILS });
-        }
-        if (!data || inspecting) setFullData(false);
+        if (panelChanged) closeFleet();
+        if (!data) setFullData(false);
         previousPanel.current = panelKey;
-        if (panelChanged || inspecting || visiblePanel !== ButtonNames.NONE) restore();
-    }, [
-        visiblePanel,
-        panelKey,
-        inspecting,
-        selectedNode?.id,
-        selectedNode?.type,
-        waypoint,
-        dispatch,
-    ]);
+        if (visiblePanel === ButtonNames.NONE) setMinimized(true);
+        else restore();
+    }, [visiblePanel, panelKey, waypoint, dispatch]);
 
     useLayoutEffect(() => {
-        if (inspecting && selectedNode.type === NodeTypes.BOT) content.current.scrollTop = 0;
+        if (!inspecting) return;
+        setOverview(false);
+        setFullData(false);
+        setFullMap(false);
+        fleetPanel.current.scrollTop = 0;
     }, [inspecting, selectedNode?.type, selectedNode?.id]);
+
+    function closeFleet() {
+        setOverview(false);
+        if (inspecting) dispatch({ type: JaiaActions.CLOSED_DETAILS });
+    }
+
+    function toggleFleet() {
+        if (inspecting) dispatch({ type: JaiaActions.CLOSED_DETAILS });
+        setOverview(!overview);
+        fleetPanel.current.scrollTop = 0;
+    }
 
     function inspect(type: NodeTypes, id: number) {
         dispatch({
             type: JaiaActions.CLICKED_NODE,
             clickedNode: { type, id },
-            openDetails: minimized || !inspecting,
+            openDetails: !inspecting,
         });
-        restore();
     }
 
     function canLeaveSurvey() {
@@ -147,37 +159,44 @@ export default function Workspace({ map, panel, details }: Props) {
         );
     }
 
-    const active = inspecting ? ButtonNames.NONE : workspaceFor(visiblePanel);
+    const active = workspaceFor(visiblePanel);
     function navigate(target: ButtonNames) {
         if (target === active) {
+            if (narrowFleet) closeFleet();
             setMinimized(!minimized);
             return;
         }
-        if (workspaceFor(visiblePanel) !== target) {
-            if (
-                visiblePanel === ButtonNames.WAYPOINT_PANEL ||
-                visiblePanel === ButtonNames.ZONE_VERTEX_PANEL
-            ) {
-                if (inspecting) dispatch({ type: JaiaActions.CLOSED_DETAILS });
-                window.alert("Choose Done or Cancel in the editor before switching workspaces.");
-                restore();
-                return;
-            }
-            if (!canLeaveSurvey()) return;
-            dispatch({
-                type: JaiaActions.CLICKED_BUTTON,
-                buttonName: target,
-                buttonType: ButtonTypes.PANEL,
-            });
+        if (
+            visiblePanel === ButtonNames.WAYPOINT_PANEL ||
+            visiblePanel === ButtonNames.ZONE_VERTEX_PANEL
+        ) {
+            closeFleet();
+            window.alert("Choose Done or Cancel in the editor before switching workspaces.");
+            restore();
+            return;
         }
-        if (inspecting) dispatch({ type: JaiaActions.CLOSED_DETAILS });
+        if (!canLeaveSurvey()) return;
+        dispatch({
+            type: JaiaActions.CLICKED_BUTTON,
+            buttonName: target,
+            buttonType: ButtonTypes.PANEL,
+        });
         restore();
+    }
+
+    function toggleTools(collapse: boolean) {
+        if (!collapse && visiblePanel === ButtonNames.NONE) {
+            navigate(ButtonNames.MISSIONS_PANEL);
+            return;
+        }
+        if (narrowFleet) closeFleet();
+        setMinimized(collapse);
     }
 
     const hubs = Array.from(context?.hubs.getHubs().values() ?? []);
     const fleet = hubs[0]?.getFleetID();
     const open = !minimized && !fullMap;
-    const expanded = data && fullData && open && !inspecting;
+    const expanded = data && fullData && open;
     return (
         <div
             className="jcc-workspace"
@@ -220,9 +239,28 @@ export default function Workspace({ map, panel, details }: Props) {
                         <PanelDivider
                             panel={content}
                             minimized={minimized}
-                            setMinimized={setMinimized}
+                            setMinimized={toggleTools}
                         />
                     )}
+                    <section
+                        className="fleet-rail"
+                        aria-label="Fleet status"
+                        hidden={fullMap || expanded}
+                    >
+                        <button onClick={toggleFleet} aria-expanded={overview}>
+                            <Icon path={mdiAccessPoint} size={1.1} />
+                            Fleet
+                        </button>
+                        <NodeList onSelect={inspect} />
+                    </section>
+                    <aside
+                        className="fleet-panel"
+                        ref={fleetPanel}
+                        aria-label="Fleet details"
+                        hidden={fullMap || expanded || !fleetOpen}
+                    >
+                        {inspecting ? details : overview && <FleetOverview inspect={inspect} />}
+                    </aside>
                     <section
                         aria-label="Fleet controls"
                         className="workspace-controls"
@@ -232,79 +270,68 @@ export default function Workspace({ map, panel, details }: Props) {
                             <MissionCommandButton action="Stop" minimized={minimized} />
                             <MissionCommandButton action="Start" minimized={minimized} />
                         </div>
-                        <NodeList
-                            onSelect={inspect}
-                            compact={!minimized && active !== ButtonNames.NONE}
-                            key={active}
-                        />
                     </section>
                     <aside ref={content} className="workspace-content" hidden={!open}>
-                        {inspecting && details}
-                        <div hidden={inspecting}>
-                            {active === ButtonNames.WORKSPACE_TOOLS &&
-                                visiblePanel !== ButtonNames.WORKSPACE_TOOLS &&
-                                visiblePanel !== ButtonNames.ZONE_VERTEX_PANEL && (
-                                    <button
-                                        className="back-to-tools"
-                                        onClick={() =>
-                                            dispatch({
-                                                type: JaiaActions.CLICKED_BUTTON,
-                                                buttonType: ButtonTypes.PANEL,
-                                                buttonName: ButtonNames.WORKSPACE_TOOLS,
-                                            })
-                                        }
-                                    >
-                                        <Icon path={mdiChevronLeft} size={0.9} />
-                                        All tools
-                                    </button>
-                                )}
-                            {visiblePanel === ButtonNames.NONE && (
-                                <FleetOverview inspect={inspect} />
-                            )}
-                            {data && (
-                                <DataWorkspace
-                                    expanded={expanded}
-                                    toggle={() => setFullData(!fullData)}
-                                >
-                                    {panel}
-                                </DataWorkspace>
-                            )}
-                            {visiblePanel === ButtonNames.WORKSPACE_TOOLS && <WorkspaceTools />}
-                            {visiblePanel === ButtonNames.WORKSPACE_MAP && (
-                                <MapWorkspace meters={meters} setMeters={setMeters} />
-                            )}
-                            {visiblePanel === ButtonNames.EXCLUSION_ZONES_PANEL && (
+                        {active === ButtonNames.WORKSPACE_TOOLS &&
+                            visiblePanel !== ButtonNames.WORKSPACE_TOOLS &&
+                            visiblePanel !== ButtonNames.ZONE_VERTEX_PANEL && (
                                 <button
                                     className="back-to-tools"
                                     onClick={() =>
                                         dispatch({
                                             type: JaiaActions.CLICKED_BUTTON,
                                             buttonType: ButtonTypes.PANEL,
-                                            buttonName: ButtonNames.WORKSPACE_MAP,
+                                            buttonName: ButtonNames.WORKSPACE_TOOLS,
                                         })
                                     }
                                 >
-                                    <Icon path={mdiChevronLeft} size={0.9} /> Back to map
+                                    <Icon path={mdiChevronLeft} size={0.9} />
+                                    All tools
                                 </button>
                             )}
-                            {visiblePanel === ButtonNames.PLANNER && <Planner />}
-                            {visiblePanel === ButtonNames.SURVEY_TOOL && (
-                                <button
-                                    className="back-to-tools"
-                                    onClick={() => {
-                                        if (canLeaveSurvey())
-                                            dispatch({
-                                                type: JaiaActions.CLICKED_BUTTON,
-                                                buttonType: ButtonTypes.PANEL,
-                                                buttonName: ButtonNames.PLANNER,
-                                            });
-                                    }}
-                                >
-                                    <Icon path={mdiChevronLeft} size={0.9} /> Back to planner
-                                </button>
-                            )}
-                            {!data && panel}
-                        </div>
+                        {data && (
+                            <DataWorkspace
+                                expanded={expanded}
+                                toggle={() => setFullData(!fullData)}
+                            >
+                                {panel}
+                            </DataWorkspace>
+                        )}
+                        {visiblePanel === ButtonNames.WORKSPACE_TOOLS && <WorkspaceTools />}
+                        {visiblePanel === ButtonNames.WORKSPACE_MAP && (
+                            <MapWorkspace meters={meters} setMeters={setMeters} />
+                        )}
+                        {visiblePanel === ButtonNames.EXCLUSION_ZONES_PANEL && (
+                            <button
+                                className="back-to-tools"
+                                onClick={() =>
+                                    dispatch({
+                                        type: JaiaActions.CLICKED_BUTTON,
+                                        buttonType: ButtonTypes.PANEL,
+                                        buttonName: ButtonNames.WORKSPACE_MAP,
+                                    })
+                                }
+                            >
+                                <Icon path={mdiChevronLeft} size={0.9} /> Back to map
+                            </button>
+                        )}
+                        {visiblePanel === ButtonNames.PLANNER && <Planner />}
+                        {visiblePanel === ButtonNames.SURVEY_TOOL && (
+                            <button
+                                className="back-to-tools"
+                                onClick={() => {
+                                    if (canLeaveSurvey())
+                                        dispatch({
+                                            type: JaiaActions.CLICKED_BUTTON,
+                                            buttonType: ButtonTypes.PANEL,
+                                            buttonName: ButtonNames.PLANNER,
+                                        });
+                                }}
+                            >
+                                <Icon path={mdiChevronLeft} size={0.9} /> Back to planner
+                            </button>
+                        )}
+                        {!data && panel}
                     </aside>
                     <nav aria-label="Workspaces" hidden={fullMap}>
                         {workspaces.map(({ name, icon, panel }) => (
