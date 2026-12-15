@@ -56,6 +56,9 @@ class ContourLayer extends JaiaVectorLayer {
             })
             .catch((error) => {
                 console.error(error);
+                if (requestID !== this.latestRequest) {
+                    return;
+                }
                 if (error instanceof JaiaRESTAPIError && error.message !== this.reportedError) {
                     this.reportedError = error.message;
                     warning(`Depth contours could not be generated (${error.message})`);
