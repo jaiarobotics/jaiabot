@@ -554,6 +554,38 @@ class CommandTest(unittest.TestCase):
         self.assertIn("jaiabot-embedded/bot_id string 2", preseed)
 
     @needs_render_deps
+    def test_generate_keeps_a_pam_fleet_on_dbv(self):
+        """A fleet config from before pam_type keeps its PAM bots on the dBV recorder."""
+        preseed = self.generate_bot_preseed(fixture("v1_fleet7.cfg"), "1")
+        self.assertIn("jaiabot-embedded/bot_type select pam", preseed)
+        self.assertIn("jaiabot-embedded/pam_type select dbv", preseed)
+
+    @needs_render_deps
+    def test_generate_for_an_aos_pam_bot(self):
+        cfg = fc.parse_fleet_config(SCHEMA, fixture("v1_fleet7.cfg"))
+        fc.migrate(SCHEMA, cfg)
+        cfg.settings.pam_type = SCHEMA.NodeSettings.PAM_TYPE_AOS
+        cfg.settings.pam_connection_type = SCHEMA.NodeSettings.PAM_CONNECTION_TYPE_NONE
+        self.assertEqual(fc.validate(SCHEMA, cfg), [])
+        aos = os.path.join(self.env.dir, "aos.cfg")
+        with open(aos, "w") as f:
+            f.write(fc.fleet_config_text(cfg))
+
+        preseed = self.generate_bot_preseed(aos, "1")
+        self.assertIn("jaiabot-embedded/bot_type select pam", preseed)
+        self.assertIn("jaiabot-embedded/pam_type select aos", preseed)
+        self.assertIn("jaiabot-embedded/pam_connection_type select none", preseed)
+
+    def generate_bot_preseed(self, cfg_path, bot_id):
+        bootdir = self.env.bootdir()
+        result = self.env.run("generate", cfg_path, "--bootdir", bootdir, "bot", bot_id)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        with open(os.path.join(bootdir, "jaiabot", "init", "first-boot.preseed.yml")) as f:
+            preseed = f.read()
+        yaml.safe_load(preseed)
+        return preseed
+
+    @needs_render_deps
     def test_generate_points_a_node_at_its_own_cloudhub(self):
         bootdir = self.env.bootdir()
         result = self.env.run("generate", fixture("v1_fleet7.cfg"), "--bootdir", bootdir, "bot", "2")
@@ -763,6 +795,8 @@ def settings_answers(groups, chosen):
             field, equals = q.ask_if
             cond = SCHEMA.questions_by_name[field]
             if given.get(field, cond.default) != equals:
+                if q.unasked_value is not None:
+                    given[q.name] = q.unasked_value
                 continue
         answer = chosen.get(q.name, q.default if q.default is not None else "")
         given[q.name] = answer
@@ -784,9 +818,17 @@ def node_answers(hubs, bots, value="<default>"):
 
 def accept(settings, groups=ALL_GROUPS):
     """One <default> per question the flow asks for these settings."""
-    asked = [q for q in SCHEMA.questions
-             if not q.identity and q.group in groups and fc.asked(q, SCHEMA, settings)]
-    return ["<default>"] * len(asked)
+    settings_as_asked = SCHEMA.NodeSettings()
+    settings_as_asked.CopyFrom(settings)
+    count = 0
+    for q in SCHEMA.questions:
+        if q.identity or q.group not in groups:
+            continue
+        if fc.asked(q, SCHEMA, settings_as_asked):
+            count += 1
+        elif q.unasked_value is not None:
+            fc.set_answer(settings_as_asked, q, q.from_debconf(q.unasked_value))
+    return ["<default>"] * count
 
 
 class CreateTest(unittest.TestCase):
@@ -910,8 +952,10 @@ class CreateTest(unittest.TestCase):
         self.assertEqual(len(cfg.override), 2)
         o = by_node[("bot", 2)]
         self.assertEqual(sorted(f.name for f, _ in o.ListFields()),
-                         ["bot_type", "bot_vin", "camera_positions", "pam_connection_type", "tail_serial_number"])
+                         ["bot_type", "bot_vin", "camera_positions", "pam_connection_type", "pam_type",
+                          "tail_serial_number"])
         self.assertEqual(q["pam_connection_type"].to_debconf(o.pam_connection_type), "none")
+        self.assertEqual(q["pam_type"].to_debconf(o.pam_type), "none")
 
         sbd = cfg.comms.iridium_sbd
         self.assertEqual([(b.id, b.imei) for b in sbd.bot], [(1, "300234010753370"), (2, "300234010753371")])
@@ -1049,7 +1093,10 @@ class CreateTest(unittest.TestCase):
         self.assertEqual((after.fleet, list(after.hubs), list(after.bots)),
                          (before.fleet, list(before.hubs), list(before.bots)))
         self.assertEqual(after.settings, before.settings)
-        self.assertEqual(list(after.override), list(before.override))
+        # bot 2 is a bio bot in a PAM fleet, so asking its questions again records that it has no PAM
+        expected_override = list(before.override)
+        expected_override[0].settings.pam_type = SCHEMA.NodeSettings.PAM_TYPE_NONE
+        self.assertEqual(list(after.override), expected_override)
         self.assertEqual(list(after.ssh.permanent_authorized_keys), list(before.ssh.permanent_authorized_keys))
         # the Yubikey is not asked for again: the keys in the file are kept
         self.assertEqual([(k.id, k.public_key) for k in after.ssh.hub],

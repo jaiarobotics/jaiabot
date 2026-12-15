@@ -5,7 +5,7 @@ Description: Choose a common option to edit
 
 Template: jaiabot-embedded/debconf_state_bot
 Type: select
-Choices: BACK, bot_id, bot_vin, arduino_type, tail_serial_number, bot_type, pam_connection_type, imu_type, data_offload_ignore_type, imu_install_type, temperature_sensor_type, pressure_sensor_type, motor_harness_type, camera_positions, additional_sensors, EXIT
+Choices: BACK, bot_id, bot_vin, arduino_type, tail_serial_number, bot_type, pam_type, pam_connection_type, imu_type, data_offload_ignore_type, imu_install_type, temperature_sensor_type, pressure_sensor_type, motor_harness_type, camera_positions, additional_sensors, EXIT
 Description: Choose a bot option to edit
 
 Template: jaiabot-embedded/debconf_state_hub
@@ -113,6 +113,12 @@ Type: select
 Choices: hydro, pam, bio, storm, none
 Default: hydro
 Description: What type of bot is your system?
+
+Template: jaiabot-embedded/pam_type
+Type: select
+Choices: dbv, aos, none
+Default: dbv
+Description: Which PAM recorder does this bot have?
 
 Template: jaiabot-embedded/pam_connection_type
 Type: select

@@ -83,8 +83,10 @@ class GeneratedFilesTest(unittest.TestCase):
         self.assertIn("turner_c_flour) choice=turner_c_fluor ;;", config)
         # hubs never answer bot_type
         self.assertIn("configure_hub() {\n    local state=\"hub_id\"\n    db_set jaiabot-embedded/bot_type none", config)
-        # warp only in simulation, pam connection only for pam bots
+        # warp only in simulation, pam type only for pam bots, pam connection only for dbv recorders
         self.assertIn('db_get jaiabot-embedded/mode\n                if [ "$RET" = "simulation" ]; then', config)
+        self.assertIn("db_set jaiabot-embedded/pam_type none", config)
+        self.assertIn('db_get jaiabot-embedded/pam_type\n                if [ "$RET" = "dbv" ]; then', config)
         self.assertIn("db_set jaiabot-embedded/pam_connection_type none", config)
         self.assertNotIn("camera_positions aft", config)
         # ids are re-asked until they pass the bounds check

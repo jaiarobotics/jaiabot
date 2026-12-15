@@ -199,7 +199,9 @@ QUESTION                  TYPE         DEFAULT   CHOICES
 additional_sensors        multiselect  none      turner_c_fluor, turner_c_fluor_2, aml, ppk, none
 arduino_type              select       none      spi, usb, none
 bot_id                    string       0
-bot_type                  select       hydro     hydro, pam, bio, none
+bot_type                  select       hydro     hydro, pam, bio, storm, none
+...
+pam_type                  select       dbv       dbv, aos, none
 ...
 ```
 
