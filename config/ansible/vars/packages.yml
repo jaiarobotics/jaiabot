@@ -10,7 +10,4 @@ jaiabot_packages:
   - goby3-apps
   - goby3-gui
   - goby3-moos
-  - libgoby3
-  - libgoby3-moos
-  - libdccl5
 

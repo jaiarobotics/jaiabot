@@ -54,14 +54,11 @@ RUN echo -e "deb [signed-by=/etc/apt/keyrings/gobysoft.gpg] http://packages.jaia
 RUN apt-get update && \
     apt-get -y upgrade && \
     apt-get -y install --no-install-recommends \
-            libdccl5:arm64 \
             libdccl5-dev:arm64 \
             dccl5-compiler:amd64 \
-            libgoby3:arm64 \
             libgoby3-dev:arm64 \
             libais-dev:arm64 \
             libgoby3-moos-dev:arm64 \
-            libgoby3-moos:arm64 \
             libgoby3-gui-dev:arm64 \
             goby3-interfaces:amd64 \
             python3-goby3 \

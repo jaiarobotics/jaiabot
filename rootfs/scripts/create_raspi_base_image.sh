@@ -292,7 +292,7 @@ fi
 sudo tar -C "$ROOTFS_PARTITION" --strip-components 1 \
    --xattrs --xattrs-include="*" -xpzf "$ROOTFS_TARBALL"
 
-GOBY_VERSION=$(chroot $ROOTFS_PARTITION dpkg-query -W -f='${Version}' libgoby3 | cut -d - -f 1)
+GOBY_VERSION=$(chroot $ROOTFS_PARTITION dpkg-query -W -f='${Version}' goby3-apps | cut -d - -f 1)
 JAIABOT_VERSION=$(chroot $ROOTFS_PARTITION dpkg-query -W -f='${Version}' libjaiabot | cut -d - -f 1)
 
 # Download the Raspberry Pi firmware tarball if we don't have it
