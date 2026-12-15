@@ -418,6 +418,7 @@ class AosPam:
                                    aos_cfg.audio_file_duration_sec,
                                    aos_cfg.audio_min_free_gb * 1e9, position, mission,
                                    lambda: self.version)
+        self.recording = self.audio.recording
         self.stream = AudioStream(aos_cfg.shm_name, self.audio)
         self.stream.start()
 

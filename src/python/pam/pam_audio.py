@@ -27,6 +27,8 @@ WAV_HEADER_BYTES = 44
 FLUSH_SEC = 5.0
 # Longer gaps start a new file rather than filling the old one with silence
 MAX_FILLED_GAP_SEC = 2.0
+# Present while recording is on, so it resumes after the driver or the bot restarts
+RECORDING_MARKER = '.recording'
 # A recorder whose clock was never set reports times from 2000
 EARLIEST_VALID_TIME = datetime(2020, 1, 1, tzinfo=timezone.utc).timestamp()
 
@@ -118,7 +120,10 @@ class AudioRecorder:
         self.monotonic = monotonic
 
         self._lock = threading.Lock()
-        self._recording = False
+        self._marker = os.path.join(directory, RECORDING_MARKER)
+        self._recording = os.path.exists(self._marker)
+        if self._recording:
+            log.warning('Resuming the PAM recording that was running before the driver restarted')
         self._wav = None
         self._details = None
         self._last_seqnum = None
@@ -150,8 +155,13 @@ class AudioRecorder:
     def set_recording(self, recording):
         with self._lock:
             self._recording = recording
-            if not recording:
+            if recording:
+                os.makedirs(self.directory, exist_ok=True)
+                open(self._marker, 'w').close()
+            else:
                 self._close('recording stopped')
+                if os.path.exists(self._marker):
+                    os.remove(self._marker)
 
     def add(self, packet):
         with self._lock:

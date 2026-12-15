@@ -147,6 +147,19 @@ class TestAudioRecorder(unittest.TestCase):
         self.assertEqual(details['firmware_version'], 'd728b8f 20261130T1836Z')
         self.assertEqual(details['board_serial'], '2CCA0769 4D06B437')
 
+    def test_recording_resumes_after_restart(self):
+        self.recorder.set_recording(True)
+        self.feed(10)
+        self.recorder.close('shutdown')
+
+        self.recorder = self.make_recorder()
+        self.assertTrue(self.recorder.recording)
+        self.feed(10)
+        self.assertEqual(len(self.wavs()), 2)
+
+        self.recorder.set_recording(False)
+        self.assertFalse(self.make_recorder().recording)
+
     def test_header_current_while_recording(self):
         self.recorder.set_recording(True)
         self.feed(int(pam_audio.FLUSH_SEC / PACKET_SEC) + 2)
