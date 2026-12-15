@@ -46,11 +46,13 @@ class GenEnv:
         self.log_dir = os.path.join(self.dir, "log")
         stub_bin = os.path.join(self.dir, "bin")
         os.makedirs(stub_bin)
-        # systemd.py enables a hub's Apache site as soon as it has written it
+        self.system_calls_log = os.path.join(self.dir, "system_calls")
+        # stand in for the tools systemd.py changes the running system with
         for tool in ("systemctl", "a2ensite"):
             path = os.path.join(stub_bin, tool)
             with open(path, "w") as f:
-                f.write("#!/bin/sh\nexit 0\n")
+                f.write('#!/bin/sh\necho "{} $@" >> "{}"\nexit 0\n'.format(
+                    tool, self.system_calls_log))
             os.chmod(path, 0o755)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("jaia_")}
         python_path = [str(STUBS_DIR), os.environ.get("PYTHONPATH")]
@@ -62,6 +64,13 @@ class GenEnv:
 
     def cleanup(self):
         shutil.rmtree(self.dir, ignore_errors=True)
+
+    def system_calls(self):
+        """The systemctl and a2ensite command lines run so far."""
+        if not os.path.exists(self.system_calls_log):
+            return []
+        with open(self.system_calls_log) as f:
+            return f.read().splitlines()
 
     def app_config(self, node_type, app, **jaia_environment):
         """Run bot.py or hub.py for one app with the given jaia_* environment

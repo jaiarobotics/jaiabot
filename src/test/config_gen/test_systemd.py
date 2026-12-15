@@ -55,6 +55,12 @@ class SystemdUnitsTest(unittest.TestCase):
             with self.subTest(node=node):
                 self.assertEqual([name for name in units if "pam_reset" in name], [])
 
+    def test_units_written_elsewhere_change_nothing_on_this_system(self):
+        """systemctl and a2ensite act on the system's own systemd and Apache,
+        which do not read the directories the units were written to."""
+        self.assertIn("jcc.conf", self.units["hub"])
+        self.assertEqual(self.gen.system_calls(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

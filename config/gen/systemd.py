@@ -32,6 +32,7 @@ except Exception as e:
     
 gen_dir_default=script_dir    
 ansible_dir_default=os.path.realpath(script_dir + '/../ansible')
+apache_sites_dir_default='/etc/apache2/sites-available'
 
 parser = argparse.ArgumentParser(description='Generate systemd services for JaiaBot and JaiaHub. All bot/hub configuration is read from the debconf database (or a debconf-set-selections file); only the deployment layout is given on the command line.', formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 parser.add_argument('--debconf_selections', default=None, help='Read configuration from this debconf-set-selections format file instead of the live debconf database. Used by the from-source deploy path and for testing without a debconf database.')
@@ -42,7 +43,7 @@ parser.add_argument('--moos_bin_dir', default=moos_bin_dir_default, help='Direct
 parser.add_argument('--gen_dir', default=gen_dir_default, help='Directory to the configuration generation scripts')
 parser.add_argument('--ansible_dir', default=ansible_dir_default, help='Directory to the Ansible configuration')
 parser.add_argument('--systemd_dir', default='/etc/systemd/system', help='Directory to write systemd services to')
-parser.add_argument('--apache_sites_dir', default='/etc/apache2/sites-available', help='Directory to write the Apache site for the web apps to')
+parser.add_argument('--apache_sites_dir', default=apache_sites_dir_default, help='Directory to write the Apache site for the web apps to. The site is only enabled when written to the default directory')
 parser.add_argument('--enable', action='store_true', help='If set, run systemctl enable on all services')
 parser.add_argument('--disable', action='store_true', help='If set, run systemctl disable on all services')
 parser.add_argument('--log_dir', default='/var/log/jaiabot', help='Directory to write log files to')
@@ -1011,9 +1012,12 @@ for app in jaiabot_apps:
         if disable:
             services_to_disable.append(service)
         if app['template'] == 'jcc.conf.in':
-            print('Enabling ' + service)
-            subprocess.run('a2ensite ' + service, check=True, shell=True)
-            subprocess.run('if systemctl is-active --quiet apache2; then systemctl reload apache2; else systemctl start apache2; fi', check=True, shell=True)
+            if os.path.realpath(args.apache_sites_dir) == os.path.realpath(apache_sites_dir_default):
+                print('Enabling ' + service)
+                subprocess.run('a2ensite ' + service, check=True, shell=True)
+                subprocess.run('if systemctl is-active --quiet apache2; then systemctl reload apache2; else systemctl start apache2; fi', check=True, shell=True)
+            else:
+                print('Not enabling ' + service + ': Apache reads its sites from ' + apache_sites_dir_default)
 
 # check if the firmware is run on this type (bot/hub), at this time (runtime/simulation), and if the system has the capability
 def is_firm_run(firm):
