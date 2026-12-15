@@ -34,6 +34,7 @@ class JaiabotDriverIMU(SingleThreadApplication):
             sample_frequency=self.cfg.wave_analysis_frequency,
             dump_html_flag=self.cfg.dump_wave_analysis_html)
         self._responding = True
+        self._last_good_reading = goby.time.now()
 
         self.interprocess().subscribe(groups.imu, IMUCommand, self._on_command)
         if self.cfg.simulate:
@@ -70,6 +71,7 @@ class JaiabotDriverIMU(SingleThreadApplication):
             return
 
         self._responding = True
+        self._last_good_reading = goby.time.now()
         imu_data = reading.convertToIMUData()
         self._analyzer.addIMUData(imu_data)
 
@@ -87,7 +89,9 @@ class JaiabotDriverIMU(SingleThreadApplication):
         from goby.middleware.protobuf import coroner_pb2
         from jaiabot.messages import health_pb2
 
-        if not self._responding:
+        now = goby.time.now()
+        if not self._responding and \
+                now - self._last_good_reading >= self.cfg.not_responding_after_seconds:
             health.state = coroner_pb2.HEALTH__FAILED
             health.Extensions[health_pb2.jaiabot_thread].error.append(
                 health_pb2.ERROR__NOT_RESPONDING__JAIABOT_IMU)
