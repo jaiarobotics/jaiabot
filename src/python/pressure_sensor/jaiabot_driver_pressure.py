@@ -109,11 +109,13 @@ class JaiabotDriverPressure(SingleThreadApplication):
         from goby.middleware.protobuf import coroner_pb2
         from jaiabot.messages import health_pb2
 
-        if not self._responding:
+        now = goby.time.now()
+        if not self._responding and \
+                now - self._last_published >= self.cfg.not_responding_after_seconds:
             health.state = coroner_pb2.HEALTH__FAILED
             health.Extensions[health_pb2.jaiabot_thread].error.append(
                 health_pb2.ERROR__NOT_RESPONDING__JAIABOT_BLUEROBOTICS_PRESSURE_SENSOR_DRIVER)
-        elif goby.time.now() - self._last_published > self.cfg.data_timeout_seconds:
+        elif now - self._last_published > self.cfg.data_timeout_seconds:
             # reading without error but publishing nothing looks healthy from the outside
             health.state = coroner_pb2.HEALTH__DEGRADED
             health.Extensions[health_pb2.jaiabot_thread].warning.append(
