@@ -49,7 +49,7 @@ HUB1_SSH_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGh1YiAxIHlhYmlrZXkga2V5 hub
 ANSWER_WITH_KEY = CLOUDHUB_ANSWER + "# jaia-cloudhub-ssh-key: " + NEW_CLOUDHUB_SSH_KEY + "\n"
 
 STUBS = {
-    "sudo": 'exec "$@"\n',
+    "sudo": 'echo "sudo $*" >> "$JAIA_TEST_ARGV"\nexec "$@"\n',
     "mount": 'echo "mount $*" >> "$JAIA_TEST_CALLS"\n',
     "chown": 'echo "chown $*" >> "$JAIA_TEST_CALLS"\n',
     # Unreachable for the first $JAIA_TEST_NC_FAILURES probes, then reachable
@@ -91,6 +91,9 @@ exit ${JAIA_TEST_SSH_STATUS:-0}
             'while [ $# -gt 0 ]; do [ "$1" = --bootdir ] && dir=$2; shift; done\n'
             'echo "restored bootstrap key" > "$dir/jaiabot/init/id_vpn_tmp"\n',
 }
+
+# Run for real, with their command lines recorded, as ps would show them to any local user
+PASS_THROUGH = ["awk", "sed", "install", "cat", "tee", "cp", "mv", "grep"]
 
 
 class PackagingTest(unittest.TestCase):
@@ -145,6 +148,13 @@ class NodeEnrollTest(unittest.TestCase):
             with open(path, "w") as f:
                 f.write("#!/bin/sh\n" + body)
             os.chmod(path, 0o755)
+        for name in PASS_THROUGH:
+            path = os.path.join(fake_bin, name)
+            with open(path, "w") as f:
+                f.write('#!/bin/sh\necho "{0} $*" >> "$JAIA_TEST_ARGV"\nexec {1} "$@"\n'.format(
+                    name, shutil.which(name)))
+            os.chmod(path, 0o755)
+        self.argv = os.path.join(self.dir, "argv")
 
         self.fleet_cfg_dir = os.path.join(self.dir, "etc")
         os.makedirs(self.fleet_cfg_dir)
@@ -167,6 +177,7 @@ class NodeEnrollTest(unittest.TestCase):
             JAIA_FLEET_CFG_DIR=self.fleet_cfg_dir,
             JAIA_HUB_KEYS_FILE=self.hub_keys,
             JAIA_TEST_CALLS=self.calls,
+            JAIA_TEST_ARGV=self.argv,
             JAIA_TEST_ANSWER=self.answer,
         )
 
@@ -273,6 +284,18 @@ class NodeEnrollTest(unittest.TestCase):
         self.assertIn("PrivateKey = " + NODE_PRIVKEY, config)
         self.assertNotIn(PLACEHOLDER, config)
         self.assertIn(SERVER_PUBKEY, config)
+
+    def test_the_private_key_is_on_no_command_line(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        with open(self.argv) as f:
+            command_lines = f.read()
+        self.assertIn("install", command_lines)
+        self.assertNotIn(NODE_PRIVKEY, command_lines)
+
+    def test_the_installed_config_is_readable_by_root_only(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        mode = os.stat(os.path.join(self.wg_dir, "wg_jaia_ch7.conf")).st_mode
+        self.assertEqual(mode & 0o777, 0o600)
 
     def test_an_existing_key_is_kept(self):
         """Re-running must not change the identity the CloudHub already knows."""

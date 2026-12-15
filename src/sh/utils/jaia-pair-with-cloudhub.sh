@@ -195,8 +195,10 @@ fi
 
 CLOUDHUB_SSH_KEY=$(sed -n 's/^# jaia-cloudhub-ssh-key: //p' ${CONF} | head -1)
 sed -i '/^# jaia-cloudhub-ssh-key: /d' ${CONF}
-sed -i "s|^PrivateKey =.*|PrivateKey = $(sudo cat ${WG_DIR}/privatekey)|" ${CONF}
-sudo install -m 600 ${CONF} ${WG_CONF}
+# Read from its file, so the private key is never on a command line
+sudo awk -v keyfile="${WG_DIR}/privatekey" \
+    '/^PrivateKey *=/ { getline key < keyfile; print "PrivateKey = " key; next } { print }' \
+    ${CONF} | sudo install -m 600 /dev/stdin ${WG_CONF}
 
 # Spent only now: a run that could not enroll leaves the key where this one
 # found it, so the node can be made to try again without being re-imaged. And
