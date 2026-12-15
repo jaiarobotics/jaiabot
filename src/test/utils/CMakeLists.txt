@@ -24,3 +24,6 @@ add_test(NAME jaiabot_test_utils_arduino_compatibility COMMAND jaiabot_test_util
 add_executable(jaiabot_test_utils_task_packet_file task_packet_file.cpp)
 target_link_libraries(jaiabot_test_utils_task_packet_file goby)
 add_test(NAME jaiabot_test_utils_task_packet_file COMMAND jaiabot_test_utils_task_packet_file)
+
+add_executable(jaiabot_test_utils_spike_filter spike_filter.cpp)
+add_test(NAME jaiabot_test_utils_spike_filter COMMAND jaiabot_test_utils_spike_filter)

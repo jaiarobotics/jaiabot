@@ -139,6 +139,16 @@ struct MissionManagerStateMachine
     void calculate_pressure_adjusted(
         const jaiabot::protobuf::PressureTemperatureData& pressure_temperature)
     {
+        if (!pressure_spike_filter_.accept(pressure_temperature.pressure_raw()))
+        {
+            goby::glog.is_warn() && goby::glog << "Ignoring pressure reading "
+                                               << pressure_temperature.pressure_raw()
+                                               << " dbar: more than " << cfg().max_pressure_step()
+                                               << " dbar from the last accepted reading ("
+                                               << current_pressure() << " dbar)" << std::endl;
+            return;
+        }
+
         jaiabot::protobuf::PressureAdjustedData pa;
 
         set_current_pressure(pressure_temperature.pressure_raw());
@@ -421,6 +431,7 @@ struct MissionManagerStateMachine
     double start_of_dive_pressure_{0};
     double start_of_dive_depth_{0};
     double current_pressure_{0};
+    jaiabot::utils::SpikeFilter pressure_spike_filter_{cfg().max_pressure_step()};
     // if we don't get latitude information, we'll compute depth based on mid-latitude
     // (45 degrees), which will introduce up to 0.27% error at 500 meters depth
     // at the equator or the poles
