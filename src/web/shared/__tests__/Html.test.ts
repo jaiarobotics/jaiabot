@@ -48,4 +48,12 @@ describe("formatNumber", () => {
         expect(formatNumber("<b>1</b>", 2)).toBe("?");
         expect(formatNumber(Infinity, 2)).toBe("?");
     });
+
+    test("does not show blank or boolean values as zero", () => {
+        for (const value of ["", "  ", "\n", false, true, [], [5], {}]) {
+            expect(formatNumber(value, 1)).toBe("?");
+        }
+        expect(formatNumber("0", 1)).toBe("0.0");
+        expect(formatNumber(" 2.5 ", 1)).toBe("2.5");
+    });
 });

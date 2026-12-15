@@ -24,8 +24,10 @@ export function safeHtml(strings: TemplateStringsArray, ...values: unknown[]) {
 }
 
 export function formatNumber(value: unknown, digits?: number) {
+    // Number() makes "", whitespace, false and [] zero, which would pass for a real reading
+    const numeric = typeof value === "number" || (typeof value === "string" && value.trim() !== "");
     const number = Number(value);
-    if (value == null || !Number.isFinite(number)) {
+    if (!numeric || !Number.isFinite(number)) {
         return "?";
     }
     return digits == null ? String(number) : number.toFixed(digits);
