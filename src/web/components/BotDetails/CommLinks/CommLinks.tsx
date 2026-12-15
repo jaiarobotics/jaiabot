@@ -24,7 +24,7 @@ export default function CommLinks(props: Props) {
 
     return (
         <DetailsAccordion
-            name={BotAccordionNames.COMM_LINKS}
+            botAccordionName={BotAccordionNames.COMM_LINKS}
             title="Comm Links"
             expanded={jaiaContext.botAccordionStates.commLinks}
         >
