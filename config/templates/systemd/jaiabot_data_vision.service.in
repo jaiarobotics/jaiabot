@@ -7,6 +7,7 @@ After=jaiabot_health.service
 [Service]
 User=$user
 Group=$group
+SyslogIdentifier=$app_name
 
 $environment
 Environment="PATH=$jaiabot_share_dir/jaiabot/python/venv/bin:/usr/bin"

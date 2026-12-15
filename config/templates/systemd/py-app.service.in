@@ -9,6 +9,7 @@ $extra_unit
 User=$user
 Group=$group
 Restart=$restart
+SyslogIdentifier=$app_name
 
 $environment
 ExecStartPre=$jaiabot_bin_dir/jaiabot_failure_reporter -C '$gen jaiabot_failure_reporter' --state START --error_code $error_on_fail --service_name $service

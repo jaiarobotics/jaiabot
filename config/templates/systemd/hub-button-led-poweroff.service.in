@@ -5,6 +5,7 @@ Before=final.target
 
 [Service]
 Type=oneshot
+SyslogIdentifier=$app_name
 ExecStartPre=/usr/bin/systemctl stop jaia_firm_hub-button-trigger_py.service
 ExecStartPre=/usr/bin/systemctl stop jaia_firm_hub-button-led-services-running_py.service
 # Run python code within a pre-installed venv

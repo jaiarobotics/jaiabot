@@ -77,8 +77,7 @@ except:
 
 
 def app_block(verbosities, debug_log_file_dir, omit_debug_log=False):
-    # placeholder for non-Goby apps to avoid having to define in verbosities when not used.
-    default_verbosities = {'runtime': {'tty': 'MUST_SET_IN_BOT/HUB.PY', 'log': 'MUST_SET_IN_BOT/HUB.PY'}, 'simulation': {'tty': 'MUST_SET_IN_BOT/HUB.PY', 'log': 'MUST_SET_IN_BOT/HUB.PY'}}
+    default_verbosities = {'runtime': {'tty': 'WARN', 'log': 'WARN'}, 'simulation': {'tty': 'WARN', 'log': 'WARN'}}
     app_verbosity = verbosities.get(app, default_verbosities)
 
     if is_simulation():
