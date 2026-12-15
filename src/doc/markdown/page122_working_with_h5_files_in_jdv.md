@@ -321,6 +321,10 @@ The **KMZ** download button on the JDV map saves a `map.kmz` file built from the
 *Only task packets are exported. The bot's track, the depth contours, the plots and any layers imported into the map are not in the file.*
 
 The **KMZ** upload button next to it adds a `.kmz` or `.kml` file to the map as a layer.
+
+##### Limitations
+- *The export is all or nothing. A dive with a depth achieved but no start location, or a drift with a duration but no end location, stops it: JDV shows an error and saves no file, even when the other task packets are complete.* <br>
+- *A `.kmz` file to import must hold its KML as `doc.kml` at the top level of the archive, which is how JDV writes it. A KMZ whose KML has another name does not load. A plain `.kml` file can have any name.* <br>
 <br>
 
 *This documentation partially produced by LLM AI*
