@@ -9,7 +9,11 @@ jaia_dir=${HOME}/jaiabot
 repo=${jaiabot_repo:-release}
 jaiabot_list=/etc/apt/sources.list.d/jaiabot.list
 
-package_version() { dpkg-query -W -f='${Version}' "$1" | sed 's/~.*//'; }
+# Goby and DCCL name their library packages by version (libgoby3.8, libdccl5.2), so match a pattern
+library_version() {
+    dpkg-query -W -f='${db:Status-Abbrev}${Version}\n' "$1" 2>/dev/null |
+        sed -n 's/^ii *//p' | sed 's/~.*//' | sort -u | paste -sd,
+}
 
 echo "🟢 Verifying this machine follows the '${repo}' apt repository"
 # the repository component of the uncommented packages.jaia.tech entries, which is empty for a
@@ -33,8 +37,12 @@ else
 fi
 
 echo "🟢 Verifying goby and dccl versions match"
-local_libgoby_version=$(package_version libgoby3)
-local_libdccl_version=$(package_version libdccl5)
+local_libgoby_version=$(library_version 'libgoby3.[0-9]*')
+local_libdccl_version=$(library_version 'libdccl5.[0-9]*')
+if [ -z "${local_libgoby_version}" ] || [ -z "${local_libdccl_version}" ]; then
+    echo "❌ Could not find the goby or dccl library package on this machine"
+    exit 1
+fi
 echo "Local  versions: ${local_libdccl_version} ${local_libgoby_version}"
 echo "Docker versions: ${docker_libdccl_version} ${docker_libgoby_version}"
 

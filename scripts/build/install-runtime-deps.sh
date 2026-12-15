@@ -12,7 +12,8 @@
 # Usage: install-runtime-deps.sh <binary package> [<binary package> ...]
 #   e.g. install-runtime-deps.sh jaiabot-python jaiabot-web
 #
-# Packages already installed are skipped, so the common case needs neither sudo nor network.
+# Packages already installed at a version that meets debian/control are skipped, so the common
+# case needs neither sudo nor network.
 # Failure to install is a warning, not an error - the caller is better placed to decide whether
 # a missing package is fatal.
 
@@ -32,9 +33,9 @@ if [ ! -f "${control}" ]; then
 fi
 
 # Pull the Depends fields of the requested stanzas out of the deb822 control file, then reduce
-# each entry to a bare package name: drop version constraints "(>= 1.0)", architecture
-# qualifiers "[amd64]", build profiles "<!nodoc>", substvars "${shlibs:Depends}", and the
-# jaiabot packages this tree builds itself.
+# each entry to "<package> [<relation> <version>]": drop architecture qualifiers "[amd64]", build
+# profiles "<!nodoc>", substvars "${shlibs:Depends}", and the jaiabot packages this tree builds
+# itself.
 depends=$(awk -v wanted=" $* " '
     /^[^ \t]/ { collecting = 0 }
     /^$/      { pkg = "" }
@@ -53,8 +54,8 @@ depends=$(awk -v wanted=" $* " '
     collecting && /^[ \t]/ { print }
 ' "${control}" |
     tr ',' '\n' |
-    sed -e 's/([^)]*)//g' -e 's/\[[^]]*\]//g' -e 's/<[^>]*>//g' \
-        -e 's/[[:space:]]//g' |
+    sed -e 's/\[[^]]*\]//g' -e 's/<[^>]*>//g' -e 's/[[:space:]]//g' \
+        -e 's/^\([^(]*\)(\([<>=]*\)\(.*\))$/\1 \2 \3/' |
     grep -v '^\${' |
     grep -v '^\(lib\)\?jaiabot' |
     grep -v '^$' |
@@ -71,22 +72,25 @@ provided=$(dpkg-query -W -f='${Status}|${Provides}\n' 2>/dev/null |
     sed -e 's/([^)]*)//g' -e 's/[[:space:]]//g' | grep -v '^$' | sort -u)
 
 missing=()
-for pkg in ${depends}; do
-    if dpkg-query -W -f='${Status}' "${pkg}" 2>/dev/null | grep -q "^install ok installed$"; then
-        continue
-    fi
-    if printf '%s\n' "${provided}" | grep -qxF "${pkg}"; then
+while read -r pkg relation version; do
+    installed=$(dpkg-query -W -f='${Status}|${Version}' "${pkg}" 2>/dev/null |
+        sed -n 's/^install ok installed|//p')
+    if [ -n "${installed}" ]; then
+        if [ -z "${relation}" ] || dpkg --compare-versions "${installed}" "${relation}" "${version}"; then
+            continue
+        fi
+    elif [ -z "${relation}" ] && printf '%s\n' "${provided}" | grep -qxF "${pkg}"; then
         continue
     fi
     missing+=("${pkg}")
-done
+done <<< "${depends}"
 
 if [ ${#missing[@]} -eq 0 ]; then
     echo "🟢 Runtime dependencies of $* are already installed"
     exit 0
 fi
 
-echo "🟢 Installing ${#missing[@]} missing runtime dependencies of $*: ${missing[*]}"
+echo "🟢 Installing or upgrading ${#missing[@]} runtime dependencies of $*: ${missing[*]}"
 
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""

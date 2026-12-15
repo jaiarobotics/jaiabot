@@ -64,11 +64,17 @@ echo "🟢 Cleaning old library files"
 docker_run -t ${image_name} ./scripts/build/clean-lib-directory.py
 
 # The targets must have the same goby and dccl versions as the image the binaries were built against
-image_package_version() {
-    docker_run ${image_name} dpkg-query -W -f='${Version}' "$1" | sed 's/~.*//'
+# Goby and DCCL name their library packages by version (libgoby3.8, libdccl5.2), so match a pattern
+image_library_version() {
+    docker_run ${image_name} dpkg-query -W -f='${db:Status-Abbrev}${Version}\n' "$1" 2>/dev/null |
+        sed -n 's/^ii *//p' | sed 's/~.*//' | sort -u | paste -sd,
 }
-docker_libgoby_version=$(image_package_version libgoby3)
-docker_libdccl_version=$(image_package_version libdccl5)
+docker_libgoby_version=$(image_library_version 'libgoby3.[0-9]*')
+docker_libdccl_version=$(image_library_version 'libdccl5.[0-9]*')
+if [ -z "${docker_libgoby_version}" ] || [ -z "${docker_libdccl_version}" ]; then
+    echo "❌ Could not find the goby or dccl library package in the ${image_name} image"
+    exit 1
+fi
 
 if [ $# -eq 0 ]; then
     echo "             -----------"
