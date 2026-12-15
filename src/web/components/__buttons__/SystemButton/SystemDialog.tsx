@@ -7,6 +7,7 @@ interface DialogProps {
     disabledCode: DisabledCodes;
     onClose: (dialogAction: DialogActions) => void;
     systemButton: SystemButtonTypes;
+    confirmMessage?: string;
 }
 
 interface TitleProps {
@@ -36,13 +37,13 @@ export function SystemDialog(props: DialogProps) {
     };
 
     /**
-     * Creates the alert message for each system button type
+     * Creates the message for each system button type
      *
-     * @returns {string} Alert message when the button is not available
+     * @returns {string} Alert message when the button is not available, otherwise the confirm message
      */
     const generateAlertMessage = () => {
         if (props.disabledCode === DisabledCodes.NONE) {
-            return "";
+            return props.confirmMessage ?? "";
         }
         // Note: alert dialogs are only used for Bot buttons
         const endMsg = "command cannot be sent because the Bot needs to be stopped.";

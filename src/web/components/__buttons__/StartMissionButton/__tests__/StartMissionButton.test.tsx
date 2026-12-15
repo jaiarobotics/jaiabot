@@ -142,6 +142,23 @@ test("Button click with critically low battery", async () => {
     expect(screen.getByText("Override"));
 });
 
+test("Button click with a mission that has no waypoints", async () => {
+    render(
+        <StartMissionButton
+            bot={bots.getBot(5)}
+            mission={new Mission()}
+            missionSetName="Mission Set"
+        />,
+    );
+    const button = screen.getByRole("button", { name: "start-mission-individual-bot" });
+    await userEvent.click(button);
+    expect(screen.getByText("Alert"));
+    expect(screen.getByText(messages.get(DisabledCodes.NO_WAYPOINTS)));
+    expect(screen.getByText("Close"));
+    // Only the helper text that appears when hovering over the button remains
+    expect(screen.getAllByText("Start Mission").length).toBe(1);
+});
+
 test("Start mission", async () => {
     render(
         <StartMissionButton

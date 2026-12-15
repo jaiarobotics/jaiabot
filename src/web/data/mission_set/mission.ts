@@ -403,6 +403,11 @@ export default class Mission {
         if (index !== undefined) this.waypoints[index].setLocation(location);
     }
 
+    /** Whether the plan sent to the bot would carry at least one goal. */
+    hasGoals(): boolean {
+        return this.visibleWaypoints().length > 0;
+    }
+
     packageMissionForHub(missionSetName: string) {
         const plan = this.buildPlan();
         const missionPlan: MissionPlan = {
