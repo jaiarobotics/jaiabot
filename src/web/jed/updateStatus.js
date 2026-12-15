@@ -1,5 +1,47 @@
 import { byId } from "./domQuery.js";
 
+const COLUMNS = [
+    "Bot ID",
+    "Mission State",
+    "Latitude (°)",
+    "Longitude (°)",
+    "Distance (m)",
+    "Depth (m)",
+    "Ground Speed (m/s)",
+    "Course Over Ground (°)",
+    "Heading (°)",
+    "Pitch (°)",
+    "Roll (°)",
+    "Temperature (℃)",
+    "Salinity (PSU(ppt))",
+    "Status Age (s)",
+    "Command Age (s)",
+];
+
+function fixed(value, digits, missing = "?") {
+    return typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : missing;
+}
+
+// Cells are text, never markup, as the values come from the hub's status feed
+function row(cellTag, values) {
+    const tr = document.createElement("tr");
+    for (const value of values) {
+        const cell = document.createElement(cellTag);
+        cell.textContent = value;
+        tr.appendChild(cell);
+    }
+    return tr;
+}
+
+function loggingLabel(color, botIds, state) {
+    const label = document.createElement("label");
+    label.style.color = color;
+    label.style.display = "inline-block";
+    label.textContent =
+        "Bots: " + botIds.map((id) => id + ", ").join("") + "Logging Status: " + state;
+    return label;
+}
+
 // Updates the status element with a status response object
 function updateStatus(status) {
     const bots = status["bots"];
@@ -8,79 +50,64 @@ function updateStatus(status) {
     // For now we just handle one hub
     const hub = hubs[0];
 
-    const table = byId("statusTable");
-    var innerHTML =
-        "<tr><th>Bot ID</th><th>Mission State</th><th>Latitude (°)</th><th>Longitude (°)</th><th>Distance (m)</th><th>Depth (m)</th><th>Ground Speed (m/s)</th><th>Course Over Ground (°)</th><th>Heading (°)</th><th>Pitch (°)</th><th>Roll (°)</th><th>Temperature (℃)</th><th>Salinity (PSU(ppt))</th><th>Vcc Voltage (V)</th><th>Vcc Current (A)</th><th>5V Current (A)</th><th>Status Age (s)</th><th>Command Age (s)</th></tr>";
-    var loggingStatusInnerUp = "<label style='color:black; display: inline-block;'>Bots: ";
-    var loggingStatusInnerDown = "<label style='color:red; display: inline-block;'>Bots: ";
-    var loggingStatusInner = "";
-    var isLogging = false;
-    var isNotLogging = false;
+    const rows = [row("th", COLUMNS)];
+    const loggingBotIds = [];
+    const notLoggingBotIds = [];
 
     let now_us = Date.now() * 1e3;
 
-    var loggingStatus = byId("loggingStatus");
-
-    for (const [botId, bot] of Object.entries(bots)) {
+    for (const bot of Object.values(bots)) {
         // Alert user that data is not being logged
         if (
             bot.missionState == "PRE_DEPLOYMENT__IDLE" ||
             bot.missionState == "POST_DEPLOYMENT__IDLE"
         ) {
-            loggingStatusInnerDown += bot.bot_id + ", ";
-            isNotLogging = true;
+            notLoggingBotIds.push(bot.bot_id);
         } else {
-            loggingStatusInnerUp += bot.bot_id + ", ";
-            isLogging = true;
+            loggingBotIds.push(bot.bot_id);
         }
-
-        innerHTML += "<tr>";
-        innerHTML += "<td>" + bot.bot_id + "</td>";
-
-        innerHTML += "<td>" + bot.mission_state + "</td>";
-
-        let bot_location = bot.location || null;
-        let hub_location = hub?.location || null;
-        innerHTML += "<td>" + (bot.location?.lat?.toFixed(6) || "❌") + "</td>";
-        innerHTML += "<td>" + (bot.location?.lon?.toFixed(6) || "❌") + "</td>";
-
-        const d = latlon_distance(bot_location, hub_location);
-        innerHTML += "<td>" + d?.toFixed(1) || "?" + "</td>";
-
-        innerHTML += "<td>" + (bot.depth?.toFixed(1) || "?") + "</td>";
-
-        innerHTML += "<td>" + (bot.speed?.over_ground?.toFixed(1) || "?") + "</td>";
-        innerHTML += "<td>" + (bot.attitude?.course_over_ground?.toFixed(1) || "?") + "</td>";
-        innerHTML += "<td>" + (bot.attitude?.heading?.toFixed(1) || "?") + "</td>";
-        innerHTML += "<td>" + (bot.attitude?.pitch?.toFixed(1) || "?") + "</td>";
-        innerHTML += "<td>" + (bot.attitude?.roll?.toFixed(1) || "?") + "</td>";
-
-        innerHTML += "<td>" + (bot.temperature?.toFixed(1) || "?") + "</td>";
-
-        innerHTML += "<td>" + (bot.salinity?.toFixed(1) || "?") + "</td>";
-
-        innerHTML += "<td>" + Math.max(0.0, bot.portalStatusAge / 1e6).toFixed(0) + "</td>";
 
         const lastCommandTime = bot.last_command_time
             ? ((now_us - bot.last_command_time) / 1e6).toFixed(0)
             : "";
-        innerHTML += "<td>" + lastCommandTime + "</td>";
 
-        innerHTML += "</tr>";
+        rows.push(
+            row("td", [
+                String(bot.bot_id),
+                String(bot.mission_state ?? ""),
+                fixed(bot.location?.lat, 6, "❌"),
+                fixed(bot.location?.lon, 6, "❌"),
+                fixed(latlon_distance(bot.location, hub?.location), 1),
+                fixed(bot.depth, 1),
+                fixed(bot.speed?.over_ground, 1),
+                fixed(bot.attitude?.course_over_ground, 1),
+                fixed(bot.attitude?.heading, 1),
+                fixed(bot.attitude?.pitch, 1),
+                fixed(bot.attitude?.roll, 1),
+                fixed(bot.temperature, 1),
+                fixed(bot.salinity, 1),
+                Math.max(0.0, bot.portalStatusAge / 1e6).toFixed(0),
+                lastCommandTime,
+            ]),
+        );
     }
-    loggingStatusInnerUp += "Logging Status: Logging</label>";
-    loggingStatusInnerDown += "Logging Status: Not Logging (Activate For Logging)</label>";
 
+    const loggingUp = loggingLabel("black", loggingBotIds, "Logging");
+    const loggingDown = loggingLabel("red", notLoggingBotIds, "Not Logging (Activate For Logging)");
+    const isLogging = loggingBotIds.length > 0;
+    const isNotLogging = notLoggingBotIds.length > 0;
+
+    let loggingStatusNodes;
     if (isNotLogging && isLogging) {
-        loggingStatusInner = loggingStatusInnerDown + "<br>" + loggingStatusInnerUp;
-    } else if (isNotLogging && !isLogging) {
-        loggingStatusInner = loggingStatusInnerDown;
+        loggingStatusNodes = [loggingDown, document.createElement("br"), loggingUp];
+    } else if (isNotLogging) {
+        loggingStatusNodes = [loggingDown];
     } else {
-        loggingStatusInner = loggingStatusInnerUp;
+        loggingStatusNodes = [loggingUp];
     }
 
-    loggingStatus.innerHTML = loggingStatusInner;
-    table.innerHTML = innerHTML;
+    byId("loggingStatus").replaceChildren(...loggingStatusNodes);
+    byId("statusTable").replaceChildren(...rows);
 }
 
 // Calculate xyz position of lat/lon point
