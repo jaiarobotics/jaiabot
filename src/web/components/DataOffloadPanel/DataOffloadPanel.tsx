@@ -77,7 +77,10 @@ export default function DataOffloadPanel() {
                 </AccordionDetails>
             </Accordion>
             {bots.includesPAM() && (
-                <Accordion className="accordion-container">
+                <Accordion
+                    className="accordion-container"
+                    slotProps={{ transition: { unmountOnExit: true } }}
+                >
                     <AccordionSummary className="accordion-summary" expandIcon={<ExpandMoreIcon />}>
                         PAM Audio
                     </AccordionSummary>

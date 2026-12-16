@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
+import RefreshIcon from "@mui/icons-material/Refresh";
 
 import {
     PamAudioQuery_Action,
@@ -139,6 +141,12 @@ export default function PamAudio() {
         return () => clearInterval(timer);
     }, [copying, botID]);
 
+    useEffect(() => {
+        if (botID !== undefined) {
+            list(botID);
+        }
+    }, [botID]);
+
     if (pamBotIDs.length === 0) {
         return null;
     }
@@ -171,13 +179,15 @@ export default function PamAudio() {
                         </option>
                     ))}
                 </select>
-                <button
-                    aria-label="list-pam-audio"
+                <IconButton
+                    aria-label="refresh-pam-audio"
+                    title="Refresh"
+                    size="small"
                     disabled={loading || botID === undefined}
                     onClick={() => botID !== undefined && list(botID)}
                 >
-                    {loading ? "Listing..." : "List"}
-                </button>
+                    <RefreshIcon />
+                </IconButton>
                 <button
                     aria-label="copy-pam-audio"
                     disabled={chosen.size === 0 || copying}
@@ -195,6 +205,10 @@ export default function PamAudio() {
                     </div>
                     <LinearProgress variant="determinate" value={transfer?.percentage ?? 0} />
                 </div>
+            )}
+
+            {loading && recordings === undefined && (
+                <div className="pam-audio-empty">Listing recordings on Bot {botID}...</div>
             )}
 
             {recordings !== undefined && recordings.length === 0 && (
