@@ -54,6 +54,15 @@ struct StationKeep
         goby::time::SteadyClock::duration setpoint_duration =
             std::chrono::seconds(setpoint_seconds);
         setpoint_stop_ = setpoint_start + setpoint_duration;
+
+        boost::optional<protobuf::MissionTask> current_task = context<Task>().current_task();
+        if (current_task && current_task->start_pam())
+        {
+            context<InMission>().set_is_pam_recording(true);
+            auto pam_command = PamCommand();
+            pam_command.set_type(PamCommand::CMD_START);
+            this->interprocess().template publish<jaiabot::groups::pam>(pam_command);
+        }
     }
 
     void loop(const EvLoop&)
@@ -68,6 +77,14 @@ struct StationKeep
         IvPBehaviorUpdate update;
         update.mutable_stationkeep()->set_active(false);
         this->interprocess().publish<groups::mission_ivp_behavior_update>(update);
+
+        if (context<InMission>().is_pam_recording())
+        {
+            auto pam_command = PamCommand();
+            pam_command.set_type(PamCommand::CMD_STOP);
+            this->interprocess().template publish<jaiabot::groups::pam>(pam_command);
+            context<InMission>().set_is_pam_recording(false);
+        }
     }
 
     using local_reactions = boost::mpl::list<>;
