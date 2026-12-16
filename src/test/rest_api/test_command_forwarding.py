@@ -1,19 +1,31 @@
 #!/usr/bin/env python3
 
 # Runs without a hub, with src/web/rest_api, pyjaia and the compiled jaiabot messages on
-# PYTHONPATH. CTest runs it as jaiabot_test_rest_api.
+# PYTHONPATH.
 
 import importlib.util
 import sys
+import tempfile
 import types
 import unittest
 from queue import Queue
+
+if importlib.util.find_spec('flask') is None:
+    raise unittest.SkipTest('python3-flask is not installed')
 
 from flask import Flask
 
 # pyjaia.contours needs cmocean, which only the contour endpoints use
 if importlib.util.find_spec('cmocean') is None:
     sys.modules['pyjaia.contours'] = types.SimpleNamespace(task_packets_to_geojson=None)
+
+from pyjaia.task_packet_database import TaskPacketDatabase
+
+# common.shared_data opens the task packet database on import, loading and moving any
+# offloaded task packet files, so point it away from /var/log/jaiabot
+task_packet_dir = tempfile.TemporaryDirectory()
+TaskPacketDatabase.database_path = task_packet_dir.name
+TaskPacketDatabase.taskpacket_files_path = task_packet_dir.name + '/'
 
 import common.shared_data
 from common.api_exception import APIException
