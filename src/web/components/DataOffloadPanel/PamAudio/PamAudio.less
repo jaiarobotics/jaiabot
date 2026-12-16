@@ -11,18 +11,23 @@
     align-items: center;
 }
 
-.pam-audio .pam-audio-controls button {
-    all: unset;
+.pam-audio .pam-audio-control {
     box-sizing: border-box;
-    padding: 6px 9px;
+    height: 34px;
+    padding: 0 10px;
     border: 1px solid #424242;
     border-radius: 5px;
+    background-color: #ffffff;
     color: #424242;
-    text-align: center;
+    font: inherit;
     cursor: pointer;
 }
 
-.pam-audio .pam-audio-controls button:disabled {
+.pam-audio .pam-audio-controls .copy-to-hub {
+    margin-left: auto;
+}
+
+.pam-audio .pam-audio-control:disabled {
     opacity: 0.4;
     cursor: default;
 }

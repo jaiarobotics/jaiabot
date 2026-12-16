@@ -166,6 +166,7 @@ export default function PamAudio() {
             <div className="pam-audio-controls">
                 <select
                     aria-label="pam-audio-bot"
+                    className="pam-audio-control"
                     value={botID}
                     onChange={(event) => {
                         setBotID(Number(event.target.value));
@@ -190,6 +191,7 @@ export default function PamAudio() {
                 </IconButton>
                 <button
                     aria-label="copy-pam-audio"
+                    className="pam-audio-control copy-to-hub"
                     disabled={chosen.size === 0 || copying}
                     onClick={copyToHub}
                 >
