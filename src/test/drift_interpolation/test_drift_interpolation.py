@@ -11,7 +11,7 @@ if missing:
 
 from pyjaia.drift_interpolation import Drift, LatLon, getInterpolatedDrifts
 
-# pyturf truncated the recorded positions to 6 decimal places
+# pyturf truncated positions to 6 decimal places, including the row ends the triangle's points come from
 POSITION_TOLERANCE = 2e-6  # degrees
 
 
@@ -66,6 +66,17 @@ class GetInterpolatedDriftsTest(unittest.TestCase):
             (41.66066, -71.269079, 0.38, 108.0),
             (41.66088, -71.269639, 0.34, 104.0),
         ])
+
+
+class InterpolateToTest(unittest.TestCase):
+    def test_distance_is_converted_from_its_units(self):
+        start = drift(41.66, -71.27, 0.2, 80.0)
+        end = drift(41.6605, -71.2687, 0.5, 120.0)
+        expected = start.interpolateTo(end, 92.6, 'm')
+
+        for distance, units in ((0.0926, 'km'), (92.6 / 1609.344, 'mi'), (0.05, 'nmi')):
+            with self.subTest(units=units):
+                self.assertEqual(start.interpolateTo(end, distance, units), expected)
 
 
 if __name__ == '__main__':
