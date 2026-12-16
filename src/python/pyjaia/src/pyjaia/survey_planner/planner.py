@@ -6,8 +6,9 @@ import math
 
 from jaiabot.messages.mission_pb2 import MissionPlan, MissionTask
 from jaiabot.messages.rest_api_pb2 import SurveyPlanRequest, SurveyPlanResult
+from pyjaia import geodesy
 
-from . import geodesy, limits
+from . import limits
 
 # Task types the JCC survey planner offers and the parameters each uses, all of which the JCC always sends;
 # parameters of other types are dropped
