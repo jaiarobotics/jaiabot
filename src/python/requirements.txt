@@ -11,7 +11,6 @@ cmocean==4.0.3
 digi-xbee==1.5.0
 Flask-Compress==1.24
 h5py-stubs==0.1.2
-pyturf==0.6.14
 mapnik==4.3.2
 ./pyjaia
 ./pyjaiaprotobuf
