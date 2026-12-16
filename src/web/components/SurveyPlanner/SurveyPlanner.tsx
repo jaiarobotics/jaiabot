@@ -251,12 +251,9 @@ function GridConfigs(props: Props) {
                 gridPlan.setLaneSpacing(input);
                 break;
             case GridInputs.POINT_SPACING:
+                // The box keeps what the operator typed, even below the minimum, so it can be
+                // cleared and retyped
                 setPointSpacing(input);
-                // Point spacing of 0 breaks turf along algorithm but is needed for input box
-                // (i.e. it allows users to type multiples of ten)
-                if (input === 0) {
-                    input = 1;
-                }
                 gridPlan.setPointSpacing(input);
                 break;
         }
@@ -277,6 +274,15 @@ function GridConfigs(props: Props) {
         setNumOfLanes(gridPlan.getNumOfLanes());
         gridPlan.calculateMaxPointsPerLane();
         gridLayer.createGrid();
+    };
+
+    /**
+     * Shows the point spacing the grid uses once the point spacing has finished being edited
+     *
+     * @returns {void}
+     */
+    const handlePointSpacingBlur = () => {
+        setPointSpacing(gridPlan.getPointSpacing());
     };
 
     return (
@@ -320,10 +326,12 @@ function GridConfigs(props: Props) {
                 <div className="input-group">
                     <input
                         type="number"
+                        aria-label="point-spacing"
                         value={formatNumericalInput(pointSpacing)}
                         onChange={(evt: ChangeEvent<HTMLInputElement>) =>
                             handleInputChange(evt.target.value, GridInputs.POINT_SPACING)
                         }
+                        onBlur={handlePointSpacingBlur}
                     />
                     <div className="units">m</div>
                 </div>
