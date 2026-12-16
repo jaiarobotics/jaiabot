@@ -177,6 +177,10 @@ message MissionManager
     optional string log_archive_dir = 74
         [default = "/var/log/jaiabot/archive"];  // archived bot data
 
+    // PAM audio already copied to the hub, deleted after the same time as archived bot data
+    optional string pam_audio_archive_dir = 76
+        [default = "/var/log/jaiabot/pam_audio/archive"];
+
     enum DownloadFileTypes
     {
         NONE = 1;

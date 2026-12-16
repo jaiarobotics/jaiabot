@@ -113,7 +113,8 @@ struct DataOffload : boost::statechart::state<DataOffload, PostDeployment>,
         {
             human_command_type = "post-data offload";
             command = cfg().data_postoffload_script() + " " + cfg().log_dir() + " " +
-                      cfg().log_staging_dir() + " " + cfg().log_archive_dir() + " 2>&1";
+                      cfg().log_staging_dir() + " " + cfg().log_archive_dir() + " " +
+                      cfg().pam_audio_archive_dir() + " 2>&1";
         }
 
         glog.is_debug1() && glog << "Performing " << human_command_type << " with command: ["

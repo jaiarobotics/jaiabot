@@ -13,12 +13,14 @@ import common.shared_data
 from common.crudl_records import RecordNotFound, InvalidRecordName
 from common.time import utc_now_microseconds
 from common.api_exception import APIException
+from v1 import pam_audio as pam_audio_files
 
 import logging
 from pathlib import Path
 import io
 import zipfile
 import shutil
+import subprocess
 from http import HTTPStatus
 from flask import Response, request, send_file
 
@@ -467,4 +469,54 @@ def record_query(jaia_request: APIRequest) -> APIResponse:
     except InvalidRecordName as e:
         raise APIException(rest_api.API_ERROR__INVALID_RECORD_NAME, str(e))
 
+    return jaia_response
+
+
+pam_audio_transfers = pam_audio_files.Transfers()
+
+
+def pam_audio_bot_link(bot_id: int) -> pam_audio_files.BotLink:
+    """The way to reach a bot's PAM audio: over the fleet Wi-Fi, or on this machine in simulation."""
+    with common.shared_data.data_lock:
+        hubs = list(common.shared_data.data.hubs.values())
+        metadata = list(common.shared_data.data.hub_metadata.values())
+    if any(m.is_simulation for m in metadata):
+        return pam_audio_files.BotLink(None)
+    if not hubs:
+        raise APIException(rest_api.API_ERROR__BOT_UNREACHABLE, 'No hub status yet, so the fleet is not known')
+    try:
+        address = subprocess.run(['jaia_ip', '--query_type', 'addr', '--node_type', 'bot', '--ip_net', 'wlan',
+                                  '--fleet_id', str(hubs[0].fleet_id), '--node_id', str(bot_id)],
+                                 capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise APIException(rest_api.API_ERROR__INTERNAL_ERROR, f'Could not work out the address of bot {bot_id}: {e}')
+    return pam_audio_files.BotLink(address)
+
+
+def pam_audio(jaia_request: APIRequest) -> APIResponse:
+    jaia_response = APIResponse()
+    query = jaia_request.pam_audio
+    response = jaia_response.pam_audio
+    response.SetInParent()
+
+    try:
+        if query.action == rest_api.PamAudioQuery.LIST:
+            database = common.shared_data.data.task_packet_database
+            response.recordings.extend(pam_audio_files.list_recordings(
+                pam_audio_bot_link(query.bot_id), query.bot_id, database.mission_name_for_command))
+        elif query.action == rest_api.PamAudioQuery.DOWNLOAD:
+            response.transfer.CopyFrom(pam_audio_transfers.start(
+                pam_audio_bot_link(query.bot_id), query.bot_id, list(query.audio_file)))
+            return jaia_response
+    except pam_audio_files.BotUnreachable as e:
+        raise APIException(rest_api.API_ERROR__BOT_UNREACHABLE,
+                           f'Could not reach bot {query.bot_id} over the fleet Wi-Fi: {e}')
+    except pam_audio_files.TransferInProgress as e:
+        raise APIException(rest_api.API_ERROR__TRANSFER_IN_PROGRESS, str(e))
+    except ValueError as e:
+        raise APIException(rest_api.API_ERROR__INVALID_TYPE, str(e))
+
+    transfer = pam_audio_transfers.status(query.bot_id)
+    if transfer is not None:
+        response.transfer.CopyFrom(transfer)
     return jaia_response

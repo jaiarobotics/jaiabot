@@ -111,3 +111,11 @@ def test_loading_an_offload_file_bumps_the_version(db, offload_path):
 
     assert db.task_packets_version == version + 1
     assert len(db.query_task_packets_as_dicts(included=None)) == 1
+
+
+def test_mission_name_for_command_matches_the_rounded_command_time(db):
+    db.add_mission_command("Survey C", 1, MISSION_COMMAND_TIME)
+
+    assert db.mission_name_for_command(1, MISSION_COMMAND_TIME + 400_000) == "Survey C"
+    assert db.mission_name_for_command(2, MISSION_COMMAND_TIME) is None
+    assert db.mission_name_for_command(1, MISSION_COMMAND_TIME + 2_000_000) is None

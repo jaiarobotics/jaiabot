@@ -7,6 +7,7 @@ import "jaiabot/messages/option_extensions.proto";
 import "jaiabot/messages/mission.proto";
 import "jaiabot/messages/engineering.proto";
 import "jaiabot/messages/link.proto";
+import "jaiabot/messages/geographic_coordinate.proto";
 
 package jaiabot.protobuf;
 
@@ -140,6 +141,63 @@ message RecordQueryResponse {
     optional string content = 2 [(jaia.field).rest_api.presence = GUARANTEED];
 }
 
+message PamAudioQuery {
+    enum Action {
+        LIST = 1 [(jaia.ev).rest_api.presence = GUARANTEED];
+        DOWNLOAD = 2 [(jaia.ev).rest_api.presence = GUARANTEED];
+        TRANSFER_STATUS = 3 [(jaia.ev).rest_api.presence = GUARANTEED];
+    }
+    required Action action = 1 [(jaia.field).rest_api.presence = GUARANTEED];
+    required int32 bot_id = 2 [(jaia.field).rest_api.presence = GUARANTEED];
+    // WAV file names to copy to the hub, for DOWNLOAD
+    repeated string audio_file = 3 [(jaia.field).rest_api.presence = GUARANTEED];
+}
+
+message PamAudioRecording {
+    enum State {
+        RECORDING = 1 [(jaia.ev).rest_api.presence = GUARANTEED];
+        ON_BOT = 2 [(jaia.ev).rest_api.presence = GUARANTEED];
+        ON_HUB = 3 [(jaia.ev).rest_api.presence = GUARANTEED];
+    }
+    required string audio_file = 1 [(jaia.field).rest_api.presence = GUARANTEED];
+    required State state = 2 [(jaia.field).rest_api.presence = GUARANTEED];
+    optional uint64 start_time = 3 [(jaia.field).rest_api = {
+        presence: GUARANTEED,
+        doc: "Unix timestamp in microseconds"
+    }];
+    optional double duration = 4 [(jaia.field).rest_api = {
+        presence: GUARANTEED,
+        doc: "Seconds"
+    }];
+    optional uint64 size = 5 [(jaia.field).rest_api = {
+        presence: GUARANTEED,
+        doc: "Bytes in the WAV file"
+    }];
+    optional string mission_name = 6;
+    optional GeographicCoordinate start_location = 7;
+    optional GeographicCoordinate end_location = 8;
+}
+
+message PamAudioTransfer {
+    enum State {
+        IN_PROGRESS = 1 [(jaia.ev).rest_api.presence = GUARANTEED];
+        SUCCEEDED = 2 [(jaia.ev).rest_api.presence = GUARANTEED];
+        FAILED = 3 [(jaia.ev).rest_api.presence = GUARANTEED];
+    }
+    required int32 bot_id = 1 [(jaia.field).rest_api.presence = GUARANTEED];
+    required State state = 2 [(jaia.field).rest_api.presence = GUARANTEED];
+    repeated string audio_file = 3 [(jaia.field).rest_api.presence = GUARANTEED];
+    optional uint32 percentage = 4 [(jaia.field).rest_api.presence = GUARANTEED];
+    optional string error = 5;
+}
+
+message PamAudioResponse {
+    repeated PamAudioRecording recordings = 1
+        [(jaia.field).rest_api.presence = GUARANTEED];
+    // The latest copy to the hub for this bot, if any since the REST API started
+    optional PamAudioTransfer transfer = 2;
+}
+
 
 enum APIErrorCode
 {
@@ -172,6 +230,8 @@ enum APIErrorCode
     API_ERROR__NOT_IN_CONTROL = 30 [(jaia.ev).rest_api.presence = GUARANTEED];
     API_ERROR__RECORD_NOT_FOUND = 31 [(jaia.ev).rest_api.presence = GUARANTEED];
     API_ERROR__INVALID_RECORD_NAME = 32 [(jaia.ev).rest_api.presence = GUARANTEED];
+    API_ERROR__BOT_UNREACHABLE = 33 [(jaia.ev).rest_api.presence = GUARANTEED];
+    API_ERROR__TRANSFER_IN_PROGRESS = 34 [(jaia.ev).rest_api.presence = GUARANTEED];
 
     // A fault in the REST API itself
     API_ERROR__INTERNAL_ERROR = 40 [(jaia.ev).rest_api.presence = GUARANTEED];
@@ -306,6 +366,14 @@ message APIRequest
                 response: '{"target": {"bots": [1]}, "request": {"target": {"bots": [1]}, "engineering_status": true}, "engineering_status": {"bots": [{"bot_id": 1, "time": "1722895470000000", "pid_control": {"speed": {"Kp": 1.0, "Ki": 0.0, "Kd": 0.0}, "heading": {"Kp": 0.7, "Ki": 0.0, "Kd": 0.3}}, "bot_status_rate": "BotStatusRate_1_Hz", "gps_requirements": {"transit_hdop_req": 1.3, "transit_pdop_req": 2.2, "after_dive_hdop_req": 1.3, "after_dive_pdop_req": 2.2, "transit_gps_fix_checks": 5}, "rf_disable_options": {"rf_disable": false, "rf_disable_timeout_mins": 10}}]}}'
             }
         }];
+        PamAudioQuery pam_audio = 26 [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "List a bot's PAM audio recordings, copy chosen ones to the hub over the fleet Wi-Fi, or check that copy's progress. Expect a response of type 'pam_audio'."
+            example {
+                request: '{"target": {"bots": [1]}, "pam_audio": {"action": "DOWNLOAD", "bot_id": 1, "audio_file": ["bot1_fleet30_20261216T154212Z.wav"]}}'
+                response: '{"pam_audio": {"transfer": {"audio_file": ["bot1_fleet30_20261216T154212Z.wav"], "bot_id": 1, "percentage": 0, "state": "IN_PROGRESS"}}, "request": {"pam_audio": {"action": "DOWNLOAD", "audio_file": ["bot1_fleet30_20261216T154212Z.wav"], "bot_id": 1}, "target": {"bots": [1]}}, "target": {"bots": [1]}}'
+            }
+        }];
     }
 }
 
@@ -418,6 +486,10 @@ message APIResponse
         EngineeringStatuses engineering_status = 23 [(jaia.field).rest_api = {
             presence: GUARANTEED,
             doc: "Most recent engineering status of each bot. This is sent in response to a successful Request 'engineering_status' action."
+        }];
+        PamAudioResponse pam_audio = 24 [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "PAM audio recordings and copy progress. This is sent in response to a successful Request 'pam_audio' action."
         }];
     }
 

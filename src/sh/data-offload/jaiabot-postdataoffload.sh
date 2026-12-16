@@ -51,3 +51,9 @@ echo "Removing old log files..."
 find "${archive_dir}" -type f -mtime +7 -name '*' -execdir rm -v -f -- {} \;   
 # storm_outbox holds TaskPackets not yet acknowledged over Iridium, so it stays on the bot
 find "${log_dir}" -path '*/storm_outbox' -prune -o -type f -mtime +7 -name '*' -execdir rm -v -f -- {} \;   
+
+# PAM audio is archived once the hub has a copy; audio not yet on the hub is never deleted
+pam_audio_archive_dir="${4:-}"
+if [[ -n "${pam_audio_archive_dir}" && -d "${pam_audio_archive_dir}" ]]; then
+  find "${pam_audio_archive_dir}" -type f -mtime +7 -execdir rm -v -f -- {} \;
+fi

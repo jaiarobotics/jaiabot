@@ -182,6 +182,22 @@ class TaskPacketDatabase:
             self.db.commit()
 
 
+    def mission_name_for_command(self, bot_id: int, mission_command_time: int) -> str | None:
+        """The name of the mission sent to a bot at a given time, if this hub sent it.  Thread safe.
+
+        Args:
+            bot_id (int): The id of the bot that received the mission command.
+            mission_command_time (int): The time of the mission command, as a unix microsecond timestamp.
+
+        Returns:
+            str | None: The mission name, or None if this hub has no record of the command.
+        """
+        with self._lock:
+            row = self.db.execute('select mission_name from mission_commands where bot_id = ? and mission_command_time = ? '
+                                  'order by rowid desc limit 1',
+                                  (bot_id, dccl_time_round(mission_command_time))).fetchone()
+        return row[0] if row is not None else None
+
     def _add_task_packet(self, task_packet: Dict):
         """Adds a task packet to the database.  THREAD UNSAFE.  Does not increment task_packets_version.
 
