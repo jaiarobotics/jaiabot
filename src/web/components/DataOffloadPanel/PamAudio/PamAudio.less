@@ -1,0 +1,45 @@
+.pam-audio {
+    display: flex;
+    flex-direction: column;
+    row-gap: 10px;
+    width: 100%;
+}
+
+.pam-audio .pam-audio-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.pam-audio .pam-audio-controls button {
+    all: unset;
+    box-sizing: border-box;
+    padding: 6px 9px;
+    border: 1px solid #ffffff;
+    border-radius: 5px;
+    color: #ffffff;
+    text-align: center;
+    cursor: pointer;
+}
+
+.pam-audio .pam-audio-controls button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.pam-audio .pam-audio-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85em;
+}
+
+.pam-audio .pam-audio-table th,
+.pam-audio .pam-audio-table td {
+    padding: 3px 4px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.pam-audio .pam-audio-table tbody tr:nth-child(odd) {
+    background-color: rgba(255, 255, 255, 0.08);
+}
