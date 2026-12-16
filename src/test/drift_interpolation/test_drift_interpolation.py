@@ -13,6 +13,8 @@ from pyjaia.drift_interpolation import Drift, LatLon, getInterpolatedDrifts
 
 # pyturf truncated positions to 6 decimal places, including the row ends the triangle's points come from
 POSITION_TOLERANCE = 2e-6  # degrees
+# About 0.1 mm, tight enough to catch a mile of 1609 m instead of 1609.344 m
+CONVERSION_TOLERANCE = 1e-9  # degrees
 
 
 def drift(lat, lon, speed, heading):
@@ -76,7 +78,11 @@ class InterpolateToTest(unittest.TestCase):
 
         for distance, units in ((0.0926, 'km'), (92.6 / 1609.344, 'mi'), (0.05, 'nmi')):
             with self.subTest(units=units):
-                self.assertEqual(start.interpolateTo(end, distance, units), expected)
+                actual = start.interpolateTo(end, distance, units)
+                self.assertAlmostEqual(actual.location.lat, expected.location.lat, delta=CONVERSION_TOLERANCE)
+                self.assertAlmostEqual(actual.location.lon, expected.location.lon, delta=CONVERSION_TOLERANCE)
+                self.assertAlmostEqual(actual.speed, expected.speed, places=9)
+                self.assertAlmostEqual(actual.heading, expected.heading, places=9)
 
 
 if __name__ == '__main__':
