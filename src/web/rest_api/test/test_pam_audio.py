@@ -137,6 +137,19 @@ class PamAudioTest(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.bot_dir, 'b.wav')))
         self.assertEqual(self.list()['a.wav'].state, PamAudioRecording.ON_HUB)
 
+    def test_hub_copy_of_the_details_carries_the_mission_name(self):
+        self.record('a', mission_command_time=MISSION_COMMAND_TIME)
+        self.missions[(BOT_ID, MISSION_COMMAND_TIME)] = 'Survey A'
+        transfers = pam_audio.Transfers(self.bot_dir, self.hub_dir)
+
+        transfers.start(self.link, BOT_ID, ['a.wav'], self.mission_name)
+        transfers.wait(30)
+
+        with open(os.path.join(pam_audio.hub_dir(BOT_ID, self.hub_dir), 'a.json')) as f:
+            self.assertEqual(json.load(f)['mission_name'], 'Survey A')
+        with open(os.path.join(self.bot_dir, 'archive', 'a.json')) as f:
+            self.assertNotIn('mission_name', json.load(f))
+
     def test_failed_copy_leaves_the_recording_on_the_bot(self):
         transfers = pam_audio.Transfers(self.bot_dir, self.hub_dir)
 

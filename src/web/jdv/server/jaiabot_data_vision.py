@@ -12,6 +12,8 @@ import pyjaia.contours
 import pyjaia.drift_interpolation
 import pyjaia.utils
 
+import pam_audio_files
+
 from pathlib import *
 import traceback
 
@@ -222,6 +224,37 @@ def getUBX():
     return Response(fileDownload.content, mimetype=fileDownload.mimetype, headers=headers)
 
 
+@app.route('/jdv/pam-audio', methods=['GET'])
+def getPamAudio():
+    '''PAM audio recordings copied to the hub'''
+    return JSONResponse(pam_audio_files.list_recordings(pamAudioDir))
+
+
+@app.route('/jdv/pam-audio/download', methods=['GET'])
+def getPamAudioFiles():
+    '''Download one recording as a WAV, or several with their details as a zip'''
+    paths = parseFilenames(request.args.get('files'))
+    if not paths:
+        return JSONErrorResponse('Please specify recordings to download with "files="')
+
+    try:
+        if len(paths) == 1:
+            return send_file(pam_audio_files.resolve(pamAudioDir, paths[0]), as_attachment=True,
+                             download_name=os.path.basename(paths[0]), mimetype='audio/wav')
+        stream = pam_audio_files.zip_stream(pamAudioDir, paths)
+        # Raises here for a bad name, before the response starts
+        first = next(stream)
+    except (ValueError, FileNotFoundError) as e:
+        return Response(json.dumps({'error': str(e)}), status=404, mimetype='application/json')
+
+    def chunks():
+        yield first
+        yield from stream
+
+    headers = {'Content-Disposition': 'attachment; filename=jaia-pam-audio.zip'}
+    return Response(stream_with_context(chunks()), mimetype='application/zip', headers=headers)
+
+
 if __name__ == '__main__':
 
     # Arguments
@@ -244,6 +277,8 @@ if __name__ == '__main__':
 
     # Setup the directory
     jaialogStore = jaialog_store.JaialogStore(args.directory)
+    global pamAudioDir
+    pamAudioDir = os.path.join(args.directory, 'pam_audio')
 
     # Print the URL for browser access
     l.info(f'Jaiabot Logs directory:           {os.path.abspath(args.directory)}')

@@ -4,6 +4,7 @@ import React from "react";
 
 import JaiaMap from "./JaiaMap";
 import LogSelector from "./LogSelector";
+import PamAudioSelector from "./PamAudioSelector";
 import TimeSlider from "./TimeSlider";
 import { Plots } from "./Plots";
 
@@ -38,6 +39,7 @@ interface AppProps {}
 
 interface State {
     isSelectingLogs: boolean;
+    isSelectingPamAudio: boolean;
     chosenLogs: string[];
     chosenLogName: string;
     plots: Plot[];
@@ -72,6 +74,7 @@ export class App extends React.Component<AppProps, State> {
 
         this.state = {
             isSelectingLogs: false,
+            isSelectingPamAudio: false,
             chosenLogs: [],
             chosenLogName: "",
             plots: [],
@@ -130,6 +133,12 @@ export class App extends React.Component<AppProps, State> {
                         onClick={self.selectLogButtonPressed.bind(self)}
                     >
                         Select Log(s)
+                    </button>
+                    <button
+                        className="padded logButton"
+                        onClick={() => this.setState({ isSelectingPamAudio: true })}
+                    >
+                        PAM Audio
                     </button>
                     {this.chosenLogsListElement()}
                 </div>
@@ -236,6 +245,12 @@ export class App extends React.Component<AppProps, State> {
                 ></TimeSlider>
 
                 {log_selector}
+
+                {this.state.isSelectingPamAudio && (
+                    <PamAudioSelector
+                        onClose={() => this.setState({ isSelectingPamAudio: false })}
+                    />
+                )}
 
                 {busyOverlay}
 

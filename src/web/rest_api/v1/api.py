@@ -506,7 +506,8 @@ def pam_audio(jaia_request: APIRequest) -> APIResponse:
                 pam_audio_bot_link(query.bot_id), query.bot_id, database.mission_name_for_command))
         elif query.action == rest_api.PamAudioQuery.DOWNLOAD:
             response.transfer.CopyFrom(pam_audio_transfers.start(
-                pam_audio_bot_link(query.bot_id), query.bot_id, list(query.audio_file)))
+                pam_audio_bot_link(query.bot_id), query.bot_id, list(query.audio_file),
+                common.shared_data.data.task_packet_database.mission_name_for_command))
             return jaia_response
     except pam_audio_files.BotUnreachable as e:
         raise APIException(rest_api.API_ERROR__BOT_UNREACHABLE,

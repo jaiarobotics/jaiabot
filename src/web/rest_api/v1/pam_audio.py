@@ -166,7 +166,8 @@ class Transfers:
             transfer = self._latest.get(bot_id)
             return PamAudioTransfer.FromString(transfer.SerializeToString()) if transfer else None
 
-    def start(self, link: BotLink, bot_id: int, audio_files: List[str]) -> PamAudioTransfer:
+    def start(self, link: BotLink, bot_id: int, audio_files: List[str],
+              mission_name: Callable[[int, int], Optional[str]] = lambda bot_id, time: None) -> PamAudioTransfer:
         for audio_file in audio_files:
             if not AUDIO_FILE.match(audio_file):
                 raise ValueError(f'Not a PAM audio file name: {audio_file}')
@@ -181,7 +182,7 @@ class Transfers:
                                         audio_file=audio_files, percentage=0)
             self._latest[bot_id] = transfer
             self._running_bot_id = bot_id
-            self._thread = threading.Thread(target=self._run, args=(link, transfer),
+            self._thread = threading.Thread(target=self._run, args=(link, transfer, mission_name),
                                             name=f'pam_audio_bot{bot_id}', daemon=True)
             self._thread.start()
             return PamAudioTransfer.FromString(transfer.SerializeToString())
@@ -196,9 +197,10 @@ class Transfers:
             for name, value in fields.items():
                 setattr(transfer, name, value)
 
-    def _run(self, link: BotLink, transfer: PamAudioTransfer):
+    def _run(self, link: BotLink, transfer: PamAudioTransfer, mission_name):
         try:
             self._copy(link, transfer)
+            self._name_missions(transfer, mission_name)
             self._archive(link, list(transfer.audio_file))
             self._set(transfer, state=PamAudioTransfer.SUCCEEDED, percentage=100)
             l.info(f'Copied {len(transfer.audio_file)} PAM audio file(s) from bot {transfer.bot_id} to the hub')
@@ -235,6 +237,27 @@ class Transfers:
                     messages.append(line.decode(errors='replace').strip())
         if process.wait() != 0:
             raise BotUnreachable(messages[-1] if messages else f'rsync exit code {process.returncode}')
+
+    def _name_missions(self, transfer: PamAudioTransfer, mission_name):
+        """Adds the mission's name to the hub's copy of each recording's details, for JDV."""
+        destination = hub_dir(transfer.bot_id, self.hub_audio_dir)
+        for audio_file in transfer.audio_file:
+            path = os.path.join(destination, audio_file[:-len('.wav')] + '.json')
+            try:
+                with open(path) as f:
+                    details = json.load(f)
+                if details.get('mission_command_time') is None:
+                    continue
+                name = mission_name(transfer.bot_id, int(details['mission_command_time']))
+                if not name:
+                    continue
+                details['mission_name'] = name
+                with open(path + '.tmp', 'w') as f:
+                    json.dump(details, f, indent=2)
+                    f.write('\n')
+                os.replace(path + '.tmp', path)
+            except (OSError, ValueError) as e:
+                l.warning(f'Could not add the mission name to {path}: {e}')
 
     def _archive(self, link: BotLink, audio_files: List[str]):
         names = []
