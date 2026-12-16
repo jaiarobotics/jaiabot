@@ -12,7 +12,12 @@ import { GeographicCoordinate } from "@proto/jaiabot/messages/geographic_coordin
 const options = { units: "meters" as const };
 const START: GeographicCoordinate = { lat: 41.66, lon: -71.27 };
 
-/** Drags a survey centerline due east from START, as an operator does with the draw interaction */
+/**
+ * Drags a survey center line due east from START through the grid layer's draw interaction
+ *
+ * @param {number} lengthMeters Length of the center line in meters
+ * @returns {void}
+ */
 function drawCenterLineEast(lengthMeters: number) {
     const [endLon, endLat] = turf.destination([START.lon, START.lat], lengthMeters, 90, options)
         .geometry.coordinates;
@@ -21,13 +26,27 @@ function drawCenterLineEast(lengthMeters: number) {
     drag.getGeometry().appendCoordinate(fromLonLat([endLon, endLat]));
 }
 
-/** Location the given distance along the centerline from its start */
+/**
+ * Finds the location a given distance along the grid layer's center line
+ *
+ * @param {number} distanceMeters Distance from the start of the center line in meters
+ * @returns {GeographicCoordinate} Location on the center line
+ */
 function alongCenterLine(distanceMeters: number): GeographicCoordinate {
     const [lon, lat] = turf.along(gridLayer.getCenterLine(), distanceMeters, options).geometry
         .coordinates;
     return { lat, lon };
 }
 
+/**
+ * Sets the grid plan's lane count, Bot count and point spacing, and the per-lane waypoint cap
+ * that follows from them
+ *
+ * @param {number} numOfLanes Number of lanes
+ * @param {number} numOfBots Number of Bots
+ * @param {number} pointSpacing Distance between survey points in meters
+ * @returns {void}
+ */
 function setUpGrid(numOfLanes: number, numOfBots: number, pointSpacing: number) {
     gridPlan.setNumOfLanes(numOfLanes);
     gridPlan.setNumOfBots(numOfBots);
@@ -35,7 +54,12 @@ function setUpGrid(numOfLanes: number, numOfBots: number, pointSpacing: number) 
     gridPlan.setPointSpacing(pointSpacing);
 }
 
-/** Distance in meters from the location to the nearest start of a line on the grid layer */
+/**
+ * Measures the distance from a location to the nearest start of a line on the grid layer
+ *
+ * @param {GeographicCoordinate} location Location to measure from
+ * @returns {number} Distance in meters
+ */
 function distanceToNearestLineStart(location: GeographicCoordinate) {
     const distances = gridLayer
         .getVectorLayer()
@@ -53,6 +77,13 @@ function distanceToNearestLineStart(location: GeographicCoordinate) {
     return Math.min(...distances);
 }
 
+/**
+ * Expects two locations to match to 7 decimal places of latitude and longitude
+ *
+ * @param {GeographicCoordinate} actual Location under test
+ * @param {GeographicCoordinate} expected Location it should match
+ * @returns {void}
+ */
 function expectCloseTo(actual: GeographicCoordinate, expected: GeographicCoordinate) {
     expect(actual.lat).toBeCloseTo(expected.lat, 7);
     expect(actual.lon).toBeCloseTo(expected.lon, 7);
