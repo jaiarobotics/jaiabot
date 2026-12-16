@@ -147,6 +147,7 @@ struct SurfaceDriftTaskCommon : boost::statechart::state<Derived, Parent>,
             auto pam_command = PamCommand();
             pam_command.set_type(PamCommand::CMD_STOP);
             this->interprocess().template publish<jaiabot::groups::pam>(pam_command);
+            this->template context<InMission>().set_is_pam_recording(false);
         }
     }
 

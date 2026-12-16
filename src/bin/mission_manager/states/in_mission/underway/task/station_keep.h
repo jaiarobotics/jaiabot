@@ -83,6 +83,7 @@ struct StationKeep
             auto pam_command = PamCommand();
             pam_command.set_type(PamCommand::CMD_STOP);
             this->interprocess().template publish<jaiabot::groups::pam>(pam_command);
+            context<InMission>().set_is_pam_recording(false);
         }
     }
 
