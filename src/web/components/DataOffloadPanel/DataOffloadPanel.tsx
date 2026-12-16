@@ -82,7 +82,7 @@ export default function DataOffloadPanel() {
                     slotProps={{ transition: { unmountOnExit: true } }}
                 >
                     <AccordionSummary className="accordion-summary" expandIcon={<ExpandMoreIcon />}>
-                        PAM Audio
+                        PAM Audio Offload
                     </AccordionSummary>
                     <AccordionDetails>
                         <PamAudio />
