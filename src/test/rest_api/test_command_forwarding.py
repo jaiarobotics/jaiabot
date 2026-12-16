@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
-# Runs without a hub: python3 -m unittest test_command_forwarding, with src/web/rest_api,
-# pyjaia and the compiled jaiabot messages on PYTHONPATH
+# Runs without a hub, with src/web/rest_api, pyjaia and the compiled jaiabot messages on
+# PYTHONPATH. CTest runs it as jaiabot_test_rest_api.
 
 import importlib.util
 import sys
