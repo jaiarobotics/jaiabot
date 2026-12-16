@@ -5,7 +5,7 @@ import SurveyPlanner from "../SurveyPlanner";
 import { JaiaContext, JaiaDispatchContext } from "../../../context/JaiaContext";
 import { gridPlan, GridPlanningStates } from "../../../data/survey_planner/grid-plan";
 import { JaiaContextType } from "../../../types/context-types";
-import { MAX_LANES_PER_BOT } from "../../../utils/constants";
+import { MAX_LANES_PER_BOT, MIN_POINT_SPACING } from "../../../utils/constants";
 
 /**
  * Renders the grid configuration panel with the given lane and Bot counts already in
@@ -14,7 +14,7 @@ import { MAX_LANES_PER_BOT } from "../../../utils/constants";
  *
  * @param {number} numOfLanes Lane count to start from
  * @param {number} numOfBots Bot count to start from
- * @returns {{lanesInput: HTMLInputElement, botsInput: HTMLInputElement}} The two inputs
+ * @returns {{lanesInput: HTMLInputElement, botsInput: HTMLInputElement, pointSpacingInput: HTMLInputElement}} The grid inputs
  */
 function renderGridConfigs(numOfLanes: number, numOfBots: number) {
     gridPlan.setNumOfLanes(numOfLanes);
@@ -32,6 +32,7 @@ function renderGridConfigs(numOfLanes: number, numOfBots: number) {
     return {
         lanesInput: screen.getByLabelText("number-of-lanes") as HTMLInputElement,
         botsInput: screen.getByLabelText("number-of-bots") as HTMLInputElement,
+        pointSpacingInput: screen.getByLabelText("point-spacing") as HTMLInputElement,
     };
 }
 
@@ -79,5 +80,33 @@ describe("SurveyPlanner lane and Bot counts", () => {
 
         expect(lanesInput.value).toBe(String(MAX_LANES_PER_BOT));
         expect(gridPlan.getNumOfLanes()).toBe(MAX_LANES_PER_BOT);
+    });
+});
+
+describe("SurveyPlanner point spacing", () => {
+    beforeEach(() => gridPlan.setPointSpacing(10));
+
+    test("a spacing below the minimum shows the minimum once editing finishes", () => {
+        const { pointSpacingInput } = renderGridConfigs(5, 5);
+
+        fireEvent.change(pointSpacingInput, { target: { value: "0.5" } });
+
+        expect(pointSpacingInput.value).toBe("0.5");
+        expect(gridPlan.getPointSpacing()).toBe(MIN_POINT_SPACING);
+
+        fireEvent.blur(pointSpacingInput);
+
+        expect(pointSpacingInput.value).toBe(String(MIN_POINT_SPACING));
+    });
+
+    test("the spacing can be cleared and retyped", async () => {
+        const { pointSpacingInput } = renderGridConfigs(5, 5);
+
+        await userEvent.clear(pointSpacingInput);
+        await userEvent.type(pointSpacingInput, "15");
+        await userEvent.tab();
+
+        expect(pointSpacingInput.value).toBe("15");
+        expect(gridPlan.getPointSpacing()).toBe(15);
     });
 });

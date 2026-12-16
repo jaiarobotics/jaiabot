@@ -30,6 +30,26 @@ import { constantHeadingParamsToLocation } from "../../../utils/conversions";
 const units: Units = "meters";
 const options = { units: units };
 
+/**
+ * Places survey points along a lane at the point spacing, up to the per-lane waypoint cap
+ *
+ * @param {TurfFeature<TurfLineString>} lane Line to place the points along
+ * @returns {Position[]} Coordinates of the survey points, in order from the start of the lane
+ */
+function surveyPointsAlong(lane: TurfFeature<TurfLineString>) {
+    const points: Position[] = [];
+    const lineDist = turf.length(lane, options);
+
+    for (
+        let dist = 0;
+        dist < lineDist && points.length < gridPlan.getMaxWaypointsPerLane();
+        dist += gridPlan.getPointSpacing()
+    ) {
+        points.push(turf.along(lane, dist, options).geometry.coordinates);
+    }
+    return points;
+}
+
 class GridLayer extends JaiaVectorLayer {
     private draw: Draw;
     private dragPan: DragPan;
@@ -65,11 +85,8 @@ class GridLayer extends JaiaVectorLayer {
      * @returns {GeographicCoordinate} Location of final waypoint on the center line of the grid
      */
     getFinalPointCenterLine() {
-        const lineDist = turf.length(this.centerLine, options);
-        let lastPoint = [0, 0];
-        for (let dist = 0; dist < lineDist; dist += gridPlan.getPointSpacing()) {
-            lastPoint = turf.along(this.centerLine, dist, options).geometry.coordinates;
-        }
+        const points = surveyPointsAlong(this.centerLine);
+        const lastPoint = points[points.length - 1];
         return { lat: lastPoint[1], lon: lastPoint[0] };
     }
 
@@ -195,28 +212,19 @@ class GridLayer extends JaiaVectorLayer {
      * @returns {Position[][]} Array of points
      */
     createGridPoints(lane: TurfFeature<TurfLineString>, laneNum: number) {
-        const points: Position[] = [];
-        const lineDist = turf.length(lane, options);
-        let pointNum = 1;
+        const points = surveyPointsAlong(lane);
 
-        for (let dist = 0; dist < lineDist; dist += gridPlan.getPointSpacing()) {
-            const coordinates = turf.along(lane, dist, options).geometry.coordinates;
+        points.forEach((coordinates, index) => {
             const waypointFeature = generateSurveyPoint(
                 {
                     lat: coordinates[1],
                     lon: coordinates[0],
                 },
-                pointNum,
+                index + 1,
                 laneNum,
             );
             this.layerSource.addFeature(waypointFeature);
-            points.push(coordinates);
-            pointNum++;
-
-            if (points.length >= gridPlan.getMaxWaypointsPerLane()) {
-                return points;
-            }
-        }
+        });
 
         if (gridPlan.getEndTask().getType() === MissionTask_TaskType.CONSTANT_HEADING) {
             const point = points[points.length - 1];

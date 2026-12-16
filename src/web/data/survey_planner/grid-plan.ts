@@ -2,7 +2,12 @@ import cloneDeep from "lodash/cloneDeep";
 import Task from "../tasks/task";
 import SafetyReturnTask from "../tasks/safety-return-task";
 import Mission from "../mission_set/mission";
-import { UNASSIGNED_ID, MAX_WAYPOINTS, MAX_LANES_PER_BOT } from "../../utils/constants";
+import {
+    UNASSIGNED_ID,
+    MAX_WAYPOINTS,
+    MAX_LANES_PER_BOT,
+    MIN_POINT_SPACING,
+} from "../../utils/constants";
 import { GeographicCoordinate } from "@proto/jaiabot/messages/geographic_coordinate";
 import { BottomDepthSafetyParams } from "@proto/jaiabot/messages/mission";
 
@@ -136,8 +141,15 @@ export class GridPlan {
         return this.pointSpacing;
     }
 
+    /**
+     * Sets the distance between survey points along a lane, raising it to the minimum
+     * point spacing if it is smaller
+     *
+     * @param {number} pointSpacing Distance between survey points in meters
+     * @returns {void}
+     */
     setPointSpacing(pointSpacing: number) {
-        this.pointSpacing = pointSpacing;
+        this.pointSpacing = Math.max(pointSpacing, MIN_POINT_SPACING);
     }
 
     getSurveyTask() {
