@@ -94,20 +94,14 @@ npm test jcc/client/components/CommandControl/__tests__/CommandControl.test.tsx
 
 ### Dependencies
 
-`package.json` is **generated** and is not checked in. The source is `package.json.in`, which
-CMake expands into `package.json`:
+`package.json` and `package-lock.json` are both checked in. Edit `package.json` directly, then
+run `npm install` here to update `package-lock.json` and commit the two together.
 
-```
-jaiabot$ cmake -P cmake/ConfigurePackageJSON.cmake
-```
-
-Edit `package.json.in` and regenerate — edits made directly to `package.json` are lost the next
-time anything builds. `package-lock.json` _is_ checked in, so regenerate it with `npm install`
-and commit it alongside the `package.json.in` change.
-
-The `webpack` and `webpack-cli` versions are substituted from `scripts/common-versions.env`
-rather than written in `package.json.in`, because `setup-tools-build.sh` installs those same
-versions globally. Changing them means changing that file and re-running the setup script.
+`webpack` and `webpack-cli` are also pinned in `scripts/common-versions.env`, because
+`setup-tools-build.sh` installs those same versions globally. The version in
+`package.json` (after any leading `^` or `~`) must equal `jaia_version_webpack` and
+`jaia_version_webpack_cli` there; the CMake configure step fails if they differ. Changing either
+means changing both files, running `npm install`, and re-running the setup script.
 
 The `jaia_version_nodejs` and `jaia_version_npm` pins in that same file set the Node and npm
 versions `setup-tools-build.sh` installs through nvm. `build.sh` only sources nvm, so it keeps
@@ -122,8 +116,8 @@ way to attack a developer machine: a single compromised package anywhere in the 
 gets code execution on every machine that installs it. npm therefore refuses to run them unless
 the package is listed in the `allowScripts` field.
 
-That field lives in `package.json.in` like everything else — npm's own `npm install-scripts`
-command writes to the generated `package.json`, where the next build overwrites it.
+`npm install-scripts` edits that field in `package.json`; commit the change like any other
+`package.json` edit.
 
 Deny by default. Only allow a package when something demonstrably breaks without its script,
 and say in the commit message what broke. If `npm install` reports a package whose script was

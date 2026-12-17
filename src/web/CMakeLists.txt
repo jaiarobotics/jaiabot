@@ -7,7 +7,9 @@
 set(intermediate_web_dir ${project_INTERMEDIATE_DIR}/web)
 file(MAKE_DIRECTORY ${intermediate_web_dir})
 
-include(ConfigurePackageJSON)
+include(CheckPackageJSONVersions)
+jaia_check_package_json_versions(${CMAKE_CURRENT_SOURCE_DIR}/package.json)
+
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/package.json ${intermediate_web_dir}/package.json COPYONLY)
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/package-lock.json ${intermediate_web_dir}/package-lock.json COPYONLY)
 
@@ -19,7 +21,7 @@ add_custom_command(OUTPUT ${npm_dependencies_stamp}
   COMMAND ${JAIA_RUN_QUIET} ${CMAKE_CURRENT_SOURCE_DIR}/install_dependencies.sh
   ARGS ${intermediate_web_dir}
   COMMAND ${CMAKE_COMMAND} -E touch ${npm_dependencies_stamp}
-  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/package.json.in ${CMAKE_CURRENT_SOURCE_DIR}/package-lock.json
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/package.json ${CMAKE_CURRENT_SOURCE_DIR}/package-lock.json
   COMMENT "Installing npm dependencies for web apps"
   )
 
