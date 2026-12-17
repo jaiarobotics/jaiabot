@@ -22,6 +22,7 @@ import { syncOpenLayers } from "./handler-utils";
  */
 export function handleAddMission(mutableState: JaiaContextType) {
     jaiaGlobal.setSelectedNode({ type: NodeTypes.NONE, id: UNASSIGNED_ID });
+    mutableState.visibleDetails = NodeTypes.NONE;
     const newMission = new Mission();
     const newMissionID = missionSet.addMission(newMission);
 
@@ -55,6 +56,7 @@ export function handleDeleteMission(mutableState: JaiaContextType, action: JaiaA
  */
 export function handleDuplicateMission(mutableState: JaiaContextType, action: JaiaAction) {
     jaiaGlobal.setSelectedNode({ type: NodeTypes.NONE, id: UNASSIGNED_ID });
+    mutableState.visibleDetails = NodeTypes.NONE;
 
     // Create a complete clone of the existing mission
     const missionCopy = cloneDeep(missionSet.getMission(action.missionID));
