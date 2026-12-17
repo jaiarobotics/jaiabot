@@ -93,6 +93,8 @@ RUN curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/inst
 RUN mkdir -p /usr/local/nvm
 ENV NVM_DIR=/usr/local/nvm
 ENV NODE_VERSION=@JAIA_VERSION_NODEJS@
+# nvm use links $NVM_DIR/current to the version, whether or not the pin starts with "v"
+ENV NVM_SYMLINK_CURRENT=true
 
 # NVM Download
 RUN curl https://raw.githubusercontent.com/creationix/nvm/@JAIA_VERSION_NVM@/install.sh | bash
@@ -105,5 +107,5 @@ RUN source $NVM_DIR/nvm.sh \
     && npm i -g webpack webpack-cli
 
 # NVM Post Install Setup
-ENV NODE_PATH=$NVM_DIR/versions/node/$NODE_VERSION/bin
+ENV NODE_PATH=$NVM_DIR/current/bin
 ENV PATH=$NODE_PATH:$PATH
