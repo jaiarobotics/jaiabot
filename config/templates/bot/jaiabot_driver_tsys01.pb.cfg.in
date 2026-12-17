@@ -2,4 +2,5 @@ $app_block
 $interprocess_block
 
 simulate: $simulate
+i2c_bus: $i2c_bus
 sample_frequency: $sample_frequency
