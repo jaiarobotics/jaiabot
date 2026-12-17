@@ -25,11 +25,12 @@ class SensorSimulator:
 
 
 class Sensor:
-    """The TSYS01 on I2C bus 1; read() raises OSError when a transfer fails."""
+    """The TSYS01 on the configured I2C bus; read() raises OSError when a transfer fails."""
 
-    def __init__(self):
+    def __init__(self, bus):
         import tsys01
-        self._sensor = tsys01.TSYS01()
+        self._bus = bus
+        self._sensor = tsys01.TSYS01(bus=bus)
         self._initialized = False
 
     def read(self):
@@ -39,10 +40,10 @@ class Sensor:
             # when it does, and one confused by a bus glitch is reset
             if not self._initialized:
                 if not self._sensor.init():
-                    raise OSError('I2C bus 1 is not available')
+                    raise OSError(f'I2C bus {self._bus} is not available')
                 self._initialized = True
             if not self._sensor.read():
-                raise OSError('I2C bus 1 is not available')
+                raise OSError(f'I2C bus {self._bus} is not available')
         except OSError:
             self._initialized = False
             raise
@@ -59,7 +60,7 @@ class JaiabotDriverTSYS01(SingleThreadApplication):
             self.interprocess().subscribe(groups.sim_environment, SimEnvironment,
                                           self._sensor.update)
         else:
-            self._sensor = Sensor()
+            self._sensor = Sensor(self.cfg.i2c_bus)
 
         self._last_published = goby.time.now()
 

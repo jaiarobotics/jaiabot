@@ -17,6 +17,7 @@ message TSYS01Driver
     optional bool simulate = 3 [default = false];
 
     optional double sample_frequency = 10 [default = 10];
+    optional uint32 i2c_bus = 11 [default = 1];
 
     // How long the driver may go without publishing a reading before it reports itself
     // degraded; jaiabot_health has no separate watchdog for these sensors.

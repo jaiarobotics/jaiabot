@@ -15,6 +15,7 @@ class FakeTSYS01:
     """Answers like a TSYS01 at 0x77; the test queues faults."""
 
     def __init__(self, bus):
+        self.number = bus
         self.missing = False
         self.transfers = 0
         self.nack_at = set()
@@ -77,6 +78,13 @@ class TestTSYS01Driver(unittest.TestCase):
         app = self.driver.JaiabotDriverTSYS01()
         self.bus = self.buses[-1] if self.buses else None
         return app
+
+    def test_i2c_bus(self):
+        for cfg, expected in [({}, 1), ({'i2c_bus': 0}, 0), ({'i2c_bus': 1}, 1)]:
+            with self.subTest(cfg=cfg):
+                app = self.make_app(**cfg)
+                self.assertEqual(self.bus.number, expected)
+                self.assert_publishes(app)
 
     def step(self, app):
         """One loop at 10 Hz; returns the temperatures it published."""
