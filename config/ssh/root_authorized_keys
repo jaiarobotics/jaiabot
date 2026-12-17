@@ -27,3 +27,6 @@ sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIBPojFHnE
 
 ## YUBIKEY 10 26046056 ##
 sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIMIynvZqU9IUEx6OqGZhPkP74dPaLp6mJu4p5Go3PDeSAAAABHNzaDo= jack.kolman@jaia.tech
+
+## YUBIKEY 11 26833611 ##
+sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAILeIbsR2U+RGlZ7VNjbMVExxJzw7K/wIcPqcOcAxThAkAAAABHNzaDo= john.reine@jaia.tech
