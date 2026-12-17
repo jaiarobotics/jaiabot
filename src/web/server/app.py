@@ -11,7 +11,7 @@ import os
 from http import HTTPStatus
 
 # Internal Imports
-from map_tile_server import MapTileServer
+from map_tile_server import MapTileServer, InvalidMapName
 from map_tile_server.mime_types import *
 
 
@@ -147,22 +147,30 @@ def map_tile(map_name: str, z: str, x: str, y: str):
         A HEAD request can be performed to find out if a tile already exists, without transferring the tile's contents.
     """
 
+    try:
+        z, x, y = int(z), int(x), int(y)
+    except ValueError:
+        return ErrorResponse(HTTPStatus.BAD_REQUEST, f'Tile coordinates must be integers: {z}/{x}/{y}')
+
     method = request.method
-    if method in {'HEAD', 'GET'}:
-        tile_data = map_tile_server.get_tile(map_name, int(z), int(x), int(y))
-    
-        if tile_data is None:
-            return Response(status=HTTPStatus.NOT_FOUND)
-    
-    if method == 'GET':
-        return Response(tile_data, status=HTTPStatus.OK, mimetype=MIME_TYPE_PNG)
+    try:
+        if method in {'HEAD', 'GET'}:
+            tile_data = map_tile_server.get_tile(map_name, z, x, y)
 
-    elif method == 'HEAD':
-        return Response(None, status=HTTPStatus.OK, mimetype=MIME_TYPE_PNG)
+            if tile_data is None:
+                return Response(status=HTTPStatus.NOT_FOUND)
 
-    elif request.method == 'PUT':
-        map_tile_server.put_tile(map_name, z, x, y, request.data)
-        return Response(status=HTTPStatus.OK)
+        if method == 'GET':
+            return Response(tile_data, status=HTTPStatus.OK, mimetype=MIME_TYPE_PNG)
+
+        elif method == 'HEAD':
+            return Response(None, status=HTTPStatus.OK, mimetype=MIME_TYPE_PNG)
+
+        elif request.method == 'PUT':
+            map_tile_server.put_tile(map_name, z, x, y, request.data)
+            return Response(status=HTTPStatus.OK)
+    except InvalidMapName as e:
+        return ErrorResponse(HTTPStatus.BAD_REQUEST, str(e))
 
 
 @app.route('/maps/<map_name>/geotiff', methods=['PUT'])
@@ -176,6 +184,8 @@ def put_map_geotiff(map_name: str):
     try:
         map_tile_server.put_map_geotiff(map_name, request.data)
         return Response(status=HTTPStatus.OK)
+    except InvalidMapName as e:
+        return ErrorResponse(HTTPStatus.BAD_REQUEST, str(e))
     except Exception as e:
         print(e)
         print('Failed!')
@@ -183,7 +193,7 @@ def put_map_geotiff(map_name: str):
 
 
 @app.route('/maps/<map_name>/geotiffchunk/<chunk_index>', methods=['PUT'])
-def put_map_geotiff_chunk(map_name: str, chunk_index: int):
+def put_map_geotiff_chunk(map_name: str, chunk_index: str):
     """Put a geotiff file chunk into a tile server map.  A chunk size of zero means the geotiff is fully uploaded.
 
     Args:
@@ -191,8 +201,15 @@ def put_map_geotiff_chunk(map_name: str, chunk_index: int):
     """
 
     try:
+        chunk_index = int(chunk_index)
+    except ValueError:
+        return ErrorResponse(HTTPStatus.BAD_REQUEST, f'Chunk index must be an integer: {chunk_index}')
+
+    try:
         map_tile_server.put_map_geotiff_chunk(map_name, chunk_index, request.data)
         return Response(status=HTTPStatus.OK)
+    except InvalidMapName as e:
+        return ErrorResponse(HTTPStatus.BAD_REQUEST, str(e))
     except Exception as e:
         print(e)
         print('Failed!')
@@ -206,7 +223,12 @@ def delete_map(map_name: str):
     Args:
         map_name (str): Name of the offline hub map layer to delete.
     """
-    map_tile_server.delete_map(map_name)
+    try:
+        map_tile_server.delete_map(map_name)
+    except InvalidMapName as e:
+        return ErrorResponse(HTTPStatus.BAD_REQUEST, str(e))
+    except FileNotFoundError:
+        return ErrorResponse(HTTPStatus.NOT_FOUND, f'No map named {map_name!r}')
     return Response(status=HTTPStatus.OK)
 
 if __name__ == '__main__':

@@ -76,28 +76,28 @@ export class JaiaAPI {
     }
 
     async putOfflineTile(map_name: string, zoom: number, x: number, y: number, data: Blob) {
-        return fetch(`maps/${map_name}/${zoom}/${x}/${y}`, {
+        return fetch(`maps/${encodeURIComponent(map_name)}/${zoom}/${x}/${y}`, {
             method: "PUT",
             body: data,
         });
     }
 
     async putOfflineGeoTiff(map_name: string, data: BodyInit) {
-        return fetch(`maps/${map_name}/geotiff`, {
+        return fetch(`maps/${encodeURIComponent(map_name)}/geotiff`, {
             method: "PUT",
             body: data,
         });
     }
 
     async putOfflineGeoTiffChunk(map_name: string, chunk_index: number, chunk: BodyInit) {
-        return fetch(`maps/${map_name}/geotiffchunk/${chunk_index}`, {
+        return fetch(`maps/${encodeURIComponent(map_name)}/geotiffchunk/${chunk_index}`, {
             method: "PUT",
             body: chunk,
         });
     }
 
     async deleteOfflineMap(mapName: string) {
-        return fetch(`maps/${mapName}`, {
+        return fetch(`maps/${encodeURIComponent(mapName)}`, {
             method: "DELETE",
         });
     }
