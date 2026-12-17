@@ -33,6 +33,9 @@ message CameraCommand
     // Image capture interval, in seconds
     optional double image_capture_interval = 3;
 
+    // Local time to set the camera computer's clock to, in ctime() format, e.g.
+    // "Wed Jun  3 21:49:08 2026" (a trailing newline is allowed). Any other format is
+    // logged and ignored. Not applied with STOP_VIDEO.
     optional string datetime = 4;
 }
 

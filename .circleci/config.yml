@@ -367,7 +367,13 @@ workflows:
 job-groups:
   publish-and-test:
     jobs:
-    - upload
+    # the group's filter doesn't carry over to its jobs
+    - upload:
+        filters:
+          tags:
+            only: /.*/
+          branches:
+            only: /.*/
 
     # rootfs jobs
     - arm64-raspi-image-create-resolute:

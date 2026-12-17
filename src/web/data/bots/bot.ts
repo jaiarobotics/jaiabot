@@ -23,7 +23,7 @@ export default class Bot {
     private botSensors: BotSensors;
     private location: GeographicCoordinate;
     private batteryPercent: number;
-    private wifiLinkQuality: number;
+    private wifiLinkQuality: number | undefined;
     private statusAge: number;
     private link: Link;
     private activeLinks: BotStatus_ActiveLink[];
@@ -121,7 +121,7 @@ export default class Bot {
         return this.wifiLinkQuality;
     }
 
-    setWifiLinkQuality(wifiLinkQuality: number) {
+    setWifiLinkQuality(wifiLinkQuality: number | undefined) {
         this.wifiLinkQuality = wifiLinkQuality;
     }
 
