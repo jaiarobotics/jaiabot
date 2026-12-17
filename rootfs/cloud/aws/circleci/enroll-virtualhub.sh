@@ -27,14 +27,23 @@ cloudhub_addr=$(ip -6 -o addr show dev eth0 scope global | awk '{print $4; exit}
 conf=$(sed -e '/^# jaia-cloudhub-ssh-key: /d' \
            -e "s|^Endpoint = .*:\([0-9]*\)\$|Endpoint = [${cloudhub_addr}]:\1|" <<< "${conf}")
 
-ssh -o StrictHostKeyChecking=no "jaia@${hub_addr}" "cat > /tmp/${WG_PROFILE}.conf" <<< "${conf}"
-ssh -o StrictHostKeyChecking=no "jaia@${hub_addr}" sudo bash -s -- "${WG_PROFILE}" <<'HUB'
+# A fresh name, so no other user on the VirtualHub can have made or replaced the file first
+staging=$(on_hub mktemp)
+ssh -o StrictHostKeyChecking=no "jaia@${hub_addr}" "cat > ${staging}" <<< "${conf}"
+ssh -o StrictHostKeyChecking=no "jaia@${hub_addr}" sudo bash -s -- "${WG_PROFILE}" "${staging}" <<'HUB'
 set -u -e
 profile=$1
+staging=$2
+trap 'rm -f "${staging}"' EXIT
 umask 077
-sed "s|^PrivateKey =.*|PrivateKey = $(cat /etc/wireguard/privatekey)|" \
-    /tmp/${profile}.conf > /etc/wireguard/${profile}.conf
-rm /tmp/${profile}.conf
+if [ "$(grep -c '^PrivateKey *=' "${staging}")" != 1 ]; then
+    echo "The CloudHub's config for ${profile} does not have exactly one PrivateKey line" >&2
+    exit 1
+fi
+# Read from its file, so the private key is never on a command line
+awk -v keyfile=/etc/wireguard/privatekey \
+    '/^PrivateKey *=/ { getline key < keyfile; print "PrivateKey = " key; next } { print }' \
+    "${staging}" > /etc/wireguard/${profile}.conf
 systemctl enable --now wg-quick@${profile}
 # The portal addresses the other hubs on this VPN only if it is up when the portal starts
 systemctl restart jaiabot_goby_intervehicle_portal
