@@ -212,7 +212,7 @@ export default function BotDetails() {
                                         </tr>
                                         <tr>
                                             <td>Wi-Fi Link Quality</td>
-                                            <td>{bot.getWifiLinkQuality() ?? ""}</td>
+                                            <td>{bot.getWifiLinkQuality() ?? "N/A"}</td>
                                         </tr>
                                         <tr>
                                             <td>Data Logging</td>
@@ -294,7 +294,7 @@ export default function BotDetails() {
                                 <Typography>Health</Typography>
                             </AccordionSummary>
                             <AccordionDetails>
-                                <HealthRow />
+                                <HealthRow node={bot} />
                             </AccordionDetails>
                         </Accordion>
                     </ThemeProvider>
