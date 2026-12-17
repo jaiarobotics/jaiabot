@@ -22,4 +22,4 @@ Once the camera driver is installed to the Pi Zero, and the JaiaBot software is 
 
 ![liaison](liaison.png "CameraCommand in Liaison")
 
-See the `src/lib/messages/camera_driver.proto` file for descriptions of each field.
+See the `src/lib/messages/camera_driver.proto` file for descriptions of each field. To set the camera computer's clock from Liaison, give `datetime` in `ctime()` format, e.g. `Wed Jun  3 21:49:08 2026`, as mission_manager sends it. The driver logs and ignores any other format, including ISO 8601 timestamps such as `2026-06-03T21:49:08`.

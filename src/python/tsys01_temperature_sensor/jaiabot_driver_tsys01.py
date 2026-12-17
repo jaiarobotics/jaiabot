@@ -9,9 +9,6 @@ from jaiabot.messages.tsys01_pb2 import TSYS01Data
 
 log = logging.getLogger('jaiabot_driver_tsys01')
 
-# One dropped sample is bus noise, not a sensor that has stopped answering.
-NOT_RESPONDING_AFTER_SECONDS = 2.0
-
 
 class SensorSimulator:
     """Follows the simulator's water column; holds the last value until it publishes."""
@@ -114,7 +111,7 @@ class JaiabotDriverTSYS01(SingleThreadApplication):
 
     def _not_responding(self, now):
         return self._failing_since is not None and \
-            now - self._failing_since >= NOT_RESPONDING_AFTER_SECONDS
+            now - self._failing_since >= self.cfg.not_responding_after_seconds
 
     def health(self, health):
         from goby.middleware.protobuf import coroner_pb2
