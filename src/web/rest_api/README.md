@@ -198,7 +198,7 @@ cd test
 
 **Unit tests (no server needed):**
 
-The survey planner's tests are in `src/test/survey_planner/`, and the tests of the REST API's own code (such as target parsing) are in `src/test/rest_api/`. From the repository root, after `./build.sh`:
+The survey planner's tests are in `src/test/survey_planner/`, and the tests of the REST API's own code (such as target parsing and command forwarding) are in `src/test/rest_api/`. From the repository root, after `./build.sh`:
 
 ```bash
 export PYTHONPATH=build/amd64/share/jaiabot/python/pyjaiaprotobuf/src:src/python/pyjaia/src:src/web/rest_api
