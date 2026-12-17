@@ -121,6 +121,10 @@ ssh-keygen -f id_vpn_tmp -t ed25519 -N "" -C "id_vpn_tmp"
   Pairing closes by itself when its time runs out, and **Close Fleet Pairing** ends it sooner. A node switched on while pairing is open enrolls at its first boot without needing step 2.
 
 
+For hubs whose fleet uses Iridium, `jaia admin fleet generate` also writes `iridium.json`, which holds the RockBLOCK portal login. First boot installs it as `/etc/jaiabot/iridium.json` (mode 0600, owned by `jaia`) and deletes it from the boot partition. Bots never receive it.
+
+**Boot media is single use.** First boot moves the hub SSH key pair and `iridium.json` off the boot partition, and a node spends `id_vpn_tmp` when it enrolls. A root filesystem that starts again from boot media that has already been booted therefore comes up without them: the hub has no fleet SSH key, and no Iridium link (`Continuing without Iridium comms` in the config generator's output). Whenever a node's root filesystem is reflashed or replaced, regenerate its boot media with `jaia admin fleet generate`. The major upgrade does this itself.
+
 The template of the text file `first-boot.preseed.yml` is provided on the image as `/boot/firmware/jaiabot/init/first-boot.preseed.yml.j2` (This is a jinja2 template file used by `jaia fleet admin generate`).
 
 Configuration will happen automatically without user intervention or the requirement for connecting a monitor or DHCP based SSH session.

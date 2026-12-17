@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -750,6 +751,75 @@ class CommandTest(unittest.TestCase):
         result = self.env.run("--binary=jaia admin fleet create", "--help")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("fleetcfg", result.stdout)
+
+
+class IridiumConfigTest(unittest.TestCase):
+    """Only a hub talks to the RockBLOCK portal, so the portal login is not left on a
+    bot that could be lost; every node keeps the IMEI map and SBD type."""
+
+    BOTS = [{"id": 1, "imei": "300234010000001"}, {"id": 2, "imei": "300234010000002"}]
+
+    def generate(self, node_type, node_id, *actions):
+        self.env = Env()
+        self.addCleanup(self.env.cleanup)
+        bootdir = self.env.bootdir()
+        actions = actions or ("vpn_key",)
+        result = self.env.run("generate", fixture("v1_fleet7.cfg"), "--bootdir", bootdir, node_type, node_id,
+                              *[a for action in actions for a in ("--action", action)])
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        return bootdir
+
+    def iridium_json(self, bootdir):
+        with open(os.path.join(bootdir, "jaiabot", "init", "iridium.json")) as f:
+            return f.read()
+
+    def test_a_bot_gets_no_rockblock_credentials(self):
+        for node_type, node_id in (("bot", "2"), ("rpicam", "1")):
+            with self.subTest(node_type=node_type):
+                text = self.iridium_json(self.generate(node_type, node_id))
+                self.assertNotIn("rb-user", text)
+                self.assertNotIn("rb-secret", text)
+                self.assertEqual(json.loads(text), {"bot": self.BOTS, "sbdType": "SBD_ROCKBLOCK"})
+
+    def test_a_hub_keeps_the_rockblock_credentials(self):
+        for node_id in ("1", "30"):
+            with self.subTest(hub=node_id):
+                self.assertEqual(json.loads(self.iridium_json(self.generate("hub", node_id))),
+                                 {"bot": self.BOTS, "sbdType": "SBD_ROCKBLOCK",
+                                  "rockblock": {"username": "rb-user", "password": "rb-secret"}})
+
+    @needs_render_deps
+    def test_first_boot_installs_it_for_jaia_only_and_takes_it_off_the_boot_partition(self):
+        bootdir = self.generate("hub", "1", "first_boot", "vpn_key")
+        expected = self.iridium_json(bootdir)
+        with open(os.path.join(bootdir, "jaiabot", "init", "first-boot.preseed.yml")) as f:
+            runcmd = yaml.safe_load(f)["runcmd"]
+        (cmd,) = [c for c in runcmd if "iridium.json" in c]
+
+        etc = os.path.join(self.env.dir, "etc", "jaiabot")
+        os.makedirs(etc)
+        calls = os.path.join(self.env.dir, "calls")
+        stubs = os.path.join(self.env.dir, "stubs")
+        os.makedirs(stubs)
+        for name in ("mount", "chown"):
+            with open(os.path.join(stubs, name), "w") as f:
+                f.write('#!/bin/sh\necho "{} $*" >> "{}"\n'.format(name, calls))
+            os.chmod(os.path.join(stubs, name), 0o755)
+        cmd = cmd.replace("/boot/firmware", bootdir).replace("/etc/jaiabot", etc)
+        result = subprocess.run(["sh", "-c", cmd], capture_output=True, text=True,
+                                env=dict(os.environ, PATH=stubs + os.pathsep + os.environ["PATH"]))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        installed = os.path.join(etc, "iridium.json")
+        with open(installed) as f:
+            self.assertEqual(f.read(), expected)
+        self.assertEqual(os.stat(installed).st_mode & 0o777, 0o600)
+        self.assertFalse(os.path.exists(os.path.join(bootdir, "jaiabot", "init", "iridium.json")))
+        with open(calls) as f:
+            self.assertEqual(f.read().splitlines(),
+                             ["chown jaia:jaia {}".format(installed),
+                              "mount -o remount,rw {}".format(bootdir),
+                              "mount -o remount,ro {}".format(bootdir)])
 
 
 def settings_answers(groups, chosen):
