@@ -11,7 +11,8 @@ from google.protobuf import json_format
 
 from jaiabot.messages.mission_pb2 import MissionPlan, MissionTask
 from jaiabot.messages.rest_api_pb2 import SurveyPlanRequest
-from pyjaia.survey_planner import InvalidSurveyRequest, SurveyExceedsLimit, geodesy, limits, plan_survey
+from pyjaia import geodesy
+from pyjaia.survey_planner import InvalidSurveyRequest, SurveyExceedsLimit, limits, plan_survey
 
 # Written by src/web/data/survey_planner/__tests__/survey-plan-fixtures.test.ts from the JCC planner
 FIXTURE_DIR = Path(__file__).resolve().parents[2] / 'web/data/survey_planner/__tests__/fixtures'
