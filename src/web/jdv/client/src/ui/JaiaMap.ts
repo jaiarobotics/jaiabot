@@ -17,6 +17,7 @@ import { Attribution, ScaleLine } from "ol/control";
 
 import * as Styles from "../shared/Styles";
 import * as Popup from "../shared/Popup";
+import { escapeHtml, formatNumber, safeHtml } from "../shared/Html";
 import { geoJSONToDepthContourFeatures, geoJSONToFeatures } from "../shared/Contours";
 import { BotStatus } from "@proto/jaiabot/messages/jaia_dccl";
 import { GeographicCoordinate } from "@proto/jaiabot/messages/geographic_coordinate";
@@ -91,7 +92,7 @@ function createMarker2(map: Map, parameters: MarkerParameters) {
     }
 
     // Create the popup
-    const popupHTML = `
+    const popupHTML = safeHtml`
         <div id="markerPopup" class="popup">
         <h3 id="title">${title}</h3>
         <p id="time">Time: ${dateStringFromMicros(parameters.timestamp)}</p>
@@ -101,7 +102,7 @@ function createMarker2(map: Map, parameters: MarkerParameters) {
     `;
 
     var popupContainer = document.createElement("div");
-    popupContainer.innerHTML = popupHTML.trim();
+    popupContainer.innerHTML = popupHTML.html.trim();
     const popupElement = popupContainer.firstChild as HTMLDivElement;
 
     Popup.addPopup(map, markerFeature, popupElement);
@@ -687,15 +688,15 @@ export default class JaiaMap {
             if (diveFeature) {
                 const dive = task_packet.dive;
                 // Add popup
-                const html = `
+                const html = safeHtml`
                 <h3>Dive</h3>
                 <table>
                     <tbody>
                         <tr><th>Bot ID</th><td>${task_packet.bot_id}</td></tr>
-                        <tr><th>Depth</th><td>${dive.depth_achieved?.toFixed(2) ?? "?"} m</td></tr>
+                        <tr><th>Depth</th><td>${formatNumber(dive.depth_achieved, 2)} m</td></tr>
                         <tr><th>Bottom Dive</th><td>${(dive.bottom_dive ?? false) ? "Yes" : "No"}</td></tr>
-                        <tr><th>Dive Rate</th><td>${dive.dive_rate?.toFixed(2) ?? "?"} m/s</td></tr>
-                        <tr><th>Duration To Acquire GPS Lock</th><td>${dive.duration_to_acquire_gps?.toFixed(1) ?? "?"} s</td></tr>
+                        <tr><th>Dive Rate</th><td>${formatNumber(dive.dive_rate, 2)} m/s</td></tr>
+                        <tr><th>Duration To Acquire GPS Lock</th><td>${formatNumber(dive.duration_to_acquire_gps, 1)} s</td></tr>
                     </tbody>
                 </table>
                 `;
@@ -709,13 +710,13 @@ export default class JaiaMap {
             if (driftFeature) {
                 const drift = task_packet.drift;
                 // Add popup
-                const html = `
+                const html = safeHtml`
                 <h3>Drift</h3>
                 <table>
                     <tr><th>Bot ID</th><td>${task_packet.bot_id}</td></tr>
-                    <tr><th>Speed</th><td>${drift.estimated_drift.speed.toFixed(2)} m/s</td></tr>
-                    <tr><th>Direction</th><td>${drift.estimated_drift.heading?.toFixed(1) ?? "?"} deg</td></tr>
-                    <tr><th>Significant Wave Height (Beta)</th><td>${drift.significant_wave_height ?? "?"} m</td></tr>
+                    <tr><th>Speed</th><td>${formatNumber(drift.estimated_drift?.speed, 2)} m/s</td></tr>
+                    <tr><th>Direction</th><td>${formatNumber(drift.estimated_drift?.heading, 1)} deg</td></tr>
+                    <tr><th>Significant Wave Height (Beta)</th><td>${formatNumber(drift.significant_wave_height)} m</td></tr>
                 </table>
                 `;
 
@@ -773,8 +774,8 @@ export default class JaiaMap {
                     continue;
             }
 
-            // Set the layer's title for use in the layer switcher
-            newLayer.set("title", file.name);
+            // The layer switcher renders titles as HTML
+            newLayer.set("title", escapeHtml(file.name));
             this.map.addLayer(newLayer);
         }
 

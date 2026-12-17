@@ -3,6 +3,7 @@ import * as Popup from "./Popup";
 import { Feature, Map } from "ol";
 import { fromLonLat } from "ol/proj";
 import { Point } from "ol/geom";
+import { SafeHtml } from "./Html";
 
 // Get date description from microsecond timestamp
 function dateStringFromMicros(timestamp_micros: number): string {
@@ -20,7 +21,7 @@ function dateStringFromMicros(timestamp_micros: number): string {
 interface MarkerParameters {
     lon: number;
     lat: number;
-    popupHTML?: string;
+    popupHTML?: SafeHtml;
     title?: string;
     style?: Style;
 }
@@ -38,12 +39,8 @@ export function createMarker(map: Map, parameters: MarkerParameters) {
         markerFeature.setStyle(parameters.style);
     }
 
-    // If we received a popupHTML, then use it
     if (parameters.popupHTML != null) {
-        var popupElement = document.createElement("div");
-        popupElement.classList.add("popup");
-        popupElement.innerHTML = parameters.popupHTML;
-        Popup.addPopup(map, markerFeature, popupElement);
+        Popup.addPopupHTML(map, markerFeature, parameters.popupHTML);
     }
 
     return markerFeature;

@@ -1,11 +1,28 @@
 import csv
 import io
+import re
 from typing import Iterable
 import datetime
 
 from google.protobuf.json_format import MessageToDict
 
 from jaiabot.messages.jaia_dccl_pb2 import TaskPacket
+
+
+# Spreadsheets run a cell starting with one of these as a formula
+FORMULA_PREFIXES = ('=', '+', '-', '@', '\t', '\r')
+NUMBER = re.compile(r'-?\d+(\.\d+)?([eE][-+]?\d+)?')
+
+
+def escape_formula(value):
+    """Prefixes a string a spreadsheet would run as a formula with ', so that it shows as text."""
+    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES) and not NUMBER.fullmatch(value):
+        return "'" + value
+    return value
+
+
+def escape_formulas(row: dict):
+    return {key: escape_formula(value) for key, value in row.items()}
 
 
 def utime_to_string(utime: int):
@@ -71,6 +88,6 @@ def task_packets_to_csv(task_packets: Iterable[TaskPacket]):
 
     writer = csv.DictWriter(csv_string_io, fieldnames=fieldnames)
     writer.writeheader()
-    writer.writerows(packet_dicts)
+    writer.writerows(escape_formulas(packet_dict) for packet_dict in packet_dicts)
 
     return csv_string_io.getvalue()
