@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 
 import argparse
+from contextlib import contextmanager, suppress
+import hashlib
 import os
-from typing import Protocol
+import shutil
+from typing import Iterator, Protocol
 import mapnik
 import flask
 from string import Template
@@ -17,6 +20,9 @@ l = logging.getLogger(__name__)
 WEB_MERCATOR_MIN = -20037508.34
 WEB_MERCATOR_MAX = 20037508.34
 WEB_MERCATOR_SIZE = 40075016.68
+
+TILE_SIZE_PIXELS = 256
+TILE_PADDING_PIXELS = 64
 
 
 class TileRenderer(Protocol):
@@ -48,28 +54,57 @@ class MapnikTileRenderer(TileRenderer):
     stylesheet_template: Template
     base_path: str
     _cached_tile_count: int = 0
-    max_cached_tiles: int = 2000
+    max_cached_tiles: int = 50000
 
     _lock: Lock
+    _idle_maps: dict[int, list[mapnik.Map]]
 
-    def __init__(self, xml_template: str, max_cached_tiles: int = 2000):
+    def __init__(self, xml_template: str, max_cached_tiles: int = 50000,
+                 cache_dir: str = '/var/log/jaiabot/cache/mapnik_tiles'):
         self._lock = Lock()
+        self._idle_maps = {}
         self.map_name = os.path.splitext(os.path.basename(xml_template))[0]
-
-        cache_dir = '/var/log/jaiabot/cache/mapnik_tiles'
-        self.tiles_path = os.path.join(cache_dir, f"{self.map_name}")
-        os.makedirs(self.tiles_path, exist_ok=True)
-
-        self._cached_tile_count = len(self._cached_tiles())
         self.base_path = os.path.dirname(xml_template)
         self.max_cached_tiles = max_cached_tiles
 
         try:
-            self.stylesheet_template = Template(open(xml_template).read())
+            template_text = open(xml_template).read()
+            self.stylesheet_template = Template(template_text)
         except FileNotFoundError as e:
             l.warning(f"Failed to load map stylesheet XML template at {xml_template}")
             l.warning(e)
+            template_text = ''
             self.stylesheet_template = None
+
+        # Tiles outlive restarts, so each version of the stylesheet, data and renderer gets its own directory
+        map_cache_path = os.path.join(cache_dir, self.map_name)
+        self.tiles_path = os.path.join(map_cache_path, self._cache_version(template_text))
+        os.makedirs(self.tiles_path, exist_ok=True)
+        self._remove_other_versions(map_cache_path)
+
+        self._cached_tile_count = len(self._cached_tiles())
+
+
+    def _cache_version(self, template_text: str) -> str:
+        version = hashlib.sha256(template_text.encode())
+        for path in (os.path.join(self.base_path, 'source.sha256'), __file__):
+            try:
+                with open(path, 'rb') as f:
+                    version.update(f.read())
+            except FileNotFoundError:
+                pass
+        return version.hexdigest()[:16]
+
+
+    def _remove_other_versions(self, map_cache_path: str) -> None:
+        for entry in os.scandir(map_cache_path):
+            if entry.path == self.tiles_path:
+                continue
+            if entry.is_dir(follow_symlinks=False):
+                shutil.rmtree(entry.path, ignore_errors=True)
+            else:
+                with suppress(FileNotFoundError):
+                    os.remove(entry.path)
 
 
     def render_tile(self, z: int, x: int, y: int) -> bytes | None:
@@ -79,38 +114,101 @@ class MapnikTileRenderer(TileRenderer):
 
         output = f"{self.tiles_path}/tile_{z}_{x}_{y}.png"
 
+        # Return from cache if available
         try:
             with open(output, 'rb') as tile:
                 return tile.read()
         except FileNotFoundError:
             pass
 
+        tile_data = self._render_tile(z, x, y, output)
+
+        # Remove old cache entries
+        self.evict_cache()
+
+        return tile_data
+
+
+    def _render_tile(self, z: int, x: int, y: int, output_path: str) -> bytes | None:
+        """Render a single map tile at the given zoom level and coordinates, saving it to the specified output path.
+
+        Args:
+            z (int): Zoom level.
+            x (int): Tile x-coordinate.
+            y (int): Tile y-coordinate.
+            output_path (str): Path to save the rendered tile.
+
+        Returns:
+            bytes | None: The rendered tile data as bytes, or None if rendering failed.
+        """
+
         if self.stylesheet_template is None:
             return None
 
-        # Rendering runs outside the lock: mapnik releases the GIL, so tiles render in parallel.
-        m = mapnik.Map(256, 256)
-        mapnik.load_map_from_string(m, self.stylesheet_template.substitute(z=z), False, self.base_path)
+        last_tile = (1 << z) - 1
 
-        tile_side = WEB_MERCATOR_SIZE / (2 ** z)
+        # Padding stops at the edges of the world, where it would wrap or fall off the projection
+        left_padding_pixels = TILE_PADDING_PIXELS if x > 0 else 0
+        right_padding_pixels = TILE_PADDING_PIXELS if x < last_tile else 0
+        top_padding_pixels = TILE_PADDING_PIXELS if y > 0 else 0
+        bottom_padding_pixels = TILE_PADDING_PIXELS if y < last_tile else 0
 
-        tile_bbox = mapnik.Box2d(
-            WEB_MERCATOR_MIN + tile_side * x,
-            WEB_MERCATOR_MAX - tile_side * y,
-            WEB_MERCATOR_MIN + tile_side * (x + 1),
-            WEB_MERCATOR_MAX - tile_side * (y + 1),
+        meters_per_pixel = WEB_MERCATOR_SIZE / (1 << z) / TILE_SIZE_PIXELS
+        tile_left = WEB_MERCATOR_MIN + TILE_SIZE_PIXELS * meters_per_pixel * x
+        tile_top = WEB_MERCATOR_MAX - TILE_SIZE_PIXELS * meters_per_pixel * y
+
+        padded_bbox = mapnik.Box2d(
+            tile_left - left_padding_pixels * meters_per_pixel,
+            tile_top + top_padding_pixels * meters_per_pixel,
+            tile_left + (TILE_SIZE_PIXELS + right_padding_pixels) * meters_per_pixel,
+            tile_top - (TILE_SIZE_PIXELS + bottom_padding_pixels) * meters_per_pixel,
         )
 
-        m.zoom_to_box(tile_bbox)
-        image = mapnik.Image(256, 256)
-        mapnik.render(m, image, 2.0)
-        tile_data = image.to_string("png")
+        with self._map(z) as m:
+            m.resize(TILE_SIZE_PIXELS + left_padding_pixels + right_padding_pixels,
+                     TILE_SIZE_PIXELS + top_padding_pixels + bottom_padding_pixels)
+            m.zoom_to_box(padded_bbox)
+
+            image = mapnik.Image(m.width, m.height)
+            mapnik.render(m, image, 2.0)
+
+        # Crop the image to the final tile size
+        cropped = image.view(left_padding_pixels, top_padding_pixels, TILE_SIZE_PIXELS, TILE_SIZE_PIXELS)
+        tile_data = cropped.to_string("png32")
 
         # Rename into place so a concurrent request never reads a partly written tile.
+        # Another JCC starting with a different version may have removed the directory.
+        os.makedirs(self.tiles_path, exist_ok=True)
         fd, staging_path = tempfile.mkstemp(dir=self.tiles_path, suffix=".tmp")
         with os.fdopen(fd, 'wb') as staging:
             staging.write(tile_data)
-        os.replace(staging_path, output)
+        os.replace(staging_path, output_path)
+
+        return tile_data
+
+
+    @contextmanager
+    def _map(self, z: int) -> Iterator[mapnik.Map]:
+        """A map loaded for zoom level z that no other thread is using.
+
+        Loading the stylesheet opens every layer's files, so maps are kept for reuse.
+        """
+        with self._lock:
+            idle_maps = self._idle_maps.setdefault(z, [])
+            m = idle_maps.pop() if idle_maps else None
+
+        if m is None:
+            m = mapnik.Map(TILE_SIZE_PIXELS, TILE_SIZE_PIXELS)
+            mapnik.load_map_from_string(m, self.stylesheet_template.substitute(z=z), False, self.base_path)
+
+        yield m
+
+        with self._lock:
+            idle_maps.append(m)
+
+
+    def evict_cache(self):
+        """Evict tiles from the cache if the cache exceeds the maximum allowed number of cached tiles."""
 
         with self._lock:
             self._cached_tile_count += 1
@@ -124,8 +222,6 @@ class MapnikTileRenderer(TileRenderer):
                     os.remove(tile.path)
 
                 self._cached_tile_count = len(tiles) - tiles_to_remove
-
-        return tile_data
 
 
     def _cached_tiles(self) -> list[os.DirEntry]:

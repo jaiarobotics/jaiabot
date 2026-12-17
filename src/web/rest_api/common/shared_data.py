@@ -90,6 +90,10 @@ class Data:
                 if msg.bot_status.bot_id in self.active_mission_plans:
                     del(self.active_mission_plans[msg.bot_status.bot_id])
 
+        if msg.HasField('active_mission_plans'):
+            self.active_mission_plans = {command.bot_id: command.plan
+                                         for command in msg.active_mission_plans.command}
+
         if msg.HasField('engineering_status'):
             self.bots_engineering[msg.engineering_status.bot_id] = msg.engineering_status
 

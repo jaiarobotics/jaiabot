@@ -110,4 +110,8 @@ message Fusion
     repeated jaiabot.protobuf.MissionState diving_states = 49;
 
     required string bot_gpsd_device = 50;  // gpsd device for bot itself
+
+    // States where the bot is under water (or just back up and waiting for a fix), so no GPS data
+    // is expected: missing GPS fix, position, speed and course are not reported in these states
+    repeated jaiabot.protobuf.MissionState gps_not_expected_states = 51;
 }

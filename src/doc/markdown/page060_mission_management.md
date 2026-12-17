@@ -33,7 +33,7 @@ The goal is to keep the state machine as simple as possible while still supporti
 		+ Task: Bot is performing a sampling, station keeping, or other discrete task.
 			* StationKeep: Bot is actively maintaining a position on the surface.
 			* SurfaceDrift: Bot is drifting (propulsor off).
-			* Dive: Bot performs a dive maneuver.
+			* Dive: Bot performs a dive maneuver. Depth comes from the pressure sensor: a reading more than `max_pressure_step` (default 1 dbar) from the last accepted one is ignored, with no depth and no `pressure_adjusted` published for it, unless the next reading agrees with it.
 				- DivePrep: Bot is stopping at dive location.
 					+ MeasureMotorTemperature: Bot stops and reads the motor temperature.
 					+ WaitForMotorToCool: Bot station keeps at the dive location until the motor cools.
@@ -68,8 +68,6 @@ The goal is to keep the state machine as simple as possible while still supporti
 	+ ShuttingDown: Bot is cleanly powering down.
 
 ### Pre-dive motor temperature check
-
-*This section written by Claude*
 
 The ESC cuts motor power when it overheats, and a dive that starts with a hot motor can fail. The ESC temperature can't be read, so the bot reads the motor thermistor instead, which on ER bots only works with the motor stopped. Before each planned dive, DivePrep checks it:
 
@@ -284,3 +282,5 @@ bot_to_gps  { bot_id: 1   udp { remote_address: "127.0.0.1" remote_port: 33001 }
 This feature can also be used to send the bot position data to another GPS data sink (chart plotter, another robotic user interface, etc.). The `bot_to_gps` configuration supports TCP server/client, serial, and PTY in addition to UDP. 
 
 At present the only way to perform a Task when using Trail is using the REMOTE_CONTROL_TASK command type. In the future it may be helpful to be have temporally or distance-travelled triggered transitions to a given Task.
+
+*This documentation partially produced by LLM AI*

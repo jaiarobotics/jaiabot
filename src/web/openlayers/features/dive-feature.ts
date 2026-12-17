@@ -47,7 +47,9 @@ function generateDiveStyle(taskPacket: TaskPacket) {
         text: new Text({
             text: getDiveText(taskPacket.dive),
             font: "14pt sans-serif",
-            fill: new Fill({ color: "white" }),
+            fill: new Fill({
+                color: needsReview(taskPacket.dive) ? OpenLayersColors.NEEDS_REVIEW : "white",
+            }),
             stroke: new Stroke({
                 color: "black",
                 width: 3,
@@ -71,10 +73,21 @@ function getDiveText(divePacket: DivePacket) {
 }
 
 /**
+ * Whether the dive was flagged for the operator to review (shown as "Needs Review" in the
+ * task packet panel)
+ *
+ * @param {DivePacket} divePacket Dive to check
+ * @returns {boolean} True if the dive needs review
+ */
+function needsReview(divePacket: DivePacket) {
+    return divePacket.shallow_dive === true;
+}
+
+/**
  * Supplies the color for a task packet icon based on its selection state
  *
  * @param {TaskPacket} taskPacket Used to identify selected task packet
- * @returns {TaskPacketColors} Color of the task packet icon
+ * @returns {OpenLayersColors} Color of the task packet icon
  */
 function getColor(taskPacket: TaskPacket) {
     const selectedTaskPacket = jaiaGlobal.getSelectedTaskPacket();
@@ -85,6 +98,10 @@ function getColor(taskPacket: TaskPacket) {
         selectedTaskPacket.type === MapFeatureTypes.DIVE
     ) {
         return OpenLayersColors.TARGET;
+    }
+
+    if (needsReview(taskPacket.dive)) {
+        return OpenLayersColors.NEEDS_REVIEW;
     }
 
     return OpenLayersColors.DEFAULT;

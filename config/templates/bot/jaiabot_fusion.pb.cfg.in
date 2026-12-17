@@ -61,4 +61,13 @@ battery_percentage_critically_low_level: 10 # (default = 10)
 diving_states: IN_MISSION__UNDERWAY__TASK__DIVE__POWERED_DESCENT
 diving_states: IN_MISSION__UNDERWAY__TASK__DIVE__HOLD
 
+# No GPS while under water: don't report missing GPS fix / position / speed / course.
+# ReacquireGPS is included because the GPS data is still stale from before the dive until the
+# fix comes back; that state has its own timeout (reacquire_gps_timeout) and warns of a degraded fix
+gps_not_expected_states: IN_MISSION__UNDERWAY__TASK__DIVE__POWERED_DESCENT
+gps_not_expected_states: IN_MISSION__UNDERWAY__TASK__DIVE__HOLD
+gps_not_expected_states: IN_MISSION__UNDERWAY__TASK__DIVE__UNPOWERED_ASCENT
+gps_not_expected_states: IN_MISSION__UNDERWAY__TASK__DIVE__POWERED_ASCENT
+gps_not_expected_states: IN_MISSION__UNDERWAY__TASK__DIVE__REACQUIRE_GPS
+
 bot_gpsd_device: "$bot_gpsd_device"

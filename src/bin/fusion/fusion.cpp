@@ -91,6 +91,7 @@ class Fusion : public ApplicationBase
     std::set<jaiabot::protobuf::MissionState> discard_location_states_;
     std::set<jaiabot::protobuf::MissionState> include_course_error_detection_states_;
     std::set<jaiabot::protobuf::MissionState> diving_states_;
+    std::set<jaiabot::protobuf::MissionState> gps_not_expected_states_;
     jaiabot::protobuf::PressureAdjustedData last_pressure_adjusted_data_;
     jaiabot::protobuf::PressureTemperatureData last_pressure_temperature_data_;
 
@@ -217,6 +218,9 @@ jaiabot::apps::Fusion::Fusion() : ApplicationBase(5 * si::hertz)
         auto dsm = static_cast<jaiabot::protobuf::MissionState>(m);
         diving_states_.insert(dsm);
     }
+
+    for (auto m : cfg().gps_not_expected_states())
+        gps_not_expected_states_.insert(static_cast<jaiabot::protobuf::MissionState>(m));
 
     watch_battery_percentage_ = cfg().watch_battery_percentage();
 
@@ -826,12 +830,29 @@ void jaiabot::apps::Fusion::health(goby::middleware::protobuf::ThreadHealth& hea
     // order matters - do warnings then errors so that the state ends up correct
     auto now = goby::time::SteadyClock::now();
 
+    // GPS can't be received under water, so its data going missing there is not a fault
+    const bool gps_expected = !gps_not_expected_states_.count(latest_bot_status_.mission_state());
+    auto is_gps_data = [](DataType type)
+    {
+        switch (type)
+        {
+            case DataType::GPS_FIX:
+            case DataType::GPS_POSITION:
+            case DataType::SPEED:
+            case DataType::COURSE: return true;
+            default: return false;
+        }
+    };
+
     // Delay publishing health errors at startup
     if (init_data_health_timeout_ + std::chrono::seconds(cfg().init_data_health_timeout_seconds()) <
         now)
     {
         for (const auto& wp : missing_data_warnings_)
         {
+            if (!gps_expected && is_gps_data(wp.first))
+                continue;
+
             if (!last_data_time_.count(wp.first) ||
                 (last_data_time_[wp.first] + std::chrono::seconds(cfg().data_timeout_seconds()) <
                  now))
@@ -894,6 +915,9 @@ void jaiabot::apps::Fusion::health(goby::middleware::protobuf::ThreadHealth& hea
 
         for (const auto& ep : missing_data_errors_)
         {
+            if (!gps_expected && is_gps_data(ep.first))
+                continue;
+
             // TODO: We should be able to easily configure different error timeouts
             // Temp fix for now
             if (ep.first == DataType::HEADING)

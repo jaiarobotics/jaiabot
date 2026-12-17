@@ -23,7 +23,7 @@ from jaiabot.messages.rest_api_pb2 import APIRequest
 from jaiabot.messages.jaia_dccl_pb2 import BotStatus, Command, CommandForHub
 from jaiabot.messages.hub_pb2 import HubStatus
 from jaiabot.messages.metadata_pb2 import DeviceMetadata
-from jaiabot.messages.portal_pb2 import PortalToClientMessage
+from jaiabot.messages.portal_pb2 import ActiveMissionPlans, PortalToClientMessage
 
 
 HUB_ID = 1
@@ -42,6 +42,15 @@ def hear_hub(hub_id=HUB_ID, endpoint=ENDPOINT):
 def hear_bot(bot_id):
     common.shared_data.data.process_portal_to_client_message(
         ENDPOINT, PortalToClientMessage(bot_status=BotStatus(bot_id=bot_id)))
+
+
+def hear_active_mission_plans(*bot_ids):
+    plans = ActiveMissionPlans()
+    for bot_id in bot_ids:
+        command = plans.command.add(bot_id=bot_id, time=0, type=Command.MISSION_PLAN)
+        command.plan.mission_name = f'bot {bot_id} mission'
+    common.shared_data.data.process_portal_to_client_message(
+        ENDPOINT, PortalToClientMessage(active_mission_plans=plans))
 
 
 def hear_portal(hub_id=HUB_ID, endpoint=ENDPOINT):
@@ -228,6 +237,30 @@ class MissionNameTest(unittest.TestCase):
         # é is 2 UTF-8 bytes, so the last one would end one byte past the limit
         name = 'n' * (MISSION_NAME_MAX_BYTES - 1) + 'é'
         self.assertEqual(self.send_mission(name), ['n' * (MISSION_NAME_MAX_BYTES - 1)])
+
+
+class ActiveMissionPlansTest(unittest.TestCase):
+    def setUp(self):
+        forget_everything()
+        hear_bot(HEARD_BOT_ID)
+
+    def served_mission_names(self):
+        response = send(APIRequest(target=APIRequest.Nodes(all=True), status=True))
+        return {plan.bot_id: plan.mission_plan.mission_name
+                for plan in response.status.active_mission_plans}
+
+    def test_a_new_mission_shows_before_the_bot_reports_again(self):
+        hear_active_mission_plans(HEARD_BOT_ID)
+        self.assertEqual(self.served_mission_names(),
+                         {HEARD_BOT_ID: f'bot {HEARD_BOT_ID} mission'})
+
+    def test_a_restarted_hub_manager_s_empty_set_clears_the_missions(self):
+        status = PortalToClientMessage(bot_status=BotStatus(bot_id=HEARD_BOT_ID))
+        status.active_mission_plan.mission_name = 'before the restart'
+        common.shared_data.data.process_portal_to_client_message(ENDPOINT, status)
+        self.assertEqual(self.served_mission_names(), {HEARD_BOT_ID: 'before the restart'})
+        hear_active_mission_plans()
+        self.assertEqual(self.served_mission_names(), {})
 
 
 if __name__ == '__main__':

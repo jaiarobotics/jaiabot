@@ -39,3 +39,9 @@
     - name: Restart the intervehicle portal so HUB2HUB uses the tunnel
       shell: "systemctl restart jaiabot_goby_intervehicle_portal"
       when: state == 'start' and jaiabot_embedded_type == 'hub'
+
+    # Nor does the hub subscribe to the other hubs unless the tunnel existed when the
+    # comms manager started
+    - name: Restart the comms manager so this hub subscribes to the other hubs
+      shell: "systemctl restart jaiabot_comms_manager"
+      when: state == 'start' and jaiabot_embedded_type == 'hub'

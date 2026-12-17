@@ -9,6 +9,7 @@ WG_DIR="${JAIA_WG_DIR:-/etc/wireguard}"
 DEBCONF_SH="${JAIA_DEBCONF_SH:-/usr/bin/jaia-debconf.sh}"
 HOST_FILE="${JAIA_CLOUDHUB_HOST_FILE:-/etc/jaiabot/cloudhub_host}"
 PORTAL_UNIT="${JAIA_PORTAL_UNIT:-jaiabot_goby_intervehicle_portal}"
+COMMS_MANAGER_UNIT="${JAIA_COMMS_MANAGER_UNIT:-jaiabot_comms_manager}"
 FLEET_CFG_DIR="${JAIA_FLEET_CFG_DIR:-/etc/jaiabot}"
 HUB_KEYS_FILE="${JAIA_HUB_KEYS_FILE:-/etc/jaiabot/ssh/hub_authorized_keys}"
 # PersistentKeepalive keeps a live tunnel handshaking every two minutes or so
@@ -215,6 +216,12 @@ if sudo systemctl is-enabled --quiet wg-quick@${WG_PROFILE}; then
     # which it does not when pairing happens after boot (e.g. after a major upgrade)
     if [ "$type" = "hub" ] && systemctl is-active --quiet ${PORTAL_UNIT}; then
         sudo systemctl restart ${PORTAL_UNIT}
+    fi
+    # Nor does the hub subscribe to the other hubs unless the tunnel existed when the
+    # comms manager started. If it asks before the new portal is listening, its
+    # resubscribe a minute later gets through
+    if [ "$type" = "hub" ] && systemctl is-active --quiet ${COMMS_MANAGER_UNIT}; then
+        sudo systemctl restart ${COMMS_MANAGER_UNIT}
     fi
     echo "Paired with ${CLOUDHUB_HOST}"
 else

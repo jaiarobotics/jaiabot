@@ -1,303 +1,428 @@
 <?xml version="1.0" encoding="utf-8"?>
+
 <Map
     srs="EPSG:3857"
-    background-color="#aad3df"
-    buffer-size="256">
-
-    <Style name="geography-marine-polys-style">
-
-        <Rule>
-            <Filter>[scalerank] * 1.25 &lt;= ${z}</Filter>
-
-            <TextSymbolizer
-                face-name="DejaVu Sans Oblique"
-                size="10"
-                fill="black"
-                placement="interior"
-                dy="0">
-                [label]
-            </TextSymbolizer>
-        </Rule>
-    </Style>
-
-    <Style name="geography-regions-style">
-
-        <Rule>
-            <Filter>[SCALERANK] * 4 &lt;= ${z}</Filter>
-
-            <TextSymbolizer
-                face-name="DejaVu Sans Book"
-                size="10"
-                fill="black"
-                placement="interior"
-                dy="0">
-                [NAME]
-            </TextSymbolizer>
-        </Rule>
-    </Style>
+    background-color="#78B5D9"
+    buffer-size="128">
 
     <!-- Land and Islands -->
 
-    <Style name="land-style">
-        <Rule>
-        <!-- <Filter>[natural] = 'coastline'</Filter> -->
-        <LineSymbolizer
-            stroke="black"
-            stroke-width="1.0"/>
-        <PolygonSymbolizer fill="#A5D6A7"/>
-        </Rule>
-    </Style>
+        <Style name="land-fill-style">
+            <Rule>
+                <PolygonSymbolizer fill="#A6C875"/>
+            </Rule>
+        </Style>
 
-    <!-- Zoom 0-2 -->
-    <Layer name="land-low"
-            srs="+proj=longlat +datum=WGS84 +no_defs"
-            minimum-scale-denominator="200000000">
+        <!-- Zoom 0-2 -->
+        <Layer name="land-low"
+                srs="+proj=longlat +datum=WGS84 +no_defs"
+                minimum-scale-denominator="200000000">
 
-        <StyleName>land-style</StyleName>
+            <StyleName>land-fill-style</StyleName>
 
-        <Datasource>
-        <Parameter name="type">shape</Parameter>
-        <Parameter name="file">land_low.shp</Parameter>
-        </Datasource>
-    </Layer>
-    <!-- Zoom 3-5 -->
-    <Layer name="coast-mid"
-            srs="+proj=longlat +datum=WGS84 +no_defs"
-            minimum-scale-denominator="25000000"
-            maximum-scale-denominator="200000000">
+            <Datasource>
+            <Parameter name="type">shape</Parameter>
+            <Parameter name="file">land_low.shp</Parameter>
+            </Datasource>
+        </Layer>
 
-        <StyleName>coast-style</StyleName>
+        <!-- Zoom 3-5 -->
+        <Layer name="land-mid"
+                srs="+proj=longlat +datum=WGS84 +no_defs"
+                minimum-scale-denominator="25000000"
+                maximum-scale-denominator="200000000">
 
-        <Datasource>
-        <Parameter name="type">shape</Parameter>
-        <Parameter name="file">coast_mid.shp</Parameter>
-        </Datasource>
-    </Layer>
-    <Layer name="land-mid"
-            srs="+proj=longlat +datum=WGS84 +no_defs"
-            minimum-scale-denominator="25000000"
-            maximum-scale-denominator="200000000">
+            <StyleName>land-fill-style</StyleName>
 
-        <StyleName>land-fill-style</StyleName>
+            <Datasource>
+            <Parameter name="type">shape</Parameter>
+            <Parameter name="file">land_mid.shp</Parameter>
+            </Datasource>
+        </Layer>
 
-        <Datasource>
-        <Parameter name="type">shape</Parameter>
-        <Parameter name="file">land_mid.shp</Parameter>
-        </Datasource>
-    </Layer>
-    <!-- Zoom 6+ -->
-    <Layer name="coast-high"
-            srs="+proj=longlat +datum=WGS84 +no_defs"
-            maximum-scale-denominator="25000000">
+        <!-- Zoom 6+ -->
+        <Layer name="land-high"
+                srs="+proj=longlat +datum=WGS84 +no_defs"
+                maximum-scale-denominator="25000000">
 
-        <StyleName>coast-style</StyleName>
+            <StyleName>land-fill-style</StyleName>
 
-        <Datasource>
-        <Parameter name="type">shape</Parameter>
-        <Parameter name="file">coast_high.shp</Parameter>
-        </Datasource>
-    </Layer>
-    <Layer name="land-high"
-            srs="+proj=longlat +datum=WGS84 +no_defs"
-            maximum-scale-denominator="25000000">
+            <Datasource>
+            <Parameter name="type">shape</Parameter>
+            <Parameter name="file">land_high.shp</Parameter>
+            </Datasource>
+        </Layer>
 
-        <StyleName>land-fill-style</StyleName>
+        <Layer name="minor-islands"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
 
-        <Datasource>
-        <Parameter name="type">shape</Parameter>
-        <Parameter name="file">land_high.shp</Parameter>
-        </Datasource>
-    </Layer>
+            <StyleName>land-fill-style</StyleName>
 
-    <Layer name="minor-islands"
-            srs="+proj=longlat +datum=WGS84 +no_defs">
-
-        <StyleName>land-style</StyleName>
-
-        <Datasource>
-        <Parameter name="type">shape</Parameter>
-        <Parameter name="file">ne_10m_minor_islands.shp</Parameter>
-        </Datasource>
-    </Layer>
-
-    <Style name="land-fill-style">
-        <Rule>
-        <PolygonSymbolizer fill="#A5D6A7"/>
-        </Rule>
-    </Style>
-
-    <Style name="coast-style">
-        <Rule>
-        <LineSymbolizer
-            stroke="black"
-            stroke-width="1.0"/>
-        </Rule>
-    </Style>
+            <Datasource>
+            <Parameter name="type">shape</Parameter>
+            <Parameter name="file">ne_10m_minor_islands.shp</Parameter>
+            </Datasource>
+        </Layer>
 
     <!-- Urban Areas -->
 
-    <Style name="urban-style">
+        <Style name="urban-style">
 
-        <Rule>
-            <Filter>[scalerank] * 1.25 &lt;= ${z}</Filter>
+            <Rule>
+                <Filter>[scalerank] * 1.25 &lt;= ${z}</Filter>
 
-            <MarkersSymbolizer
-                fill="#000000"
-                width="3"
-                height="3"
-                placement="point"
-                allow-overlap="true" />
+                <PolygonSymbolizer fill="#D4CD91"/>
 
-            <LineSymbolizer
-                stroke="black"
-                stroke-width="1.0"/>
+            </Rule>
+        </Style>
 
-            <PolygonSymbolizer fill="#E8F5E9"/>
+        <Layer name="urban-areas"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
 
-        </Rule>
-    </Style>
+            <StyleName>urban-style</StyleName>
 
-    <Layer name="urban-areas"
-            srs="+proj=longlat +datum=WGS84 +no_defs">
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">ne_10m_urban_areas.shp</Parameter>
+            </Datasource>
+        </Layer>
 
-        <StyleName>urban-style</StyleName>
+    <!-- Lakes -->
 
-        <Datasource>
-            <Parameter name="type">shape</Parameter>
-            <Parameter name="file">ne_10m_urban_areas.shp</Parameter>
-        </Datasource>
-    </Layer>
+        <Style name="lakes-style">
+            <Rule>
+                <Filter>[scalerank] * 1.25 &lt;= ${z}</Filter>
+                <PolygonSymbolizer fill="#78B5D9"/>
+            </Rule>
+        </Style>
 
-    <!-- Lakes and Rivers -->
+        <Layer name="lakes"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
 
-    <Style name="lakes-style">
-        <Rule>
-        <Filter>[scalerank] * 1.25 &lt;= ${z}</Filter>
-        <PolygonSymbolizer fill="#aad3df"/>
-        <LineSymbolizer
-            stroke="black"
-            stroke-width="1.0"/>
-        <TextSymbolizer
-            face-name="DejaVu Sans Oblique"
-            size="10"
-            fill="black"
-            placement="interior"
-            dy="0">
-            [label]
-        </TextSymbolizer>
-        </Rule>
-    </Style>
+            <StyleName>lakes-style</StyleName>
 
-    <Layer name="lakes"
-            srs="+proj=longlat +datum=WGS84 +no_defs">
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">ne_10m_lakes.shp</Parameter>
+            </Datasource>
+        </Layer>
 
-        <StyleName>lakes-style</StyleName>
+    <!-- Rivers -->
 
-        <Datasource>
-            <Parameter name="type">shape</Parameter>
-            <Parameter name="file">ne_10m_lakes.shp</Parameter>
-        </Datasource>
-    </Layer>
+        <Style name="river-style">
+            <Rule>
 
-    <Style name="river-style">
-        <Rule>
-            <Filter>[scalerank] * 1.25 &lt;= ${z}</Filter>
+                <Filter>[scalerank] &lt;= ${z} + 1</Filter>
 
-            <LineSymbolizer
-                stroke="#3d6672"
-                stroke-width="2.0"/>
-            <TextSymbolizer
-                face-name="DejaVu Sans Oblique"
-                size="10"
-                fill="#3d6672"
-                placement="line"
-                dy="-3">
-                [label]
-            </TextSymbolizer>
-        </Rule>
-    </Style>
+                <LineSymbolizer
+                    stroke="#78B5D9"
+                    stroke-width="1.0"/>
+            </Rule>
+        </Style>
 
-    <Layer name="rivers"
-            srs="+proj=longlat +datum=WGS84 +no_defs">
+        <Layer name="rivers"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
 
-        <StyleName>river-style</StyleName>
+            <StyleName>river-style</StyleName>
 
-        <Datasource>
-            <Parameter name="type">shape</Parameter>
-            <Parameter name="file">ne_10m_rivers_lake_centerlines.shp</Parameter>
-        </Datasource>
-    </Layer>
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">ne_10m_rivers_lake_centerlines.shp</Parameter>
+            </Datasource>
+        </Layer>
 
-    <Layer name="geography-regions-polys"
-            srs="+proj=longlat +datum=WGS84 +no_defs">
+    <!-- Populated Places -->
 
-        <StyleName>geography-regions-style</StyleName>
+        <Style name="populated-places-style">
 
-        <Datasource>
-            <Parameter name="type">shape</Parameter>
-            <Parameter name="file">ne_10m_geography_regions_polys.shp</Parameter>
-        </Datasource>
-    </Layer>
+            <Rule>
+                <Filter>[SCALERANK] &lt;= ${z} - 3</Filter>
 
-    <Layer name="geography-marine-polys"
-            srs="+proj=longlat +datum=WGS84 +no_defs">
+                <MarkersSymbolizer
+                    fill="red"
+                    width="3"
+                    height="3"
+                    placement="point"
+                    allow-overlap="true" />
 
-        <StyleName>geography-marine-polys-style</StyleName>
+            </Rule>
+        </Style>
 
-        <Datasource>
-            <Parameter name="type">shape</Parameter>
-            <Parameter name="file">ne_10m_geography_marine_polys.shp</Parameter>
-        </Datasource>
-    </Layer>
+        <Layer name="populated-places"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
 
-    <!-- Man-Made Features -->
+            <StyleName>populated-places-style</StyleName>
 
-    <Style name="city-style">
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">ne_10m_populated_places.shp</Parameter>
+            </Datasource>
+        </Layer>
 
-        <Rule>
-            <Filter>[scalerank] * 1.25 &lt;= ${z}</Filter>
+    <!-- State / Provinces -->
 
-            <TextSymbolizer
-                face-name="DejaVu Sans Oblique"
-                size="10"
-                fill="black"
-                placement="point"
-                placement-type="simple"
-                placements="E,W,N,S,NE,NW,SE,SW"
-                horizontal-alignment="auto"
-                vertical-alignment="auto"
-                margin="3"
-                allow-overlap="false"
-                dx="5"
-                dy="5">
-                [name]
-            </TextSymbolizer>
+        <Style name="state-style">
+            <Rule>
+                <Filter>[SCALERANK] &lt;= ${z} - 2</Filter>
 
-            <MarkersSymbolizer
-                fill="#000000"
-                width="3"
-                height="3"
-                placement="point"
-                allow-overlap="true" />
+                <LineSymbolizer
+                    stroke="gray"
+                    stroke-width="0.5"/>
 
-            <LineSymbolizer
-                stroke="black"
-                stroke-width="1.0"/>
+            </Rule>
+        </Style>
 
-            <PolygonSymbolizer fill="purple"/>
+        <Layer name="states"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
 
-        </Rule>
-    </Style>
+            <StyleName>state-style</StyleName>
 
-    <Layer name="ports"
-            srs="+proj=longlat +datum=WGS84 +no_defs">
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">state_borders.shp</Parameter>
+            </Datasource>
+        </Layer>
 
-        <StyleName>city-style</StyleName>
+    <!-- Countries -->
 
-        <Datasource>
-            <Parameter name="type">shape</Parameter>
-            <Parameter name="file">ne_10m_ports.shp</Parameter>
-        </Datasource>
-    </Layer>
+        <Style name="country-style">
+            <Rule>
+                <Filter>[SCALERANK] &lt;= ${z}</Filter>
+
+                <LineSymbolizer
+                    stroke="black"
+                    stroke-width="0.5"/>
+
+            </Rule>
+        </Style>
+
+        <Layer name="countries"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
+
+            <StyleName>country-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">country_borders.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+    <!-- Coastlines -->
+
+        <Style name="coast-style">
+            <Rule>
+                <LineSymbolizer
+                    stroke="black"
+                    stroke-width="0.5"/>
+            </Rule>
+        </Style>
+
+        <!-- Zoom 0-5 -->
+        <Layer name="coast-mid"
+                srs="+proj=longlat +datum=WGS84 +no_defs"
+                minimum-scale-denominator="25000000">
+
+            <StyleName>coast-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">coast_mid.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+        <!-- Zoom 6+ -->
+        <Layer name="coast-high"
+                srs="+proj=longlat +datum=WGS84 +no_defs"
+                maximum-scale-denominator="25000000">
+
+            <StyleName>coast-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">coast_high.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+    <!-- ====================> LABELS -->
+
+    <!-- Country Labels -->
+
+        <Style name="country-labels-style">
+
+            <Rule>
+                <Filter>[LABELRANK] &lt;= ${z} - 2</Filter>
+
+                <TextSymbolizer
+                    face-name="DejaVu Serif Bold"
+                    size="12"
+                    fill="black"
+                    placement="point"
+                    dy="0"
+                    allow-overlap="true">
+                    [NAME]
+                </TextSymbolizer>
+            </Rule>
+        </Style>
+
+        <Layer name="country-labels"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
+
+            <StyleName>country-labels-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">country_labels.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+    <!-- State / Province Labels -->
+
+        <Style name="state-labels-style">
+            <Rule>
+                <Filter>[labelrank] &lt;= ${z} - 6</Filter>
+
+                <TextSymbolizer
+                    face-name="DejaVu Serif Bold"
+                    size="8"
+                    fill="black"
+                    placement="point"
+                    dy="0"
+                    allow-overlap="false">
+                    [name]
+                </TextSymbolizer>
+            </Rule>
+        </Style>
+
+        <Layer name="state-labels"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
+
+            <StyleName>state-labels-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">state_labels.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+    <!-- Populated Places Labels -->
+
+        <Style name="populated-places-labels-style">
+
+            <Rule>
+                <Filter>[SCALERANK] &lt;= ${z} - 3</Filter>
+
+                <TextSymbolizer
+                    face-name="DejaVu Sans Oblique"
+                    size="8"
+                    fill="black"
+                    placement="point"
+                    placement-type="simple"
+                    placements="E,W,N,S,NE,NW,SE,SW"
+                    horizontal-alignment="auto"
+                    vertical-alignment="auto"
+                    margin="3"
+                    allow-overlap="false"
+                    dx="5"
+                    dy="5">
+                    [NAME]
+                </TextSymbolizer>
+            </Rule>
+        </Style>
+
+        <Layer name="populated-places-labels"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
+
+            <StyleName>populated-places-labels-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">ne_10m_populated_places.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+    <!-- Marine Region Labels -->
+
+        <Style name="marine-region-labels-style">
+
+            <Rule>
+                <Filter>[scalerank] &lt;= ${z} - 2</Filter>
+
+                <TextSymbolizer
+                    face-name="DejaVu Sans Oblique"
+                    size="8"
+                    fill="black"
+                    placement="interior"
+                    dy="0">
+                    [label]
+                </TextSymbolizer>
+            </Rule>
+        </Style>
+
+        <Layer name="marine-region-labels"
+                srs="+proj=longlat +datum=WGS84 +no_defs">
+
+            <StyleName>marine-region-labels-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">ne_10m_geography_marine_polys.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+    <!-- Lake Labels -->
+
+        <Style name="lake-labels-style">
+            <Rule>
+                <Filter>[min_label] &lt;= ${z} - 2</Filter>
+
+                <TextSymbolizer
+                    face-name="DejaVu Sans Oblique"
+                    size="8"
+                    fill="black"
+                    placement="interior"
+                    dy="0">
+                    [label]
+                </TextSymbolizer>
+            </Rule>
+        </Style>
+
+        <Layer name="lake-labels"
+        srs="+proj=longlat +datum=WGS84 +no_defs">
+
+            <StyleName>lake-labels-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">ne_10m_lakes.shp</Parameter>
+            </Datasource>
+        </Layer>
+
+    <!-- River Labels -->
+
+        <Style name="river-label-style">
+            <Rule>
+                <Filter>[scalerank] &lt;= ${z} - 2</Filter>
+
+                <TextSymbolizer
+                    face-name="DejaVu Sans Oblique"
+                    size="8"
+                    fill="black"
+                    placement="line"
+                    dy="-3">
+                    [label]
+                </TextSymbolizer>
+            </Rule>
+        </Style>
+
+        <Layer name="river-labels"
+        srs="+proj=longlat +datum=WGS84 +no_defs">
+
+            <StyleName>river-label-style</StyleName>
+
+            <Datasource>
+                <Parameter name="type">shape</Parameter>
+                <Parameter name="file">ne_10m_rivers_lake_centerlines.shp</Parameter>
+            </Datasource>
+        </Layer>
 
 </Map>

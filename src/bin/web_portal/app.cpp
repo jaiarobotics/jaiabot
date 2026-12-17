@@ -253,6 +253,10 @@ jaiabot::apps::WebPortal::WebPortal()
             for (const auto& command : plans.command())
                 active_mission_plans[command.bot_id()] = command.plan();
             has_active_mission_plans_ = true;
+
+            jaiabot::protobuf::PortalToClientMessage message;
+            *message.mutable_active_mission_plans() = plans;
+            send_message_to_client(message);
         });
 
     // Subscribe to Hub2HubCommand from other hubs (re-published on interprocess by hub_manager)

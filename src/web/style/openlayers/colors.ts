@@ -10,4 +10,6 @@ export enum OpenLayersColors {
     MEASURE_LINE = "white",
     DETOUR = "orange",
     BLOCKED = "#cc0505",
+    // Matches @warning-color, the degraded bot health color
+    NEEDS_REVIEW = "#d5d506",
 }

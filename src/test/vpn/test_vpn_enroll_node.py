@@ -378,10 +378,25 @@ class NodeEnrollTest(unittest.TestCase):
         self.assertLess(calls.index("restart wg-quick@wg_jaia_ch7"),
                         calls.index("restart jaiabot_goby_intervehicle_portal"))
 
+    def test_a_hub_restarts_its_comms_manager_after_the_portal(self):
+        """A hub subscribes to the other hubs over HUB2HUB only if the tunnel existed when
+        its comms manager started; without it the CloudHub hears the hub but sends it
+        nothing, and the hub's JCC never shows the CloudHub."""
+        with open(self.env["JAIA_DEBCONF_SH"], "w") as f:
+            f.write("jaia_debconf_get() { case $1 in type) echo hub ;; fleet_id) echo 7 ;; esac; }\n"
+                    "jaia_debconf_node_id() { echo 3; }\n")
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.recorded()
+        self.assertIn("systemctl restart jaiabot_comms_manager", calls)
+        self.assertLess(calls.index("restart jaiabot_goby_intervehicle_portal"),
+                        calls.index("restart jaiabot_comms_manager"))
+
     def test_a_bot_leaves_its_portal_running(self):
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("jaiabot_goby_intervehicle_portal", self.recorded())
+        self.assertNotIn("jaiabot_comms_manager", self.recorded())
 
     def test_a_fresh_pairing_leaves_a_tunnel_not_set_to_start_at_boot_stopped(self):
         """Whether it comes up by itself is the fleet config's choice, not pairing's."""

@@ -255,14 +255,10 @@ Explanation of command.
   "/bin/bash" Tells docker to launch a bash shell
 ```
 
-*This section written by Claude*
-
 Two more environment variables set the simulated comms:
 
 - `--env JAIA_SIM_COMMS=wi`: the links to simulate, any of (x)bee, (w)ifi and (i)ridium (default `w`). See [Iridium simulation](page050_communications.md#simulation).
 - `--env JAIA_SIM_IRIDIUM_ARGS="--sbdix_failure_rate 0.2"`: extra arguments for each bot's Iridium modem simulator.
-
-*This section written by Claude*
 
 To simulate several hubs that hear each other over hub-to-hub, as a fleet's hubs and its CloudHub do, set `--env JAIA_SIM_HUBS=2` (default 1). Each hub runs its own REST API: hub 1 on port 9092, hub 2 on 9093, and so on, so add `-p 9093:9093` to reach the second. Hub-to-hub runs over the container's IPv6 loopback, so if the container has IPv6 turned off, also add `--sysctl net.ipv6.conf.all.disable_ipv6=0`.
 
@@ -328,3 +324,5 @@ _All commands should be executed in the `jaiabot/scripts/sim-docker` folder_
 `docker rmi <image-id>` This can be used to remove an image. Note if an image is used by a container, even one that is stopped, you will not be able to remove it. You must first remove the container.
 
 `docker exec -it jaia-sim-container bash` This can be used to log into a running container. This can be useful if you want to monitor how things are running.
+
+*This documentation partially produced by LLM AI*

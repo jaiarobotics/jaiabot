@@ -1,7 +1,5 @@
 # Obstacle Avoidance in the JCC
 
-*This section written by Claude*
-
 Operators draw **exclusion zones** on the map: areas a bot must not enter. The JCC shows which
 missions cross a zone and, when the operator asks, reroutes them around the zones before they are
 sent. Bots know nothing about zones; they run exactly the MissionPlan they are sent.
@@ -358,3 +356,5 @@ behaviour is checked in the browser.
 a millisecond for typical sets and roughly 5–20 ms at the limits (20 missions of 80 waypoints, 10
 zones), unmeasured. A bounding-box check per zone would skip most of the work if a profile ever
 shows it.
+
+*This documentation partially produced by LLM AI*

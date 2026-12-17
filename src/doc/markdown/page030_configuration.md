@@ -41,8 +41,6 @@ Generally you will need to `source preseed.goby` before running any of these Gen
 
 ## Environmental variables
 
-*This section written by Claude*
-
 The Generators read their inputs from environmental variables. Where those come from depends on how the applications were launched:
 
 - **Simulation** (`goby_launch`): from `config/preseed.goby`, which `goby_launch` sources before launching any applications.
@@ -85,3 +83,5 @@ gobyd <(gen/bot.py gobyd)
 ```
 
 One useful strategy is to comment-out (#) the application that is having trouble from the .launch file, and then run it with the remaining applications. Once those are running, start the application on the command line manually using the commented-out syntax.
+
+*This documentation partially produced by LLM AI*
