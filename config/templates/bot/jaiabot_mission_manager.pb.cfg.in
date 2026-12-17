@@ -78,6 +78,7 @@ min_subsurface_current_vector_hold_time: 10 # (optional) (default=10)
 min_subsurface_current_vector_drift_time: 15 # (optional) (default=15)
 pressure_sensor_to_waterline: 0.4572 # (optional) (default=0.4572) Meters
 pressure_sensor_to_tail: 0.3683 # (optional) (default=0.3683) Meters
+max_pressure_step: 1 # (optional) (default=1) Decibars; a bigger jump waits for the next reading to agree, 0 disables
 # After a dive, REACQUIRE_GPS goes back to POWERED_ASCENT while more than half of the last
 # depth_window readings are more than submerged_margin below dive_surface_eps and no GPS sky
 # data has arrived for no_gps_time, until the dive has spent max_powered_ascent_time in POWERED_ASCENT

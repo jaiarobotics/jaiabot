@@ -48,3 +48,15 @@ test("A repeat index of 0 is the bot's first pass, not a missing one", () => {
     bots.setBot({ bot_status: { bot_id: 8 } });
     expect(bots.getBot(8).getMissionStatus().repeatIndex).toBeUndefined();
 });
+
+test("Wi-Fi link quality shows 0 and clears when the bot stops reporting it", () => {
+    bots.setBot({ bot_status: { bot_id: 9, wifi_link_quality_percentage: 77 } });
+    expect(bots.getBot(9).getWifiLinkQuality()).toBe(77);
+
+    bots.setBot({ bot_status: { bot_id: 9, wifi_link_quality_percentage: 0 } });
+    expect(bots.getBot(9).getWifiLinkQuality()).toBe(0);
+
+    bots.setBot({ bot_status: { bot_id: 9, wifi_link_quality_percentage: 77 } });
+    bots.setBot({ bot_status: { bot_id: 9 } });
+    expect(bots.getBot(9).getWifiLinkQuality()).toBeUndefined();
+});

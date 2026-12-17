@@ -31,7 +31,8 @@ using goby::glog;
 
 jaiabot::apps::HelmIVPStatusThread::HelmIVPStatusThread(
     const jaiabot::config::HelmIVPStatusConfig& cfg)
-    : HealthMonitorThread(cfg, "helm_ivp_status", 4.0 / 60.0 * boost::units::si::hertz)
+    : HealthMonitorThread(cfg, "helm_ivp_status", 4.0 / 60.0 * boost::units::si::hertz),
+      desired_data_check_(std::chrono::seconds(cfg.no_desired_data_grace_period_seconds()))
 {
     interprocess().subscribe<jaiabot::groups::moos>(
         [this](const protobuf::MOOSMessage& moos_msg)
@@ -43,14 +44,9 @@ jaiabot::apps::HelmIVPStatusThread::HelmIVPStatusThread(
             }
             else if (moos_msg.key() == "JAIABOT_MISSION_STATE")
             {
-                if (moos_msg.svalue() == "IN_MISSION__UNDERWAY__MOVEMENT__TRANSIT")
-                {
-                    helm_ivp_in_mission_ = true;
-                }
-                else
-                {
-                    helm_ivp_in_mission_ = false;
-                }
+                desired_data_check_.set_in_transit(moos_msg.svalue() ==
+                                                       "IN_MISSION__UNDERWAY__MOVEMENT__TRANSIT",
+                                                   goby::time::SteadyClock::now());
             }
             else if (moos_msg.key() == "DESIRED_SPEED")
             {
@@ -97,10 +93,13 @@ void jaiabot::apps::HelmIVPStatusThread::health(goby::middleware::protobuf::Thre
     // Only check for these vars if
     // the bot is in this state:
     // IN_MISSION__UNDERWAY__MOVEMENT__TRANSIT
-    if (helm_ivp_in_mission_)
+    if (desired_data_check_.in_transit())
     {
-        if (!status_.helm_ivp_desired_speed() && !status_.helm_ivp_desired_heading() &&
-            !status_.helm_ivp_desired_depth())
+        bool desired_data_received = status_.helm_ivp_desired_speed() ||
+                                     status_.helm_ivp_desired_heading() ||
+                                     status_.helm_ivp_desired_depth();
+        if (desired_data_check_.no_desired_data(desired_data_received,
+                                                goby::time::SteadyClock::now()))
         {
             demote_health(health_state, goby::middleware::protobuf::HEALTH__FAILED);
             health.MutableExtension(jaiabot::protobuf::jaiabot_thread)
