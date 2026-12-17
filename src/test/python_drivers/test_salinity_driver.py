@@ -1,7 +1,7 @@
 """Runs jaiabot_driver_salinity.py against a fake I2C bus carrying an Atlas Scientific EC-OEM."""
 import unittest
 
-from driver_harness import PROTO_DIR, Bus, Clock, load_driver
+from driver_harness import PROTO_DIR, Bus, Clock, health, load_driver
 
 ACTIVE_HIBERNATE = 0x06
 NEW_READING = 0x07
@@ -43,13 +43,20 @@ class TestSalinityDriver(unittest.TestCase):
                                  {'raw_salinity': 'jaiabot::raw_salinity',
                                   'sim_environment': 'jaiabot::sim_environment'})
         from jaiabot.messages.python_driver_config_pb2 import SalinityDriver
+        from jaiabot.messages import health_pb2
+        from goby.middleware.protobuf import coroner_pb2
         cls.SalinityDriver = SalinityDriver
+        cls.health_pb2 = health_pb2
+        cls.coroner_pb2 = coroner_pb2
 
     def setUp(self):
+        self.make_app()
+
+    def make_app(self, **cfg):
         self.buses = []
         Bus.factory = lambda bus: self.buses.append(FakeECOEM(bus)) or self.buses[-1]
         Clock.t = 1000.0
-        self.driver.SingleThreadApplication.cfg = self.SalinityDriver()
+        self.driver.SingleThreadApplication.cfg = self.SalinityDriver(**cfg)
         self.app = self.driver.JaiabotDriverSalinity()
         self.bus = self.buses[-1]
 
@@ -58,6 +65,55 @@ class TestSalinityDriver(unittest.TestCase):
         self.app.loop()
         Clock.t += 0.1
         return [m.salinity_raw for _, m in self.app.published[before:]]
+
+    def warnings(self):
+        h = health(self.app, 'jaiabot_driver_salinity')
+        return h.state, list(h.Extensions[self.health_pb2.jaiabot_thread].warning)
+
+    def assert_healthy(self):
+        self.assertEqual(self.warnings(), (self.coroner_pb2.HEALTH__OK, []))
+
+    def assert_not_responding(self):
+        self.assertEqual(self.warnings(), (
+            self.coroner_pb2.HEALTH__DEGRADED,
+            [self.health_pb2.WARNING__NOT_RESPONDING__JAIABOT_ATLAS_SCIENTIFIC_EZO_EC_DRIVER]))
+
+    def fail_for(self, steps):
+        self.bus.nack_next = steps
+        for _ in range(steps):
+            self.assertEqual(self.step(), [])
+
+    def test_one_failed_read_is_not_reported(self):
+        self.assertEqual(self.step(), [35.12])
+        with self.assertLogs('jaiabot_driver_salinity', 'WARNING'):
+            self.fail_for(1)
+            self.assert_healthy()
+
+    def test_failures_shorter_than_ten_seconds_are_not_reported(self):
+        self.assertEqual(self.step(), [35.12])
+        with self.assertLogs('jaiabot_driver_salinity', 'WARNING'):
+            self.fail_for(99)
+            self.assert_healthy()
+            self.assertEqual(self.step(), [35.12])
+        self.assert_healthy()
+
+    def test_sustained_failure_reported_then_cleared(self):
+        self.assertEqual(self.step(), [35.12])
+        with self.assertLogs('jaiabot_driver_salinity', 'WARNING') as logs:
+            self.fail_for(101)
+            self.assert_not_responding()
+            self.assertEqual(self.step(), [35.12])
+        self.assert_healthy()
+        self.assertIn('answered again after 101 failed read(s)', logs.output[-1])
+
+    def test_limit_set_in_config(self):
+        self.make_app(not_responding_after_seconds=3)
+        self.assertEqual(self.step(), [35.12])
+        with self.assertLogs('jaiabot_driver_salinity', 'WARNING'):
+            self.fail_for(29)
+            self.assert_healthy()
+            self.fail_for(2)
+            self.assert_not_responding()
 
     def test_errors_counted_and_board_woken_again(self):
         self.assertEqual(self.step(), [35.12])

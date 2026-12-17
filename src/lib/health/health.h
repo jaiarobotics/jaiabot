@@ -27,12 +27,23 @@
 #include <map>
 #include <string>
 
+#include <boost/algorithm/string/case_conv.hpp>
+
 #include "jaiabot/messages/health.pb.h"
 
 namespace jaiabot
 {
 namespace health
 {
+// health.proto names each app's error ERROR__NOT_RESPONDING__ + the app name in uppercase
+inline protobuf::Error not_responding_error(const std::string& app_name)
+{
+    protobuf::Error error;
+    if (protobuf::Error_Parse("ERROR__NOT_RESPONDING__" + boost::to_upper_copy(app_name), &error))
+        return error;
+    return protobuf::ERROR__NOT_RESPONDING__UNKNOWN_APP;
+}
+
 // Apps for sensors a bot can operate without, with the warning shown when one is not responding
 inline const std::map<std::string, protobuf::Warning>& optional_apps()
 {

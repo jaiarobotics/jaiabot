@@ -112,9 +112,7 @@ export class Bots {
             bot.setBatteryPercent(botStatus.battery_percent);
         }
 
-        if (botStatus.wifi_link_quality_percentage) {
-            bot.setWifiLinkQuality(botStatus.wifi_link_quality_percentage);
-        }
+        bot.setWifiLinkQuality(botStatus.wifi_link_quality_percentage);
 
         if (portalBotStatus.status_age) {
             bot.setStatusAge(portalBotStatus.status_age);
