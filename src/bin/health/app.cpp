@@ -41,25 +41,6 @@ namespace jaiabot
 {
 namespace apps
 {
-std::map<std::string, jaiabot::protobuf::Error> create_process_to_not_responding_error_map()
-{
-#define MAKE_ENTRY(APP_UCASE)                            \
-    {                                                    \
-        boost::to_lower_copy(std::string(#APP_UCASE)),   \
-            protobuf::ERROR__NOT_RESPONDING__##APP_UCASE \
-    }
-    // only explicitly list external apps; apps built in this repo are added via -DJAIABOT_HEALTH_PROCESS_MAP_ENTRIES
-    return {MAKE_ENTRY(GOBYD),
-            MAKE_ENTRY(GOBY_INTERVEHICLE_PORTAL),
-            MAKE_ENTRY(GOBY_LIAISON),
-            MAKE_ENTRY(GOBY_GPS),
-            MAKE_ENTRY(GOBY_LOGGER),
-            MAKE_ENTRY(GOBY_CORONER),
-            MAKE_ENTRY(GOBY_MOOS_GATEWAY),
-            JAIABOT_HEALTH_PROCESS_MAP_ENTRIES};
-#undef MAKE_ENTRY
-}
-
 class Health : public ApplicationBase
 {
   public:
@@ -85,7 +66,6 @@ class Health : public ApplicationBase
   private:
     goby::time::SteadyClock::time_point next_check_time_;
     goby::middleware::protobuf::ThreadHealth last_health_;
-    const std::map<std::string, jaiabot::protobuf::Error> process_to_not_responding_error_;
     std::set<jaiabot::protobuf::Error> failed_services_;
     jaiabot::protobuf::LinuxHardwareStatus sim_hardware_status_;
     int arduino_flash_attempts_{0};
@@ -104,8 +84,7 @@ jaiabot::apps::Health::Health()
     : ApplicationBase(1.0 * boost::units::si::hertz),
       next_check_time_(goby::time::SteadyClock::now() +
                        goby::time::convert_duration<goby::time::SteadyClock::duration>(
-                           cfg().auto_restart_init_grace_period_with_units())),
-      process_to_not_responding_error_(create_process_to_not_responding_error_map())
+                           cfg().auto_restart_init_grace_period_with_units()))
 {
     using MotorRPMUDPThread =
         goby::middleware::io::UDPPointToPointThread<jaiabot::groups::motor_udp_in,
@@ -407,25 +386,17 @@ void jaiabot::apps::Health::process_coroner_report(
             if (jaiabot::health::optional_apps().count(proc.name()))
                 continue;
 
-            auto it =
-                process_to_not_responding_error_.find(boost::to_lower_copy(proc.main().name()));
-            if (it != process_to_not_responding_error_.end())
-            {
+            auto error = jaiabot::health::not_responding_error(proc.main().name());
+            if (error != protobuf::ERROR__NOT_RESPONDING__UNKNOWN_APP)
                 glog.is_warn() && glog << "App: " << proc.main().name()
-                                       << " is not reponding, Error Message: " << it->second
-                                       << std::endl;
-                last_health_.MutableExtension(jaiabot::protobuf::jaiabot_thread)
-                    ->add_error(it->second);
-            }
+                                       << " is not responding, Error Message: "
+                                       << protobuf::Error_Name(error) << std::endl;
             else
-            {
                 glog.is_warn() &&
                     glog << "App: " << proc.main().name()
                          << " is not responding but has not been mapped to an ERROR enumeration"
                          << std::endl;
-                last_health_.MutableExtension(jaiabot::protobuf::jaiabot_thread)
-                    ->add_error(protobuf::ERROR__NOT_RESPONDING__UNKNOWN_APP);
-            }
+            last_health_.MutableExtension(jaiabot::protobuf::jaiabot_thread)->add_error(error);
         }
     }
 }
