@@ -61,6 +61,7 @@ The JaiaBot project supports Ubuntu 26.04.
     ```
     ./setup-tools-runtime.sh
     ```
+    After a version in `scripts/common-versions.env` changes, you can re-run only the steps it affects, e.g. `./setup-tools-build.sh arduino_cli node_toolchain`. An unknown step name lists them all.
 3. Move back to the JaiaBot repository. Run the build script.
     ```
     cd ../..

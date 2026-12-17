@@ -13,6 +13,8 @@ Behavior = BHV_Waypoint
   updates   = JAIABOT_TRANSIT_UPDATES
   
   endflag   = JAIABOT_TRANSIT_COMPLETE = true
+  // otherwise this waypoint is reported again on every iteration until the next one arrives
+  endflag   = JAIABOT_WAYPOINT_ACTIVE = false
 
   lead               = 8
   lead_damper        = 1

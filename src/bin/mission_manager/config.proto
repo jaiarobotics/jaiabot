@@ -307,4 +307,9 @@ message MissionManager
     // waits for GPS as before
     optional double dive_reacquire_gps_max_powered_ascent_time = 108
         [default = 600, (dccl.field).units = { base_dimensions: "T" }];
+
+    // A pressure reading this far from the last accepted one is ignored unless the next reading
+    // agrees with it: the Bar30 returns occasional single bad readings. 0 disables.
+    optional double max_pressure_step = 109
+        [default = 1.0, (dccl.field).units = { prefix: "deci" unit: "metric::bar" }];
 }

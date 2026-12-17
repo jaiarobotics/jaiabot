@@ -12,6 +12,7 @@
 #ifndef JAIABOT_SRC_BIN_HEALTH_SYSTEM_THREAD_H
 #define JAIABOT_SRC_BIN_HEALTH_SYSTEM_THREAD_H
 
+#include <future>
 #include <optional>
 
 #include <boost/units/systems/si.hpp>
@@ -19,8 +20,10 @@
 #include <goby/zeromq/application/multi_thread.h>
 #include <sqlite3.h>
 
+#include "jaiabot/health/helm_desired_data_check.h"
 #include "jaiabot/messages/arduino.pb.h"
 #include "jaiabot/messages/health.pb.h"
+#include "jaiabot/utils/wifi_chip_watchdog.h"
 
 #include "config.pb.h"
 
@@ -62,7 +65,7 @@ class LinuxHardwareThread : public HealthMonitorThread<jaiabot::config::LinuxHar
 {
   public:
     LinuxHardwareThread(const jaiabot::config::LinuxHardwareConfig& cfg);
-    ~LinuxHardwareThread() {}
+    ~LinuxHardwareThread();
 
   private:
     void issue_status_summary() override;
@@ -75,6 +78,10 @@ class LinuxHardwareThread : public HealthMonitorThread<jaiabot::config::LinuxHar
     bool read_wlan_connection();
     void set_use_fraction(protobuf::LinuxHardwareStatus::Information& info);
 
+    void check_wifi_chip();
+    void read_kernel_log();
+    void find_sdio_host();
+
   private:
     jaiabot::protobuf::LinuxHardwareStatus status_;
 
@@ -82,6 +89,15 @@ class LinuxHardwareThread : public HealthMonitorThread<jaiabot::config::LinuxHar
     bool meminfo_successful_{true};
     bool disk_check_successful_{true};
     bool wifi_connection_successful_{true};
+
+    int kmsg_fd_{-1};
+    jaiabot::utils::WifiChipWatchdog wifi_chip_watchdog_;
+    // kept from when wlan0 was last there: a halted chip can take it away
+    std::string sdio_host_driver_dir_;
+    std::string sdio_host_device_;
+    bool reported_wifi_chip_unrecoverable_{false};
+    // last, so it is destroyed first: its destructor waits for a reset to finish rebinding
+    std::future<std::string> wifi_chip_reset_;
 };
 
 class ChronyStatusThread : public HealthMonitorThread<jaiabot::config::ChronyStatusConfig>
@@ -116,7 +132,7 @@ class HelmIVPStatusThread : public HealthMonitorThread<jaiabot::config::HelmIVPS
 
   private:
     jaiabot::protobuf::HelmIVPStatus status_;
-    bool helm_ivp_in_mission_{false};
+    jaiabot::health::HelmDesiredDataCheck desired_data_check_;
     goby::time::SteadyClock::time_point helm_ivp_state_last_updated_{std::chrono::seconds(0)};
     goby::time::SteadyClock::time_point helm_ivp_desired_last_updated_{std::chrono::seconds(0)};
     goby::time::SteadyClock::time_point helm_ivp_data_last_updated_{std::chrono::seconds(0)};
@@ -152,7 +168,6 @@ class MotorStatusThread : public HealthMonitorThread<jaiabot::config::MotorStatu
     void update_total_motor_usage();
     sqlite3* vehicle_db_;
     std::map<int32_t, jaiabot::protobuf::MotorUsageBin> motor_usage_cache_;
-
 };
 
 class IridiumStatusThread : public HealthMonitorThread<jaiabot::config::IridiumStatusConfig>

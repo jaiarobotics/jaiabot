@@ -80,7 +80,7 @@ function(add_jaiabot_library)
     endif()
 
     if(export_goby_interfaces)
-      generate_interfaces(${args_TARGET})
+      generate_interfaces(TARGET ${args_TARGET})
     endif()
 
     if(NOT args_SKIP_INSTALL)

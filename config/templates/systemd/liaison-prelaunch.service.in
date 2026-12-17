@@ -13,6 +13,9 @@ Group=$group
 Restart=on-failure
 
 $environment
+# Older releases wrote these world-readable, some with the RF and DCCL passwords in them.
+# New ones are 0640, so this only removes logs left by an older release.
+ExecStartPre=-/usr/bin/find $ansible_log_dir -maxdepth 1 -name '*_result.json' -perm /o=r -delete
 ExecStart=$bin_dir/$exe -C '$gen goby_liaison_prelaunch' $extra_flags
 $extra_service
 WorkingDirectory=$ansible_dir
