@@ -8,8 +8,10 @@ import dccl.option_extensions_pb2
 from pyjaia.kmz import getKMZ
 from pyjaia.csv import task_packets_to_csv
 from pyjaia.contours import task_packets_to_geojson
+from pyjaia.survey_planner import InvalidSurveyRequest, SurveyExceedsLimit, plan_survey
 
 import common.shared_data
+import common.target
 from common.crudl_records import RecordNotFound, InvalidRecordName
 from common.time import utc_now_microseconds
 from common.api_exception import APIException
@@ -289,6 +291,25 @@ def command(jaia_request: APIRequest) -> APIResponse:
                 for bot_id in bots:
                     common.shared_data.data.task_packet_database.add_mission_command(command.plan.mission_name, bot_id, command.time)
     
+    return jaia_response
+
+
+def survey_plan(jaia_request: APIRequest) -> APIResponse:
+    jaia_response = APIResponse()
+
+    with common.shared_data.data_lock:
+        bot_ids = common.target.target_bot_ids_with_recent_status(
+            jaia_request.target, common.shared_data.data.bots, utc_now_microseconds())
+
+    try:
+        result = plan_survey(jaia_request.survey_plan, bot_ids)
+    except InvalidSurveyRequest as error:
+        raise APIException(rest_api.API_ERROR__INVALID_PARAMETER, str(error))
+    except SurveyExceedsLimit as error:
+        raise APIException(rest_api.API_ERROR__PLAN_EXCEEDS_LIMIT, str(error))
+
+    jaia_response.target.bots.extend(bot_ids)
+    jaia_response.survey_plan_result.CopyFrom(result)
     return jaia_response
 
 
