@@ -11,7 +11,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && \
     apt-get -y upgrade && \
     apt-get -y --no-install-recommends install \
-            git build-essential ssh cmake ninja-build gpg gpg-agent \
+            git build-essential ssh cmake ninja-build gpg gpg-agent libatomic1 \
             devscripts equivs ca-certificates quilt \
             clang clang-tools dirmngr\
             dput cdbs \
@@ -77,10 +77,10 @@ RUN curl https://raw.githubusercontent.com/creationix/nvm/@JAIA_VERSION_NVM@/ins
 
 # NVM Install
 RUN source $NVM_DIR/nvm.sh \
-    && npm install -g npm@@JAIA_VERSION_NPM@ \
     && nvm install $NODE_VERSION \
     && nvm use --delete-prefix $NODE_VERSION \
-    && npm i -g webpack webpack-cli
+    && npm install -g npm@@JAIA_VERSION_NPM@ \
+    && npm install -g --no-audit webpack@@JAIA_VERSION_WEBPACK@ webpack-cli@@JAIA_VERSION_WEBPACK_CLI@
 
 # NVM Post Install Setup
 ENV NODE_PATH=$NVM_DIR/versions/node/$NODE_VERSION/bin
