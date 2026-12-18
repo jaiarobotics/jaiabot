@@ -50,7 +50,7 @@ export function recordingTrack(track: number[][], recording: PamAudioRecording):
         .map((pt) => [pt[2], pt[1]]);
 }
 
-function formatLength(seconds?: number) {
+export function formatLength(seconds?: number) {
     const total = Math.round(seconds ?? 0);
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
@@ -112,6 +112,26 @@ export function pamAudioBandShape(band: PamAudioBand): object {
         opacity: 0.15,
         line: { width: 0 },
         layer: "below",
+    };
+}
+
+/**
+ * A Plotly line across the plots marking where a recording is playing
+ *
+ * @param {number} t Time in microseconds
+ * @returns {object} The shape
+ */
+export function pamAudioPlayheadShape(t: number): object {
+    const x = new Date(t / 1e3);
+    return {
+        type: "line",
+        xref: "x",
+        yref: "paper",
+        x0: x,
+        x1: x,
+        y0: 0,
+        y1: 1,
+        line: { color: PAM_AUDIO_COLOR, width: 2 },
     };
 }
 

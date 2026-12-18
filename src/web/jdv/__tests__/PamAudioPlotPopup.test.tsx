@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import React from "react";
 
@@ -14,33 +14,93 @@ const RECORDING = {
     mission_name: "Survey A",
 };
 
-describe("PamAudioPlotPopup", () => {
-    test("plays the recording from its start where the plots were clicked", () => {
-        render(<PamAudioPlotPopup recording={RECORDING} left={40} top={120} onClose={jest.fn()} />);
+const START = Date.parse(RECORDING.start_time) * 1000;
 
-        const popup = screen.getByTestId("pam-audio-plot-popup");
+function renderPopup(t: number, onClose = jest.fn(), onPlayhead = jest.fn()) {
+    const view = render(
+        <PamAudioPlotPopup
+            recording={RECORDING}
+            t={t}
+            left={40}
+            top={120}
+            onClose={onClose}
+            onPlayhead={onPlayhead}
+        />,
+    );
+    const popup = screen.getByTestId("pam-audio-plot-popup");
+    return { view, popup, audio: popup.querySelector("audio")!, onClose, onPlayhead };
+}
+
+describe("PamAudioPlotPopup", () => {
+    beforeEach(() => {
+        jest.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    test("shows the recording where the plots were clicked", () => {
+        const { popup, audio } = renderPopup(START + 5e6);
+
         expect(popup.style.left).toBe("40px");
         expect(popup.style.top).toBe("120px");
         expect(popup.textContent).toContain("Bot 2 PAM audio");
         expect(popup.textContent).toContain("Mission: Survey A");
-
-        const audio = popup.querySelector("audio");
-        expect(audio?.getAttribute("src")).toBe(pamAudioDownloadURL([RECORDING.path]));
-        expect(audio?.currentTime).toBe(0);
+        expect(audio.getAttribute("src")).toBe(pamAudioDownloadURL([RECORDING.path]));
     });
 
-    test("closes when clicked, but not when the player or download link is", async () => {
-        const onClose = jest.fn();
-        render(<PamAudioPlotPopup recording={RECORDING} left={0} top={0} onClose={onClose} />);
-        const popup = screen.getByTestId("pam-audio-plot-popup");
+    test("plays from the clicked moment, and marks it on the plots", () => {
+        const { audio, onPlayhead } = renderPopup(START + 12.5e6);
 
-        await userEvent.click(popup.querySelector("audio")!);
-        popup
-            .querySelector("a")!
-            .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-        expect(onClose).not.toHaveBeenCalled();
+        expect(audio.currentTime).toBe(12.5);
+        expect(onPlayhead).toHaveBeenLastCalledWith(START + 12.5e6);
+    });
 
-        await userEvent.click(screen.getByText("Bot 2 PAM audio"));
+    test("plays from the start on request", async () => {
+        const { audio, onPlayhead } = renderPopup(START + 12.5e6);
+
+        await userEvent.click(screen.getByText("Play from start"));
+        expect(audio.currentTime).toBe(0);
+        expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
+        expect(onPlayhead).toHaveBeenLastCalledWith(START);
+    });
+
+    test("moves the playhead as the audio plays", () => {
+        jest.useFakeTimers();
+        const { audio, onPlayhead } = renderPopup(START);
+
+        act(() => {
+            audio.dispatchEvent(new Event("playing"));
+            audio.currentTime = 3;
+            jest.advanceTimersByTime(100);
+        });
+        expect(onPlayhead).toHaveBeenLastCalledWith(START + 3e6);
+
+        act(() => {
+            audio.currentTime = 4;
+            audio.dispatchEvent(new Event("pause"));
+            audio.currentTime = 9;
+            jest.advanceTimersByTime(500);
+        });
+        expect(onPlayhead).toHaveBeenLastCalledWith(START + 4e6);
+        jest.useRealTimers();
+    });
+
+    test("closes with its close button or the Escape key", async () => {
+        const { onClose } = renderPopup(START);
+
+        await userEvent.click(screen.getByLabelText("close-pam-audio"));
         expect(onClose).toHaveBeenCalledTimes(1);
+
+        await userEvent.keyboard("{Escape}");
+        expect(onClose).toHaveBeenCalledTimes(2);
+    });
+
+    test("stays open when the player or details are clicked", async () => {
+        const { popup, audio, onClose } = renderPopup(START);
+
+        await userEvent.click(audio);
+        await userEvent.click(screen.getByText("Bot 2 PAM audio"));
+        expect(popup.isConnected).toBe(true);
+        expect(onClose).not.toHaveBeenCalled();
     });
 });

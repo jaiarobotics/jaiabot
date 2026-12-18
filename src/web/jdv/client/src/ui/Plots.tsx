@@ -40,7 +40,12 @@ import { OpenPlotSet } from "./OpenPlotSet";
 import { DataTable } from "./DataTable";
 import { CustomAlert } from "../shared/CustomAlert";
 
-import { PamAudioBand, pamAudioBandAt, pamAudioBandShape } from "./PamAudioMap";
+import {
+    PamAudioBand,
+    pamAudioBandAt,
+    pamAudioBandShape,
+    pamAudioPlayheadShape,
+} from "./PamAudioMap";
 import PamAudioPlotPopup, { OpenPamAudio, PAM_AUDIO_POPUP_WIDTH } from "./PamAudioPlotPopup";
 
 import "./Plots.css";
@@ -145,7 +150,13 @@ export function Plots(props: PlotsProps) {
     const [showMean, setShowMean] = React.useState(false);
     const [showStd, setShowStd] = React.useState(false);
     const [showPamAudio, setShowPamAudio] = React.useState(true);
-    const pamAudioShapes = showPamAudio ? props.pamAudioBands.map(pamAudioBandShape) : [];
+    const pamAudioPlayhead = React.useRef<number | null>(null);
+    const pamAudioShapes = () => [
+        ...(showPamAudio ? props.pamAudioBands.map(pamAudioBandShape) : []),
+        ...(pamAudioPlayhead.current === null
+            ? []
+            : [pamAudioPlayheadShape(pamAudioPlayhead.current)]),
+    ];
     const [openPamAudio, setOpenPamAudio] = React.useState<OpenPamAudio | null>(null);
 
     // Read by the Plotly click handler, which is set up only when the plots are created
@@ -153,6 +164,21 @@ export function Plots(props: PlotsProps) {
     clickablePamAudioBands.current = showPamAudio ? props.pamAudioBands : [];
 
     useEffect(() => setOpenPamAudio(null), [props.pamAudioBands, showPamAudio]);
+
+    // Updated without re-rendering, as it moves several times a second while audio plays
+    function showPamAudioPlayhead(t: number | null) {
+        pamAudioPlayhead.current = t;
+        const plot_div_element = document.getElementById("plot") as PlotlyHTMLElement;
+        if (props.plots.length > 0 && plot_div_element?.layout) {
+            Plotly.relayout(plot_div_element, { shapes: pamAudioShapes() });
+        }
+    }
+
+    useEffect(() => {
+        if (openPamAudio === null && pamAudioPlayhead.current !== null) {
+            showPamAudioPlayhead(null);
+        }
+    }, [openPamAudio]);
 
     function deletePlotClicked(plotIndex: number) {
         let { plots } = props;
@@ -275,7 +301,7 @@ export function Plots(props: PlotsProps) {
         layout.xaxis = { ...layout.xaxis, ticklabelstandoff: 20 };
 
         layout.height = plots.length * 350 + 1; // in pixels
-        layout.shapes = pamAudioShapes;
+        layout.shapes = pamAudioShapes();
 
         // Preserve current x axis range
         const current_layout_xaxis = plot_div_element.layout?.xaxis;
@@ -302,6 +328,7 @@ export function Plots(props: PlotsProps) {
                     band
                         ? {
                               recording: band.recording,
+                              t,
                               // Beside the click, on whichever side has room
                               left:
                                   x + PAM_AUDIO_POPUP_WIDTH + 20 > area.width
@@ -337,12 +364,10 @@ export function Plots(props: PlotsProps) {
 
     useEffect(createPlots, [props.chosenLogs, props.plots]);
 
-    useEffect(() => {
-        const plot_div_element = document.getElementById("plot") as PlotlyHTMLElement;
-        if (props.plots.length > 0 && plot_div_element.layout) {
-            Plotly.relayout(plot_div_element, { shapes: pamAudioShapes });
-        }
-    }, [props.pamAudioBands, showPamAudio]);
+    useEffect(
+        () => showPamAudioPlayhead(pamAudioPlayhead.current),
+        [props.pamAudioBands, showPamAudio],
+    );
 
     // When the user toggles showMean or showStd, update trace visibility without
     // re-rendering the whole plot.
@@ -757,8 +782,10 @@ export function Plots(props: PlotsProps) {
                     <>
                         <h3>PAM Audio</h3>
                         <p>
-                            Purple shading marks the times a bot was recording PAM audio. Use the{" "}
-                            <strong>PAM Audio</strong> checkbox in the toolbar to show or hide it.
+                            Purple shading marks the times a bot was recording PAM audio. Click it
+                            to play the recording from that moment; a purple line follows the
+                            playback. Use the <strong>PAM Audio</strong> checkbox in the toolbar to
+                            show or hide it.
                         </p>
                     </>
                 )}
@@ -862,7 +889,12 @@ export function Plots(props: PlotsProps) {
             {actionBar} {plotInfo} {pathSelector}
             <div className="horizontal flexbox plotArea">
                 {openPamAudio && (
-                    <PamAudioPlotPopup {...openPamAudio} onClose={() => setOpenPamAudio(null)} />
+                    <PamAudioPlotPopup
+                        key={openPamAudio.recording.path}
+                        {...openPamAudio}
+                        onClose={() => setOpenPamAudio(null)}
+                        onPlayhead={showPamAudioPlayhead}
+                    />
                 )}
                 <div id="plot" key="plot" className="plot">
                     {noSelectedSeriesMessage}

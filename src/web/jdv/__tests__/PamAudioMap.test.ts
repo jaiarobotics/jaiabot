@@ -7,6 +7,7 @@ import {
     pamAudioBandAt,
     pamAudioBandShape,
     pamAudioBands,
+    pamAudioPlayheadShape,
     pamAudioPopup,
     recordingTimeRange,
     recordingTrack,
@@ -122,5 +123,14 @@ describe("PAM audio on the JDV map", () => {
         expect(pamAudioBandAt(bands, START + 10e6)?.recording).toBe(RECORDING);
         expect(pamAudioBandAt(bands, START + 20e6)?.recording).toBe(RECORDING);
         expect(pamAudioBandAt(bands, START + 21e6)).toBeUndefined();
+    });
+
+    test("marks the playing moment with a line across the plots", () => {
+        expect(pamAudioPlayheadShape(START)).toMatchObject({
+            type: "line",
+            x0: new Date(START / 1e3),
+            x1: new Date(START / 1e3),
+            yref: "paper",
+        });
     });
 });
