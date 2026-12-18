@@ -4,10 +4,7 @@ CFluor sFluorometer[CFLUOR_INSTANCE_COUNT];
 
 // Each fluorometer is wired to its own analog input on the payload board.
 // On Rev 1.0 the fluorometer is on PC1 (a second one would be on PC2).
-static float getInputVoltage(int instance)
-{
-    return (instance == 1) ? adc_voltage2 : adc_voltage1;
-}
+static float getInputVoltage(int instance) { return (instance == 1) ? adc_voltage2 : adc_voltage1; }
 
 int readCFluor(int instance)
 {
