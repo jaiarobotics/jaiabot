@@ -1,4 +1,4 @@
-import { plotTimeAt } from "../client/src/tools/plotTime";
+import { clickPoint, plotTimeAt } from "../client/src/tools/plotTime";
 
 const T0 = Date.parse("2026-12-15T18:48:00.000Z");
 const T1 = Date.parse("2026-12-15T18:50:00.000Z");
@@ -19,5 +19,20 @@ describe("plotTimeAt", () => {
     test("gives nothing for an unreadable range or an empty plot area", () => {
         expect(plotTimeAt(AREA, 200, ["not a date", "2026-12-15T18:50:00.000Z"])).toBeNull();
         expect(plotTimeAt({ left: 100, width: 0 }, 100, [T0, T1])).toBeNull();
+    });
+});
+
+describe("clickPoint", () => {
+    const click = new MouseEvent("click", { clientX: 0, clientY: 0 });
+    const touch = { point: { x: 240, y: 310 }, time: 10_000 };
+
+    test("takes a tap's position, which Plotly's click from it lacks", () => {
+        expect(clickPoint(click, touch, 10_100)).toEqual({ x: 240, y: 310 });
+    });
+
+    test("takes the click's own position for a mouse, or a touch long past", () => {
+        const mouse = new MouseEvent("click", { clientX: 55, clientY: 66 });
+        expect(clickPoint(mouse, null, 10_100)).toEqual({ x: 55, y: 66 });
+        expect(clickPoint(mouse, touch, 11_000)).toEqual({ x: 55, y: 66 });
     });
 });

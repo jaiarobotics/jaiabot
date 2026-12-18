@@ -25,7 +25,7 @@ const Plotly = require("plotly.js-dist");
 import { downloadCSV } from "../tools/DownloadCSV";
 import { bisect } from "../tools/bisect";
 import { ISODateToMicros, microsToDate } from "../tools/date";
-import { plotTimeAt } from "../tools/plotTime";
+import { ScreenPoint, clickPoint, plotTimeAt } from "../tools/plotTime";
 import {
     Plot,
     Plot_calculate_yminmax_indices,
@@ -171,13 +171,23 @@ export function Plots(props: PlotsProps) {
     useEffect(() => {
         const plot_div_element = document.getElementById("plot") as PlotlyHTMLElement;
 
+        let lastTouchEnd: { point: ScreenPoint; time: number } | null = null;
+        const onTouchEnd = (event: TouchEvent) => {
+            const touch = event.changedTouches[0];
+            if (touch) {
+                lastTouchEnd = { point: { x: touch.clientX, y: touch.clientY }, time: Date.now() };
+            }
+        };
+
         const onClick = (event: MouseEvent) => {
             const target = event.target as Element;
             const xRange = plot_div_element.layout?.xaxis?.range;
             if (!target.classList?.contains("nsewdrag") || !xRange) {
                 return;
             }
-            const t = plotTimeAt(target.getBoundingClientRect(), event.clientX, xRange);
+            const point = clickPoint(event, lastTouchEnd, Date.now());
+            lastTouchEnd = null;
+            const t = plotTimeAt(target.getBoundingClientRect(), point.x, xRange);
             const band = t === null ? undefined : pamAudioBandAt(clickablePamAudioBands.current, t);
             if (!band) {
                 setOpenPamAudio(null);
@@ -186,7 +196,7 @@ export function Plots(props: PlotsProps) {
 
             props.delegate.setTime(t);
             const area = plot_div_element.parentElement.getBoundingClientRect();
-            const x = event.clientX - area.left;
+            const x = point.x - area.left;
             setOpenPamAudio({
                 recording: band.recording,
                 t,
@@ -195,12 +205,16 @@ export function Plots(props: PlotsProps) {
                     x + PAM_AUDIO_POPUP_WIDTH + 20 > area.width
                         ? x - PAM_AUDIO_POPUP_WIDTH - 20
                         : x + 20,
-                top: event.clientY - area.top,
+                top: point.y - area.top,
             });
         };
 
+        plot_div_element.addEventListener("touchend", onTouchEnd, { capture: true, passive: true });
         plot_div_element.addEventListener("click", onClick);
-        return () => plot_div_element.removeEventListener("click", onClick);
+        return () => {
+            plot_div_element.removeEventListener("touchend", onTouchEnd, { capture: true });
+            plot_div_element.removeEventListener("click", onClick);
+        };
     }, []);
 
     // Updated without re-rendering, as it moves several times a second while audio plays

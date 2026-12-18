@@ -188,4 +188,5 @@
 .pamAudioPlotPopup .pam-audio-popup-header {
     cursor: move;
     user-select: none;
+    touch-action: none;
 }

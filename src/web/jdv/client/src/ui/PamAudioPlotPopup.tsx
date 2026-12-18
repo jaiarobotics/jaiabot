@@ -33,15 +33,27 @@ export default function PamAudioPlotPopup(props: Props) {
     const onPlayhead = React.useRef(props.onPlayhead);
     onPlayhead.current = props.onPlayhead;
 
-    const showPlayhead = () =>
-        onPlayhead.current(recordingStart + (audioRef.current?.currentTime ?? offset) * 1e6);
+    // Safari can ignore a start position set before the audio loads, so it's set again once it has
+    const pendingStart = React.useRef<number | null>(offset);
 
-    useEffect(() => {
+    const playPosition = () => {
+        const audio = audioRef.current;
+        if (!audio || (audio.readyState === 0 && pendingStart.current !== null)) {
+            return pendingStart.current ?? offset;
+        }
+        return audio.currentTime;
+    };
+    const showPlayhead = () => onPlayhead.current(recordingStart + playPosition() * 1e6);
+
+    function playFrom(seconds: number) {
+        pendingStart.current = seconds;
         if (audioRef.current) {
-            audioRef.current.currentTime = offset;
+            audioRef.current.currentTime = seconds;
         }
         showPlayhead();
-    }, [props.t]);
+    }
+
+    useEffect(() => playFrom(offset), [props.t]);
 
     useEffect(() => {
         const audio = audioRef.current;
@@ -52,14 +64,21 @@ export default function PamAudioPlotPopup(props: Props) {
             showPlayhead();
         };
         const start = () => {
+            pendingStart.current = null;
             stop();
             timer = setInterval(showPlayhead, PLAYHEAD_UPDATE_MS);
+        };
+        const applyPendingStart = () => {
+            if (pendingStart.current !== null) {
+                audio.currentTime = pendingStart.current;
+            }
         };
 
         audio.addEventListener("playing", start);
         audio.addEventListener("pause", stop);
         audio.addEventListener("ended", stop);
         audio.addEventListener("seeked", showPlayhead);
+        audio.addEventListener("loadedmetadata", applyPendingStart);
 
         const closeOnEscape = (event: KeyboardEvent) => {
             if (event.key === "Escape") {
@@ -74,6 +93,7 @@ export default function PamAudioPlotPopup(props: Props) {
             audio.removeEventListener("pause", stop);
             audio.removeEventListener("ended", stop);
             audio.removeEventListener("seeked", showPlayhead);
+            audio.removeEventListener("loadedmetadata", applyPendingStart);
             document.removeEventListener("keydown", closeOnEscape);
         };
     }, []);
@@ -82,7 +102,7 @@ export default function PamAudioPlotPopup(props: Props) {
     const popupRef = React.useRef<HTMLDivElement>(null);
     const [position, setPosition] = React.useState({ left: props.left, top: props.top });
 
-    function startDrag(event: React.MouseEvent) {
+    function startDrag(event: React.PointerEvent) {
         if (event.button !== 0 || (event.target as HTMLElement).closest("button")) {
             return;
         }
@@ -105,23 +125,24 @@ export default function PamAudioPlotPopup(props: Props) {
                 top: Math.max(mouse.y - now.top - grab.y, 0),
             });
         };
-        const move = (moveEvent: MouseEvent) => {
+        const move = (moveEvent: PointerEvent) => {
             mouse = { x: moveEvent.clientX, y: moveEvent.clientY };
             follow();
         };
         const stop = () => {
-            document.removeEventListener("mousemove", move);
+            document.removeEventListener("pointermove", move);
             document.removeEventListener("scroll", follow, true);
-            document.removeEventListener("mouseup", stop);
+            document.removeEventListener("pointerup", stop);
+            document.removeEventListener("pointercancel", stop);
         };
-        document.addEventListener("mousemove", move);
+        document.addEventListener("pointermove", move);
         document.addEventListener("scroll", follow, true);
-        document.addEventListener("mouseup", stop);
+        document.addEventListener("pointerup", stop);
+        document.addEventListener("pointercancel", stop);
     }
 
     function playFromStart() {
-        audioRef.current.currentTime = 0;
-        showPlayhead();
+        playFrom(0);
         audioRef.current.play()?.catch(() => {});
     }
 
@@ -134,7 +155,7 @@ export default function PamAudioPlotPopup(props: Props) {
             ref={popupRef}
             style={{ left: position.left, top: position.top }}
         >
-            <div className="pam-audio-popup-header" onMouseDown={startDrag}>
+            <div className="pam-audio-popup-header" onPointerDown={startDrag}>
                 <h3>Bot {recording.bot_id} PAM audio</h3>
                 <button
                     className="pam-audio-popup-close"

@@ -16,6 +16,11 @@ const RECORDING = {
 
 const START = Date.parse(RECORDING.start_time) * 1000;
 
+// jsdom has no PointerEvent, and its stand-in would drop the pointer's position
+if (!("PointerEvent" in window)) {
+    (window as any).PointerEvent = class extends MouseEvent {};
+}
+
 function renderPopup(t: number, onClose = jest.fn(), onPlayhead = jest.fn()) {
     const view = render(
         <PamAudioPlotPopup
@@ -110,17 +115,17 @@ describe("PamAudioPlotPopup", () => {
         popup.parentElement!.getBoundingClientRect = () =>
             ({ left: 0, top: 0, width: 1000 }) as DOMRect;
 
-        fireEvent.mouseDown(title, { button: 0, clientX: 100, clientY: 100 });
-        fireEvent.mouseMove(document, { clientX: 130, clientY: 150 });
+        fireEvent.pointerDown(title, { button: 0, clientX: 100, clientY: 100 });
+        fireEvent.pointerMove(document, { clientX: 130, clientY: 150 });
         expect(popup.style.left).toBe("70px");
         expect(popup.style.top).toBe("170px");
 
-        fireEvent.mouseMove(document, { clientX: -500, clientY: -500 });
+        fireEvent.pointerMove(document, { clientX: -500, clientY: -500 });
         expect(popup.style.left).toBe("0px");
         expect(popup.style.top).toBe("0px");
 
-        fireEvent.mouseUp(document);
-        fireEvent.mouseMove(document, { clientX: 200, clientY: 200 });
+        fireEvent.pointerUp(document);
+        fireEvent.pointerMove(document, { clientX: 200, clientY: 200 });
         expect(popup.style.left).toBe("0px");
     });
 
@@ -130,7 +135,7 @@ describe("PamAudioPlotPopup", () => {
         popup.parentElement!.getBoundingClientRect = () =>
             ({ left: 0, top: areaTop, width: 1000 }) as DOMRect;
 
-        fireEvent.mouseDown(screen.getByText("Bot 2 PAM audio"), {
+        fireEvent.pointerDown(screen.getByText("Bot 2 PAM audio"), {
             button: 0,
             clientX: 100,
             clientY: 200,
@@ -141,9 +146,52 @@ describe("PamAudioPlotPopup", () => {
         fireEvent.scroll(document);
         expect(popup.style.top).toBe("420px");
 
-        fireEvent.mouseMove(document, { clientX: 100, clientY: 250 });
+        fireEvent.pointerMove(document, { clientX: 100, clientY: 250 });
         expect(popup.style.top).toBe("470px");
         expect(popup.style.left).toBe("40px");
-        fireEvent.mouseUp(document);
+        fireEvent.pointerUp(document);
+    });
+
+    test("can be dragged by touch, without the page scrolling instead", () => {
+        const { popup } = renderPopup(START);
+        popup.parentElement!.getBoundingClientRect = () =>
+            ({ left: 0, top: 0, width: 1000 }) as DOMRect;
+        const title = screen.getByText("Bot 2 PAM audio");
+
+        fireEvent.pointerDown(title, {
+            button: 0,
+            pointerType: "touch",
+            clientX: 100,
+            clientY: 100,
+        });
+        fireEvent.pointerMove(document, { pointerType: "touch", clientX: 150, clientY: 140 });
+        expect(popup.style.left).toBe("90px");
+        expect(popup.style.top).toBe("160px");
+
+        fireEvent.pointerCancel(document);
+        fireEvent.pointerMove(document, { pointerType: "touch", clientX: 300, clientY: 300 });
+        expect(popup.style.left).toBe("90px");
+    });
+
+    test("starts from the clicked moment even if Safari drops it before the audio loads", () => {
+        const { audio, onPlayhead } = renderPopup(START + 12.5e6);
+
+        audio.currentTime = 0;
+        expect(onPlayhead).toHaveBeenLastCalledWith(START + 12.5e6);
+        act(() => {
+            audio.dispatchEvent(new Event("loadedmetadata"));
+        });
+        expect(audio.currentTime).toBe(12.5);
+    });
+
+    test("doesn't move the audio back once it has played", () => {
+        const { audio } = renderPopup(START + 12.5e6);
+
+        act(() => {
+            audio.dispatchEvent(new Event("playing"));
+            audio.currentTime = 15;
+            audio.dispatchEvent(new Event("loadedmetadata"));
+        });
+        expect(audio.currentTime).toBe(15);
     });
 });
