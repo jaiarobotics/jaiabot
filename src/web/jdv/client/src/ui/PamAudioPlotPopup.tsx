@@ -87,20 +87,35 @@ export default function PamAudioPlotPopup(props: Props) {
             return;
         }
         event.preventDefault();
-        const from = { x: event.clientX, y: event.clientY, ...position };
-        const area = popupRef.current.parentElement.getBoundingClientRect();
-        const maxLeft = Math.max(area.width - popupRef.current.offsetWidth, 0);
+        const popup = popupRef.current;
+        const area = () => popup.parentElement.getBoundingClientRect();
+        // Measured against the plot area, so the popup stays under the mouse if it scrolls
+        const start = area();
+        const grab = {
+            x: event.clientX - start.left - position.left,
+            y: event.clientY - start.top - position.top,
+        };
+        const maxLeft = Math.max(start.width - popup.offsetWidth, 0);
+        let mouse = { x: event.clientX, y: event.clientY };
 
-        const move = (moveEvent: MouseEvent) =>
+        const follow = () => {
+            const now = area();
             setPosition({
-                left: Math.min(Math.max(from.left + moveEvent.clientX - from.x, 0), maxLeft),
-                top: Math.max(from.top + moveEvent.clientY - from.y, 0),
+                left: Math.min(Math.max(mouse.x - now.left - grab.x, 0), maxLeft),
+                top: Math.max(mouse.y - now.top - grab.y, 0),
             });
+        };
+        const move = (moveEvent: MouseEvent) => {
+            mouse = { x: moveEvent.clientX, y: moveEvent.clientY };
+            follow();
+        };
         const stop = () => {
             document.removeEventListener("mousemove", move);
+            document.removeEventListener("scroll", follow, true);
             document.removeEventListener("mouseup", stop);
         };
         document.addEventListener("mousemove", move);
+        document.addEventListener("scroll", follow, true);
         document.addEventListener("mouseup", stop);
     }
 

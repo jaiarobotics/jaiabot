@@ -107,7 +107,8 @@ describe("PamAudioPlotPopup", () => {
     test("can be dragged by its title, but not off the left or top of the plots", () => {
         const { popup } = renderPopup(START);
         const title = screen.getByText("Bot 2 PAM audio");
-        popup.parentElement!.getBoundingClientRect = () => ({ width: 1000 }) as DOMRect;
+        popup.parentElement!.getBoundingClientRect = () =>
+            ({ left: 0, top: 0, width: 1000 }) as DOMRect;
 
         fireEvent.mouseDown(title, { button: 0, clientX: 100, clientY: 100 });
         fireEvent.mouseMove(document, { clientX: 130, clientY: 150 });
@@ -121,5 +122,28 @@ describe("PamAudioPlotPopup", () => {
         fireEvent.mouseUp(document);
         fireEvent.mouseMove(document, { clientX: 200, clientY: 200 });
         expect(popup.style.left).toBe("0px");
+    });
+
+    test("stays under the mouse when the plots scroll during a drag", () => {
+        const { popup } = renderPopup(START);
+        let areaTop = 0;
+        popup.parentElement!.getBoundingClientRect = () =>
+            ({ left: 0, top: areaTop, width: 1000 }) as DOMRect;
+
+        fireEvent.mouseDown(screen.getByText("Bot 2 PAM audio"), {
+            button: 0,
+            clientX: 100,
+            clientY: 200,
+        });
+
+        // Scrolling down 300 px moves the plot area up under a still mouse
+        areaTop = -300;
+        fireEvent.scroll(document);
+        expect(popup.style.top).toBe("420px");
+
+        fireEvent.mouseMove(document, { clientX: 100, clientY: 250 });
+        expect(popup.style.top).toBe("470px");
+        expect(popup.style.left).toBe("40px");
+        fireEvent.mouseUp(document);
     });
 });
