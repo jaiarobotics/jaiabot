@@ -61,18 +61,23 @@ function line(parent: HTMLElement, text: string) {
     parent.appendChild(p);
 }
 
+export interface PamAudioBand {
+    recording: PamAudioRecording;
+    range: number[];
+}
+
 /**
- * Plotly shapes shading the times recordings were made, clipped to each bot's track in the log
+ * The times recordings were made, clipped to each bot's track in the log
  *
  * @param {PamAudioRecording[]} recordings Recordings on the hub
  * @param {{ [botId: string]: number[][] }} tracks Each bot's track, [utime, lat, lon, ...]
- * @returns {object[]} Rectangles spanning the height of the plots
+ * @returns {PamAudioBand[]} Each recording made during the log, with its [start, end] in microseconds
  */
-export function pamAudioPlotBands(
+export function pamAudioBands(
     recordings: PamAudioRecording[],
     tracks: { [botId: string]: number[][] },
-): object[] {
-    const bands: object[] = [];
+): PamAudioBand[] {
+    const bands: PamAudioBand[] = [];
     for (const recording of recordings) {
         const track = tracks[String(recording.bot_id)];
         const range = recordingTimeRange(recording);
@@ -81,24 +86,44 @@ export function pamAudioPlotBands(
         }
         const start = Math.max(range[0], track[0][0]);
         const end = Math.min(range[1], track[track.length - 1][0]);
-        if (start > end) {
-            continue;
+        if (start <= end) {
+            bands.push({ recording, range: [start, end] });
         }
-        bands.push({
-            type: "rect",
-            xref: "x",
-            yref: "paper",
-            x0: new Date(start / 1e3),
-            x1: new Date(end / 1e3),
-            y0: 0,
-            y1: 1,
-            fillcolor: PAM_AUDIO_COLOR,
-            opacity: 0.15,
-            line: { width: 0 },
-            layer: "below",
-        });
     }
     return bands;
+}
+
+/**
+ * A Plotly shape shading a band across the height of the plots
+ *
+ * @param {PamAudioBand} band A recording's band
+ * @returns {object} The shape
+ */
+export function pamAudioBandShape(band: PamAudioBand): object {
+    return {
+        type: "rect",
+        xref: "x",
+        yref: "paper",
+        x0: new Date(band.range[0] / 1e3),
+        x1: new Date(band.range[1] / 1e3),
+        y0: 0,
+        y1: 1,
+        fillcolor: PAM_AUDIO_COLOR,
+        opacity: 0.15,
+        line: { width: 0 },
+        layer: "below",
+    };
+}
+
+/**
+ * The band covering a time
+ *
+ * @param {PamAudioBand[]} bands The bands
+ * @param {number} t Time in microseconds
+ * @returns {PamAudioBand | undefined} The band, if any
+ */
+export function pamAudioBandAt(bands: PamAudioBand[], t: number): PamAudioBand | undefined {
+    return bands.find((band) => t >= band.range[0] && t <= band.range[1]);
 }
 
 /**

@@ -40,6 +40,9 @@ import { OpenPlotSet } from "./OpenPlotSet";
 import { DataTable } from "./DataTable";
 import { CustomAlert } from "../shared/CustomAlert";
 
+import { PamAudioBand, pamAudioBandAt, pamAudioBandShape } from "./PamAudioMap";
+import PamAudioPlotPopup, { OpenPamAudio, PAM_AUDIO_POPUP_WIDTH } from "./PamAudioPlotPopup";
+
 import "./Plots.css";
 
 // Each trace this component builds carries a customdata array of utimes, one per point,
@@ -63,7 +66,7 @@ export interface PlotsProps {
     t: number;
     visibleTimeRange: number[];
     seriesDescriptors: SeriesDescriptor[];
-    pamAudioBands: object[];
+    pamAudioBands: PamAudioBand[];
 }
 
 // Colors used for stat lines — kept as constants so they are consistent
@@ -142,7 +145,14 @@ export function Plots(props: PlotsProps) {
     const [showMean, setShowMean] = React.useState(false);
     const [showStd, setShowStd] = React.useState(false);
     const [showPamAudio, setShowPamAudio] = React.useState(true);
-    const pamAudioShapes = showPamAudio ? props.pamAudioBands : [];
+    const pamAudioShapes = showPamAudio ? props.pamAudioBands.map(pamAudioBandShape) : [];
+    const [openPamAudio, setOpenPamAudio] = React.useState<OpenPamAudio | null>(null);
+
+    // Read by the Plotly click handler, which is set up only when the plots are created
+    const clickablePamAudioBands = React.useRef<PamAudioBand[]>([]);
+    clickablePamAudioBands.current = showPamAudio ? props.pamAudioBands : [];
+
+    useEffect(() => setOpenPamAudio(null), [props.pamAudioBands, showPamAudio]);
 
     function deletePlotClicked(plotIndex: number) {
         let { plots } = props;
@@ -282,7 +292,25 @@ export function Plots(props: PlotsProps) {
             });
 
             plot_div_element.on("plotly_click", function (data) {
-                props.delegate.setTime(pointUtime(data.points[0]));
+                const t = pointUtime(data.points[0]);
+                props.delegate.setTime(t);
+
+                const band = pamAudioBandAt(clickablePamAudioBands.current, t);
+                const area = plot_div_element.parentElement.getBoundingClientRect();
+                const x = data.event.clientX - area.left;
+                setOpenPamAudio(
+                    band
+                        ? {
+                              recording: band.recording,
+                              // Beside the click, on whichever side has room
+                              left:
+                                  x + PAM_AUDIO_POPUP_WIDTH + 20 > area.width
+                                      ? x - PAM_AUDIO_POPUP_WIDTH - 20
+                                      : x + 20,
+                              top: data.event.clientY - area.top,
+                          }
+                        : null,
+                );
             });
 
             // Zooming into plots
@@ -832,7 +860,10 @@ export function Plots(props: PlotsProps) {
         <div className="plotcontainer rounded shadowed margin padding">
             <h2>Plots</h2>
             {actionBar} {plotInfo} {pathSelector}
-            <div className="horizontal flexbox">
+            <div className="horizontal flexbox plotArea">
+                {openPamAudio && (
+                    <PamAudioPlotPopup {...openPamAudio} onClose={() => setOpenPamAudio(null)} />
+                )}
                 <div id="plot" key="plot" className="plot">
                     {noSelectedSeriesMessage}
                 </div>

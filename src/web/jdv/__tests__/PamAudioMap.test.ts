@@ -4,7 +4,9 @@ import { LineString, Point } from "ol/geom";
 
 import {
     createPamAudioFeatures,
-    pamAudioPlotBands,
+    pamAudioBandAt,
+    pamAudioBandShape,
+    pamAudioBands,
     pamAudioPopup,
     recordingTimeRange,
     recordingTrack,
@@ -93,20 +95,32 @@ describe("PAM audio on the JDV map", () => {
         expect(closed).not.toHaveBeenCalled();
     });
 
-    test("shades each recording's time on the plots", () => {
-        const [band] = pamAudioPlotBands([RECORDING], { "2": TRACK }) as any[];
-        expect(band.x0).toEqual(new Date(START / 1e3));
-        expect(band.x1).toEqual(new Date(START / 1e3 + 20e3));
-        expect(band).toMatchObject({ xref: "x", yref: "paper", y0: 0, y1: 1, layer: "below" });
+    test("shades each recording's time across the plots", () => {
+        const bands = pamAudioBands([RECORDING], { "2": TRACK });
+        expect(bands).toEqual([{ recording: RECORDING, range: [START, START + 20e6] }]);
+
+        const shape = pamAudioBandShape(bands[0]) as any;
+        expect(shape.x0).toEqual(new Date(START / 1e3));
+        expect(shape.x1).toEqual(new Date(START / 1e3 + 20e3));
+        expect(shape).toMatchObject({ xref: "x", yref: "paper", y0: 0, y1: 1, layer: "below" });
     });
 
     test("clips a band to the log and skips recordings outside it or for other bots", () => {
         const late = { ...RECORDING, start_time: "2026-12-15T18:48:46.000Z" };
-        const [band] = pamAudioPlotBands([late], { "2": TRACK }) as any[];
-        expect(band.x1).toEqual(new Date(START / 1e3 + 30e3));
+        expect(pamAudioBands([late], { "2": TRACK })[0].range).toEqual([
+            START + 20e6,
+            START + 30e6,
+        ]);
 
         const after = { ...RECORDING, start_time: "2026-12-15T18:49:26.000Z" };
-        expect(pamAudioPlotBands([after], { "2": TRACK })).toEqual([]);
-        expect(pamAudioPlotBands([RECORDING], { "1": TRACK })).toEqual([]);
+        expect(pamAudioBands([after], { "2": TRACK })).toEqual([]);
+        expect(pamAudioBands([RECORDING], { "1": TRACK })).toEqual([]);
+    });
+
+    test("finds the band covering a clicked time", () => {
+        const bands = pamAudioBands([RECORDING], { "2": TRACK });
+        expect(pamAudioBandAt(bands, START + 10e6)?.recording).toBe(RECORDING);
+        expect(pamAudioBandAt(bands, START + 20e6)?.recording).toBe(RECORDING);
+        expect(pamAudioBandAt(bands, START + 21e6)).toBeUndefined();
     });
 });

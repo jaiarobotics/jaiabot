@@ -175,3 +175,12 @@
 .plotButton svg {
     vertical-align: middle;
 }
+
+.plotArea {
+    position: relative;
+}
+
+.pamAudioPlotPopup {
+    position: absolute;
+    z-index: 1002;
+}

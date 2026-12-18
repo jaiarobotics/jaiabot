@@ -5,7 +5,7 @@ import React from "react";
 import JaiaMap from "./JaiaMap";
 import LogSelector from "./LogSelector";
 import PamAudioSelector from "./PamAudioSelector";
-import { pamAudioPlotBands } from "./PamAudioMap";
+import { PamAudioBand, pamAudioBands } from "./PamAudioMap";
 import TimeSlider from "./TimeSlider";
 import { Plots } from "./Plots";
 
@@ -53,7 +53,7 @@ interface State {
     tMin: number | null; // Minimum time for these logs
     tMax: number | null; // Maximum time for these logs
     visibleTimeRange: number[]; // Time range visible on plots and map
-    pamAudioBands: object[];
+    pamAudioBands: PamAudioBand[];
 
     // Modal busy indicator
     isBusy: boolean;
@@ -375,10 +375,7 @@ export class App extends React.Component<AppProps, State> {
 
     updatePamAudioBands() {
         this.setState({
-            pamAudioBands: pamAudioPlotBands(
-                this.map.pamAudioRecordings,
-                this.map.botIdToMapSeries,
-            ),
+            pamAudioBands: pamAudioBands(this.map.pamAudioRecordings, this.map.botIdToMapSeries),
         });
     }
 
