@@ -1,5 +1,7 @@
 syntax = "proto2";
 
+import "jaiabot/messages/geographic_coordinate.proto";
+
 package jaiabot.protobuf;
 
 message PamCommand
@@ -62,4 +64,35 @@ message PamIssue
     }
 
     required SolutionType solution = 1;
+}
+
+// AOS recorder only. Levels are in dB relative to the recorder's full scale (a full-scale sine
+// is -3.01 dB).
+message PamLevels
+{
+    // Start of the interval, microseconds since the Unix epoch
+    optional uint64 time = 1;
+    optional double duration = 2;  // s
+
+    // Decidecade bands (IEC 61260-1)
+    repeated double band_center = 3;  // Hz
+    repeated double band_level = 4;
+
+    // The band the event detector watches, and its recent median
+    optional double detection_level = 5;
+    optional double background_level = 6;
+}
+
+// A sound at least the detector's threshold louder than the recent background
+message PamEvent
+{
+    // Microseconds since the Unix epoch
+    optional uint64 start_time = 1;
+    optional double duration = 2;  // s
+    optional double peak_level = 3;
+    optional double background_level = 4;
+    optional double peak_excess = 5;  // dB
+    optional double band_low = 6;  // Hz
+    optional double band_high = 7;  // Hz
+    optional GeographicCoordinate location = 8;
 }

@@ -7,7 +7,7 @@ import goby
 from goby.middleware.protobuf.frontseat_data_pb2 import NodeStatus
 from jaiabot.messages.mission_pb2 import MissionReport
 from jaiabot_driver_pam_goby import SingleThreadApplication, groups
-from jaiabot.messages.pam_pb2 import PamData, PamCommand
+from jaiabot.messages.pam_pb2 import PamData, PamCommand, PamEvent, PamLevels
 from pam import (AosPam, EpPam, LegacyPam, PamSimulator, PamStackType, PamState,
                  PAM_DETECT_TIMEOUT_SEC, detect_pam_stack_type)
 
@@ -107,8 +107,29 @@ class JaiabotDriverPam(SingleThreadApplication):
         log.debug(f'state: {data}')
         self.interprocess().publish(groups.pam, data)
 
+    def _publish_sound(self):
+        levels, events = self._pam.takeSound()
+        for level in levels:
+            message = PamLevels(time=round(level.time * 1e6), duration=level.duration,
+                                band_center=level.band_center, band_level=level.band_level,
+                                detection_level=level.detection_level)
+            if level.background_level is not None:
+                message.background_level = level.background_level
+            self.interprocess().publish(groups.pam_levels, message)
+        for event, position in events:
+            message = PamEvent(start_time=round(event.start_time * 1e6), duration=event.duration,
+                               peak_level=event.peak_level,
+                               background_level=event.background_level,
+                               peak_excess=event.peak_excess, band_low=event.band_low,
+                               band_high=event.band_high)
+            if position is not None:
+                message.location.lat, message.location.lon = position['lat'], position['lon']
+            self.interprocess().publish(groups.pam_event, message)
+
     def loop(self):
         self._publish_state()
+        if hasattr(self._pam, 'takeSound'):
+            self._publish_sound()
 
     def health(self, health):
         from goby.middleware.protobuf import coroner_pb2

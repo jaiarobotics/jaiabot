@@ -131,6 +131,23 @@ message PamDriver
         optional double stream_timeout_sec = 11 [default = 5];
         // Human-readable replies such as the firmware version only come back on this port
         optional int32 console_port = 12 [default = 22];
+
+        // Reports a sound threshold_db louder than the median of the last background_sec, in the
+        // band band_low_hz to band_high_hz, held for min_duration_sec
+        message Detector
+        {
+            optional bool enabled = 1 [default = true];
+            optional double band_low_hz = 2 [default = 100];
+            optional double band_high_hz = 3 [default = 10000];
+            optional double threshold_db = 4 [default = 12];
+            optional double min_duration_sec = 5 [default = 0.5];
+            optional double background_sec = 6 [default = 60];
+            // No new event this soon after one ends
+            optional double holdoff_sec = 7 [default = 30];
+            // A longer sound is reported once it has lasted this long
+            optional double max_event_sec = 8 [default = 10];
+        }
+        optional Detector detector = 13;
     }
     optional AosRecorder aos = 13;
 }

@@ -12,6 +12,7 @@ from enum import Enum
 from threading import Lock
 
 from pam_audio import AudioRecorder, AudioStream
+from pam_levels import SoundMonitor
 
 logging.basicConfig(format='%(asctime)s %(levelname)10s %(message)s')
 log = logging.getLogger('pam')
@@ -419,8 +420,15 @@ class AosPam:
                                    aos_cfg.audio_min_free_gb * 1e9, position, mission,
                                    lambda: self.version)
         self.recording = self.audio.recording
-        self.stream = AudioStream(aos_cfg.shm_name, self.audio)
+        detector = aos_cfg.detector
+        self.monitor = SoundMonitor(detector, position) if detector.enabled else None
+        self.stream = AudioStream(aos_cfg.shm_name, self.audio,
+                                  [self.monitor] if self.monitor else [])
         self.stream.start()
+
+    def takeSound(self):
+        """Band levels and (event, position) pairs since the last call."""
+        return self.monitor.take() if self.monitor else ([], [])
 
     def streaming(self) -> bool:
         return self.stream.receiving(self.stream_timeout_sec)

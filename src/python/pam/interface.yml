@@ -10,6 +10,12 @@ interprocess:
     - group: jaiabot::groups::pam
       scheme: PROTOBUF
       type: jaiabot.protobuf.PamData
+    - group: jaiabot::groups::pam_levels
+      scheme: PROTOBUF
+      type: jaiabot.protobuf.PamLevels
+    - group: jaiabot::groups::pam_event
+      scheme: PROTOBUF
+      type: jaiabot.protobuf.PamEvent
   subscribes:
     - group: jaiabot::groups::pam
       scheme: PROTOBUF

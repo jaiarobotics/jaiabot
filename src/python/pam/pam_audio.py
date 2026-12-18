@@ -303,16 +303,18 @@ class AudioRecorder:
 
 
 class AudioStream(threading.Thread):
-    """Reads udp_to_shm's shared memory and hands each packet to the recorder, reattaching
-    whenever udp_to_shm restarts."""
+    """Reads udp_to_shm's shared memory and hands each packet to the recorder, then to each
+    listener, reattaching whenever udp_to_shm restarts."""
 
     POLL_SEC = 0.05
     ATTACH_RETRY_SEC = 0.5
 
-    def __init__(self, shm_name, recorder):
+    def __init__(self, shm_name, recorder, listeners=()):
         super().__init__(name='pam_audio', daemon=True)
         self.shm_name = shm_name
         self.recorder = recorder
+        self.listeners = list(listeners)
+        self._failed_listeners = set()
         self.started_at = time.monotonic()
         self.last_packet_at = None
         self._stop_requested = threading.Event()
@@ -355,5 +357,16 @@ class AudioStream(threading.Thread):
             if packet is not None:
                 self.last_packet_at = time.monotonic()
                 self.recorder.add(packet)
+                self._tell_listeners(packet)
 
         self.recorder.close('shutdown')
+
+    def _tell_listeners(self, packet):
+        # A failing listener must not stop the audio being saved
+        for listener in self.listeners:
+            try:
+                listener.add(packet)
+            except Exception:
+                if listener not in self._failed_listeners:
+                    log.exception(f'{type(listener).__name__} failed on a PAM audio packet')
+                    self._failed_listeners.add(listener)
