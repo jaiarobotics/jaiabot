@@ -19,6 +19,25 @@
     will-change: contents, width;
 }
 
+.pam-audio-popup-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10pt;
+}
+
+.pam-audio-popup-header h3 {
+    margin: 0;
+}
+
+.pam-audio-popup-close {
+    border: none;
+    background: none;
+    font-size: 1.4em;
+    line-height: 1;
+    cursor: pointer;
+}
+
 .pam-audio-popup audio {
     display: block;
     width: 260px;

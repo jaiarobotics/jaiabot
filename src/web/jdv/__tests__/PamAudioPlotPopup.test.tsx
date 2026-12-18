@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import React from "react";
 
@@ -102,5 +102,24 @@ describe("PamAudioPlotPopup", () => {
         await userEvent.click(screen.getByText("Bot 2 PAM audio"));
         expect(popup.isConnected).toBe(true);
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    test("can be dragged by its title, but not off the left or top of the plots", () => {
+        const { popup } = renderPopup(START);
+        const title = screen.getByText("Bot 2 PAM audio");
+        popup.parentElement!.getBoundingClientRect = () => ({ width: 1000 }) as DOMRect;
+
+        fireEvent.mouseDown(title, { button: 0, clientX: 100, clientY: 100 });
+        fireEvent.mouseMove(document, { clientX: 130, clientY: 150 });
+        expect(popup.style.left).toBe("70px");
+        expect(popup.style.top).toBe("170px");
+
+        fireEvent.mouseMove(document, { clientX: -500, clientY: -500 });
+        expect(popup.style.left).toBe("0px");
+        expect(popup.style.top).toBe("0px");
+
+        fireEvent.mouseUp(document);
+        fireEvent.mouseMove(document, { clientX: 200, clientY: 200 });
+        expect(popup.style.left).toBe("0px");
     });
 });

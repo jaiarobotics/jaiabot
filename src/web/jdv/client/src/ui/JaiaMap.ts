@@ -48,7 +48,7 @@ import "../styles/JaiaMap.css";
 import { CustomAlert } from "../shared/CustomAlert";
 
 import { getBotPathColor } from "../shared/BotPathColors";
-import { createPamAudioFeatures } from "./PamAudioMap";
+import { closePamAudioPopups, createPamAudioFeatures } from "./PamAudioMap";
 import { PamAudioRecording } from "./PamAudioSelector";
 
 // Get date description from microsecond timestamp
@@ -175,6 +175,12 @@ export default class JaiaMap {
 
     constructor(openlayersMapDivId: string) {
         this.setupOpenlayersMap(openlayersMapDivId);
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                closePamAudioPopups(this.map);
+            }
+        });
 
         OlLayerSwitcher.renderPanel(this.map, document.getElementById("layerSwitcher"), {});
     }

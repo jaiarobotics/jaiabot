@@ -78,6 +78,32 @@ export default function PamAudioPlotPopup(props: Props) {
         };
     }, []);
 
+    // Placed where first clicked, then wherever it is dragged by its title
+    const popupRef = React.useRef<HTMLDivElement>(null);
+    const [position, setPosition] = React.useState({ left: props.left, top: props.top });
+
+    function startDrag(event: React.MouseEvent) {
+        if (event.button !== 0 || (event.target as HTMLElement).closest("button")) {
+            return;
+        }
+        event.preventDefault();
+        const from = { x: event.clientX, y: event.clientY, ...position };
+        const area = popupRef.current.parentElement.getBoundingClientRect();
+        const maxLeft = Math.max(area.width - popupRef.current.offsetWidth, 0);
+
+        const move = (moveEvent: MouseEvent) =>
+            setPosition({
+                left: Math.min(Math.max(from.left + moveEvent.clientX - from.x, 0), maxLeft),
+                top: Math.max(from.top + moveEvent.clientY - from.y, 0),
+            });
+        const stop = () => {
+            document.removeEventListener("mousemove", move);
+            document.removeEventListener("mouseup", stop);
+        };
+        document.addEventListener("mousemove", move);
+        document.addEventListener("mouseup", stop);
+    }
+
     function playFromStart() {
         audioRef.current.currentTime = 0;
         showPlayhead();
@@ -90,12 +116,13 @@ export default function PamAudioPlotPopup(props: Props) {
         <div
             className="popup pam-audio-popup pamAudioPlotPopup"
             data-testid="pam-audio-plot-popup"
-            style={{ left: props.left, top: props.top }}
+            ref={popupRef}
+            style={{ left: position.left, top: position.top }}
         >
-            <div className="pamAudioPlotPopupHeader">
+            <div className="pam-audio-popup-header" onMouseDown={startDrag}>
                 <h3>Bot {recording.bot_id} PAM audio</h3>
                 <button
-                    className="pamAudioPlotPopupClose"
+                    className="pam-audio-popup-close"
                     aria-label="close-pam-audio"
                     title="Close (Esc)"
                     onClick={props.onClose}

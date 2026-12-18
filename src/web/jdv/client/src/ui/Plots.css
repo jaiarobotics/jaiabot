@@ -185,23 +185,9 @@
     z-index: 1002;
 }
 
-.pamAudioPlotPopupHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10pt;
-}
-
-.pamAudioPlotPopupHeader h3 {
-    margin: 0;
-}
-
-.pamAudioPlotPopupClose {
-    border: none;
-    background: none;
-    font-size: 1.4em;
-    line-height: 1;
-    cursor: pointer;
+.pamAudioPlotPopup .pam-audio-popup-header {
+    cursor: move;
+    user-select: none;
 }
 
 .pamAudioPlotPopupActions {

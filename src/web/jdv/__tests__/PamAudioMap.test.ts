@@ -1,8 +1,10 @@
 import Map from "ol/Map";
 import View from "ol/View";
+import Overlay from "ol/Overlay";
 import { LineString, Point } from "ol/geom";
 
 import {
+    closePamAudioPopups,
     createPamAudioFeatures,
     pamAudioBandAt,
     pamAudioBandShape,
@@ -80,20 +82,53 @@ describe("PAM audio on the JDV map", () => {
     });
 
     test("popup plays and downloads the recording, and shows the mission as text", () => {
-        const popup = pamAudioPopup(RECORDING);
-        const closed = jest.fn();
-        popup.addEventListener("click", closed);
+        const onClose = jest.fn();
+        const popup = pamAudioPopup(RECORDING, onClose);
 
         const audio = popup.querySelector("audio");
         const link = popup.querySelector("a");
         expect(audio?.getAttribute("src")).toBe(pamAudioDownloadURL([RECORDING.path]));
         expect(link?.getAttribute("href")).toBe(pamAudioDownloadURL([RECORDING.path]));
         expect(popup.textContent).toContain("Mission: Survey <A>");
-        expect(popup.querySelector("A")?.textContent).toBe("Download");
+        expect(link?.textContent).toBe("Download");
 
-        audio?.click();
-        link?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-        expect(closed).not.toHaveBeenCalled();
+        popup.querySelector<HTMLButtonElement>("[aria-label=close-pam-audio]")?.click();
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    test("a marker's popup opens on click and closes with its button, not a click on it", () => {
+        const map = makeMap();
+        const { markers } = createPamAudioFeatures(map, [RECORDING], { "2": TRACK }, [
+            0,
+            Number.MAX_SAFE_INTEGER,
+        ]);
+        // An unrendered map has no pixels
+        map.getPixelFromCoordinate = () => [0, 0];
+        map.getCoordinateFromPixel = () => [0, 0];
+        markers[0].get("onclick")({ coordinate: [0, 0] });
+        const popup = map.getOverlays().item(0).getElement();
+
+        popup.click();
+        expect(map.getOverlays().getLength()).toBe(1);
+
+        popup.querySelector<HTMLButtonElement>("[aria-label=close-pam-audio]")?.click();
+        expect(map.getOverlays().getLength()).toBe(0);
+    });
+
+    test("closes only PAM audio popups", () => {
+        const map = makeMap();
+        const other = document.createElement("div");
+        const pam = pamAudioPopup(RECORDING, jest.fn());
+        map.addOverlay(new Overlay({ element: other }));
+        map.addOverlay(new Overlay({ element: pam }));
+
+        closePamAudioPopups(map);
+        expect(
+            map
+                .getOverlays()
+                .getArray()
+                .map((o) => o.getElement()),
+        ).toEqual([other]);
     });
 
     test("shades each recording's time across the plots", () => {
