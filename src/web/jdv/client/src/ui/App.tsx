@@ -5,6 +5,7 @@ import React from "react";
 import JaiaMap from "./JaiaMap";
 import LogSelector from "./LogSelector";
 import PamAudioSelector from "./PamAudioSelector";
+import { pamAudioPlotBands } from "./PamAudioMap";
 import TimeSlider from "./TimeSlider";
 import { Plots } from "./Plots";
 
@@ -52,6 +53,7 @@ interface State {
     tMin: number | null; // Minimum time for these logs
     tMax: number | null; // Maximum time for these logs
     visibleTimeRange: number[]; // Time range visible on plots and map
+    pamAudioBands: object[];
 
     // Modal busy indicator
     isBusy: boolean;
@@ -76,6 +78,7 @@ export class App extends React.Component<AppProps, State> {
             isSelectingLogs: false,
             isSelectingPamAudio: false,
             chosenLogs: [],
+            pamAudioBands: [],
             chosenLogName: "",
             plots: [],
             layerSwitcherVisible: false,
@@ -151,6 +154,7 @@ export class App extends React.Component<AppProps, State> {
                         delegate={this}
                         visibleTimeRange={this.state.visibleTimeRange}
                         seriesDescriptors={this.seriesDescriptors}
+                        pamAudioBands={this.state.pamAudioBands}
                     />
 
                     <div id="mapPane" className="rounded clipped shadowed margin">
@@ -369,6 +373,15 @@ export class App extends React.Component<AppProps, State> {
         this.setState({ isSelectingLogs: true });
     }
 
+    updatePamAudioBands() {
+        this.setState({
+            pamAudioBands: pamAudioPlotBands(
+                this.map.pamAudioRecordings,
+                this.map.botIdToMapSeries,
+            ),
+        });
+    }
+
     componentDidUpdate(prevProps: AppProps, prevState: State) {
         if (this.state.chosenLogs !== prevState.chosenLogs) {
             if (this.state.chosenLogs.length > 0) {
@@ -378,6 +391,7 @@ export class App extends React.Component<AppProps, State> {
                     .then((recordings) => {
                         if (Array.isArray(recordings)) {
                             this.map.setPamAudioRecordings(recordings);
+                            this.updatePamAudioBands();
                         }
                     })
                     .catch((error) => console.warn("Could not list PAM audio on the hub", error));
@@ -385,6 +399,7 @@ export class App extends React.Component<AppProps, State> {
                 const getMapJob = LogApi.getMapData(this.state.chosenLogs).then(
                     (botIdToMapSeries) => {
                         this.map.setMapDict(botIdToMapSeries);
+                        this.updatePamAudioBands();
                         this.setState({
                             tMin: this.map.tMin,
                             tMax: this.map.tMax,

@@ -4,6 +4,7 @@ import { LineString, Point } from "ol/geom";
 
 import {
     createPamAudioFeatures,
+    pamAudioPlotBands,
     pamAudioPopup,
     recordingTimeRange,
     recordingTrack,
@@ -88,5 +89,22 @@ describe("PAM audio on the JDV map", () => {
         audio?.click();
         link?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
         expect(closed).not.toHaveBeenCalled();
+    });
+
+    test("shades each recording's time on the plots", () => {
+        const [band] = pamAudioPlotBands([RECORDING], { "2": TRACK }) as any[];
+        expect(band.x0).toEqual(new Date(START / 1e3));
+        expect(band.x1).toEqual(new Date(START / 1e3 + 20e3));
+        expect(band).toMatchObject({ xref: "x", yref: "paper", y0: 0, y1: 1, layer: "below" });
+    });
+
+    test("clips a band to the log and skips recordings outside it or for other bots", () => {
+        const late = { ...RECORDING, start_time: "2026-12-15T18:48:46.000Z" };
+        const [band] = pamAudioPlotBands([late], { "2": TRACK }) as any[];
+        expect(band.x1).toEqual(new Date(START / 1e3 + 30e3));
+
+        const after = { ...RECORDING, start_time: "2026-12-15T18:49:26.000Z" };
+        expect(pamAudioPlotBands([after], { "2": TRACK })).toEqual([]);
+        expect(pamAudioPlotBands([RECORDING], { "1": TRACK })).toEqual([]);
     });
 });

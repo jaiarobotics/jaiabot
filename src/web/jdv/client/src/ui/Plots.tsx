@@ -63,6 +63,7 @@ export interface PlotsProps {
     t: number;
     visibleTimeRange: number[];
     seriesDescriptors: SeriesDescriptor[];
+    pamAudioBands: object[];
 }
 
 // Colors used for stat lines — kept as constants so they are consistent
@@ -262,6 +263,7 @@ export function Plots(props: PlotsProps) {
         layout.xaxis = { ...layout.xaxis, ticklabelstandoff: 20 };
 
         layout.height = plots.length * 350 + 1; // in pixels
+        layout.shapes = props.pamAudioBands;
 
         // Preserve current x axis range
         const current_layout_xaxis = plot_div_element.layout?.xaxis;
@@ -304,6 +306,13 @@ export function Plots(props: PlotsProps) {
     };
 
     useEffect(createPlots, [props.chosenLogs, props.plots]);
+
+    useEffect(() => {
+        const plot_div_element = document.getElementById("plot") as PlotlyHTMLElement;
+        if (props.plots.length > 0 && plot_div_element.layout) {
+            Plotly.relayout(plot_div_element, { shapes: props.pamAudioBands });
+        }
+    }, [props.pamAudioBands]);
 
     // When the user toggles showMean or showStd, update trace visibility without
     // re-rendering the whole plot.

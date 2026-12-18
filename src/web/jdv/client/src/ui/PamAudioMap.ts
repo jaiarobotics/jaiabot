@@ -62,6 +62,46 @@ function line(parent: HTMLElement, text: string) {
 }
 
 /**
+ * Plotly shapes shading the times recordings were made, clipped to each bot's track in the log
+ *
+ * @param {PamAudioRecording[]} recordings Recordings on the hub
+ * @param {{ [botId: string]: number[][] }} tracks Each bot's track, [utime, lat, lon, ...]
+ * @returns {object[]} Rectangles spanning the height of the plots
+ */
+export function pamAudioPlotBands(
+    recordings: PamAudioRecording[],
+    tracks: { [botId: string]: number[][] },
+): object[] {
+    const bands: object[] = [];
+    for (const recording of recordings) {
+        const track = tracks[String(recording.bot_id)];
+        const range = recordingTimeRange(recording);
+        if (!track?.length || range === null) {
+            continue;
+        }
+        const start = Math.max(range[0], track[0][0]);
+        const end = Math.min(range[1], track[track.length - 1][0]);
+        if (start > end) {
+            continue;
+        }
+        bands.push({
+            type: "rect",
+            xref: "x",
+            yref: "paper",
+            x0: new Date(start / 1e3),
+            x1: new Date(end / 1e3),
+            y0: 0,
+            y1: 1,
+            fillcolor: PAM_AUDIO_COLOR,
+            opacity: 0.15,
+            line: { width: 0 },
+            layer: "below",
+        });
+    }
+    return bands;
+}
+
+/**
  * A popup to play or download a recording
  *
  * @param {PamAudioRecording} recording A recording on the hub
