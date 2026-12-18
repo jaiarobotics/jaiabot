@@ -45,22 +45,24 @@ describe("PAM audio on the JDV map", () => {
     });
 
     test("draws the recording's track and a marker where it starts", () => {
-        const features = createPamAudioFeatures(makeMap(), [RECORDING], { "2": TRACK }, [
+        const { lines, markers } = createPamAudioFeatures(makeMap(), [RECORDING], { "2": TRACK }, [
             0,
             Number.MAX_SAFE_INTEGER,
         ]);
 
-        expect(features).toHaveLength(2);
-        expect(features[0].getGeometry()).toBeInstanceOf(LineString);
-        expect(features[1].getGeometry()).toBeInstanceOf(Point);
-        expect(features[1].get("onclick")).toBeDefined();
+        expect(lines).toHaveLength(1);
+        expect(lines[0].getGeometry()).toBeInstanceOf(LineString);
+        expect(markers).toHaveLength(1);
+        expect(markers[0].getGeometry()).toBeInstanceOf(Point);
+        expect(markers[0].get("onclick")).toBeDefined();
     });
 
     test("leaves out recordings of other bots, other times or outside the time range", () => {
         const map = makeMap();
         const all = [0, Number.MAX_SAFE_INTEGER];
 
-        expect(createPamAudioFeatures(map, [RECORDING], { "3": TRACK }, all)).toHaveLength(0);
+        const none: ReturnType<typeof createPamAudioFeatures> = { lines: [], markers: [] };
+        expect(createPamAudioFeatures(map, [RECORDING], { "3": TRACK }, all)).toEqual(none);
         expect(
             createPamAudioFeatures(
                 map,
@@ -68,10 +70,10 @@ describe("PAM audio on the JDV map", () => {
                 { "2": TRACK },
                 all,
             ),
-        ).toHaveLength(0);
-        expect(
-            createPamAudioFeatures(map, [RECORDING], { "2": TRACK }, [0, START - 1]),
-        ).toHaveLength(0);
+        ).toEqual(none);
+        expect(createPamAudioFeatures(map, [RECORDING], { "2": TRACK }, [0, START - 1])).toEqual(
+            none,
+        );
     });
 
     test("popup plays and downloads the recording, and shows the mission as text", () => {

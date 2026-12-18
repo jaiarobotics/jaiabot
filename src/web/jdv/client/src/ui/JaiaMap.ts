@@ -155,6 +155,12 @@ export default class JaiaMap {
         zIndex: 12,
     });
 
+    // Under the mission plan and task markers, so the waypoints stay visible
+    pamAudioTrackLayer: VectorLayer<VectorSource<Feature<Geometry>>> = new VectorLayer({
+        source: new VectorSource(),
+        zIndex: 10.5,
+    });
+
     pamAudioRecordings: PamAudioRecording[] = [];
 
     botPathVectorSource = new VectorSource();
@@ -204,17 +210,14 @@ export default class JaiaMap {
             ],
         });
 
-        // Dispatch click events to the feature, if it has an "onclick" property set
+        // Dispatch click events to the topmost feature with an "onclick" property, preferring one
+        // directly under the pointer over one nearby
         this.map.on("click", (e) => {
-            this.map.forEachFeatureAtPixel(
-                e.pixel,
-                function (feature, layer) {
-                    feature.get("onclick")?.(e);
-                },
-                {
-                    hitTolerance: 20,
-                },
-            );
+            const onclickAt = (hitTolerance: number) =>
+                this.map.forEachFeatureAtPixel(e.pixel, (feature) => feature.get("onclick"), {
+                    hitTolerance,
+                });
+            (onclickAt(0) ?? onclickAt(20))?.(e);
         });
 
         // Change cursor to hand pointer, when hovering over a feature with an onclick property
@@ -331,8 +334,16 @@ export default class JaiaMap {
             properties: {
                 title: "Task Data",
             },
-            layers: [this.divePacketLayer, this.driftPacketLayer, this.pamAudioLayer],
+            layers: [
+                this.divePacketLayer,
+                this.driftPacketLayer,
+                this.pamAudioTrackLayer,
+                this.pamAudioLayer,
+            ],
         });
+        this.pamAudioLayer.on("change:visible", () =>
+            this.pamAudioTrackLayer.setVisible(this.pamAudioLayer.getVisible()),
+        );
 
         return taskPacketLayerGroup;
     }
@@ -389,16 +400,16 @@ export default class JaiaMap {
     }
 
     updatePamAudio() {
-        const source = this.pamAudioLayer.getSource();
-        source.clear();
-        source.addFeatures(
-            createPamAudioFeatures(
-                this.map,
-                this.pamAudioRecordings,
-                this.botIdToMapSeries,
-                this.timeRange ?? [0, Number.MAX_SAFE_INTEGER],
-            ),
+        const { lines, markers } = createPamAudioFeatures(
+            this.map,
+            this.pamAudioRecordings,
+            this.botIdToMapSeries,
+            this.timeRange ?? [0, Number.MAX_SAFE_INTEGER],
         );
+        this.pamAudioTrackLayer.getSource().clear();
+        this.pamAudioTrackLayer.getSource().addFeatures(lines);
+        this.pamAudioLayer.getSource().clear();
+        this.pamAudioLayer.getSource().addFeatures(markers);
     }
 
     /**

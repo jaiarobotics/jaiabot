@@ -146,16 +146,17 @@ export function pamAudioPopup(recording: PamAudioRecording): HTMLDivElement {
  * @param {PamAudioRecording[]} recordings Recordings on the hub
  * @param {{ [botId: string]: number[][] }} tracks Each bot's track from the open logs
  * @param {number[]} timeRange Only recordings overlapping this range, in microseconds
- * @returns {Feature[]} Features for the PAM audio layer
+ * @returns {{ lines: Feature[]; markers: Feature[] }} Lines along the tracks, and a marker where each recording starts
  */
 export function createPamAudioFeatures(
     map: Map,
     recordings: PamAudioRecording[],
     tracks: { [botId: string]: number[][] },
     timeRange: number[],
-): Feature[] {
+): { lines: Feature[]; markers: Feature[] } {
     const projection = map.getView().getProjection();
-    const features: Feature[] = [];
+    const lines: Feature[] = [];
+    const markers: Feature[] = [];
 
     for (const recording of recordings) {
         const track = tracks[String(recording.bot_id)];
@@ -171,13 +172,13 @@ export function createPamAudioFeatures(
         if (points.length > 1) {
             const trackFeature = new Feature({ geometry: new LineString(points) });
             trackFeature.setStyle(trackStyle);
-            features.push(trackFeature);
+            lines.push(trackFeature);
         }
 
         const marker = new Feature({ geometry: new Point(points[0]), name: recording.path });
         marker.setStyle(markerStyle);
         Popup.addPopup(map, marker, pamAudioPopup(recording));
-        features.push(marker);
+        markers.push(marker);
     }
-    return features;
+    return { lines, markers };
 }

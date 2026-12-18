@@ -141,6 +141,8 @@ export function Plots(props: PlotsProps) {
     // Toggles for mean and std. dev. overlay lines
     const [showMean, setShowMean] = React.useState(false);
     const [showStd, setShowStd] = React.useState(false);
+    const [showPamAudio, setShowPamAudio] = React.useState(true);
+    const pamAudioShapes = showPamAudio ? props.pamAudioBands : [];
 
     function deletePlotClicked(plotIndex: number) {
         let { plots } = props;
@@ -263,7 +265,7 @@ export function Plots(props: PlotsProps) {
         layout.xaxis = { ...layout.xaxis, ticklabelstandoff: 20 };
 
         layout.height = plots.length * 350 + 1; // in pixels
-        layout.shapes = props.pamAudioBands;
+        layout.shapes = pamAudioShapes;
 
         // Preserve current x axis range
         const current_layout_xaxis = plot_div_element.layout?.xaxis;
@@ -310,9 +312,9 @@ export function Plots(props: PlotsProps) {
     useEffect(() => {
         const plot_div_element = document.getElementById("plot") as PlotlyHTMLElement;
         if (props.plots.length > 0 && plot_div_element.layout) {
-            Plotly.relayout(plot_div_element, { shapes: props.pamAudioBands });
+            Plotly.relayout(plot_div_element, { shapes: pamAudioShapes });
         }
-    }, [props.pamAudioBands]);
+    }, [props.pamAudioBands, showPamAudio]);
 
     // When the user toggles showMean or showStd, update trace visibility without
     // re-rendering the whole plot.
@@ -647,6 +649,21 @@ export function Plots(props: PlotsProps) {
                     <span className="statToggleSwatch statToggleSwatch--std" />
                     ±1 σ
                 </label>
+                {props.pamAudioBands.length > 0 && (
+                    <label
+                        className="statToggleLabel"
+                        title="Show or hide the times PAM audio was recorded"
+                    >
+                        <input
+                            type="checkbox"
+                            aria-label="show-pam-audio"
+                            checked={showPamAudio}
+                            onChange={(e) => setShowPamAudio(e.target.checked)}
+                        />
+                        <span className="statToggleSwatch statToggleSwatch--pamAudio" />
+                        PAM Audio
+                    </label>
+                )}
             </div>
         );
     } else {
@@ -708,6 +725,15 @@ export function Plots(props: PlotsProps) {
                     values of the mean (in <span className="textMeanColor">red</span>) and standard
                     deviation (in <span className="textStdColor">orange</span>).
                 </p>
+                {props.pamAudioBands.length > 0 && (
+                    <>
+                        <h3>PAM Audio</h3>
+                        <p>
+                            Purple shading marks the times a bot was recording PAM audio. Use the{" "}
+                            <strong>PAM Audio</strong> checkbox in the toolbar to show or hide it.
+                        </p>
+                    </>
+                )}
                 <h3>Plot Downsampling</h3>
                 <p>
                     The displayed plot data is recursively downsampled to improve performance when

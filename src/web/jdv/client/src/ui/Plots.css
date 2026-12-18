@@ -151,6 +151,11 @@
     background-color: orange;
 }
 
+.statToggleSwatch--pamAudio {
+    background-color: rgba(106, 27, 154, 0.35);
+    border-radius: 2px;
+}
+
 /* Inline colour references in descriptive text */
 .textMeanColor {
     color: red;
