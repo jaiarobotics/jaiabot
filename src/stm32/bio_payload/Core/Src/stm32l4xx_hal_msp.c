@@ -121,7 +121,6 @@ void HAL_ADC_MspInit(ADC_HandleTypeDef* hadc)
     PC2     ------> ADC1_IN3
     PC3     ------> ADC1_IN4
     PA4     ------> ADC1_IN9
-    PA7     ------> ADC1_IN12
     PC4     ------> ADC1_IN13
     */
     GPIO_InitStruct.Pin = THERMISTOR_Pin|GPIO_PIN_2|GPIO_PIN_3|AN_NTC_DO_Pin;
@@ -129,7 +128,7 @@ void HAL_ADC_MspInit(ADC_HandleTypeDef* hadc)
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
-    GPIO_InitStruct.Pin = AN_NTC_PH_Pin|GPIO_PIN_7;
+    GPIO_InitStruct.Pin = AN_NTC_PH_Pin;
     GPIO_InitStruct.Mode = GPIO_MODE_ANALOG_ADC_CONTROL;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
@@ -184,12 +183,11 @@ void HAL_ADC_MspDeInit(ADC_HandleTypeDef* hadc)
     PC2     ------> ADC1_IN3
     PC3     ------> ADC1_IN4
     PA4     ------> ADC1_IN9
-    PA7     ------> ADC1_IN12
     PC4     ------> ADC1_IN13
     */
     HAL_GPIO_DeInit(GPIOC, THERMISTOR_Pin|GPIO_PIN_2|GPIO_PIN_3|AN_NTC_DO_Pin);
 
-    HAL_GPIO_DeInit(GPIOA, AN_NTC_PH_Pin|GPIO_PIN_7);
+    HAL_GPIO_DeInit(GPIOA, AN_NTC_PH_Pin);
 
     /* ADC1 DMA DeInit */
     HAL_DMA_DeInit(hadc->DMA_Handle);
@@ -624,9 +622,9 @@ void HAL_SPI_MspInit(SPI_HandleTypeDef* hspi)
     /**SPI1 GPIO Configuration
     PA1     ------> SPI1_SCK
     PA6     ------> SPI1_MISO
-    PA12     ------> SPI1_MOSI
+    PA7     ------> SPI1_MOSI
     */
-    GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_6|GPIO_PIN_12;
+    GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_6|GPIO_PIN_7;
     GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
@@ -660,9 +658,9 @@ void HAL_SPI_MspDeInit(SPI_HandleTypeDef* hspi)
     /**SPI1 GPIO Configuration
     PA1     ------> SPI1_SCK
     PA6     ------> SPI1_MISO
-    PA12     ------> SPI1_MOSI
+    PA7     ------> SPI1_MOSI
     */
-    HAL_GPIO_DeInit(GPIOA, GPIO_PIN_1|GPIO_PIN_6|GPIO_PIN_12);
+    HAL_GPIO_DeInit(GPIOA, GPIO_PIN_1|GPIO_PIN_6|GPIO_PIN_7);
 
     /* USER CODE BEGIN SPI1_MspDeInit 1 */
 
