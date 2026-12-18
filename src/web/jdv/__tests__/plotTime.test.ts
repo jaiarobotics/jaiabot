@@ -1,0 +1,23 @@
+import { plotTimeAt } from "../client/src/tools/plotTime";
+
+const T0 = Date.parse("2026-12-15T18:48:00.000Z");
+const T1 = Date.parse("2026-12-15T18:50:00.000Z");
+const AREA = { left: 100, width: 400 };
+
+describe("plotTimeAt", () => {
+    test("finds the time across a date axis", () => {
+        const range = ["2026-12-15T18:48:00.000Z", "2026-12-15T18:50:00.000Z"];
+        expect(plotTimeAt(AREA, 100, range)).toBe(T0 * 1e3);
+        expect(plotTimeAt(AREA, 300, range)).toBe((T0 + 60e3) * 1e3);
+        expect(plotTimeAt(AREA, 500, range)).toBe(T1 * 1e3);
+    });
+
+    test("takes a range in milliseconds", () => {
+        expect(plotTimeAt(AREA, 200, [T0, T1])).toBe((T0 + 30e3) * 1e3);
+    });
+
+    test("gives nothing for an unreadable range or an empty plot area", () => {
+        expect(plotTimeAt(AREA, 200, ["not a date", "2026-12-15T18:50:00.000Z"])).toBeNull();
+        expect(plotTimeAt({ left: 100, width: 0 }, 100, [T0, T1])).toBeNull();
+    });
+});

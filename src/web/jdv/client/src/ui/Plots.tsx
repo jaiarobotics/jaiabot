@@ -25,6 +25,7 @@ const Plotly = require("plotly.js-dist");
 import { downloadCSV } from "../tools/DownloadCSV";
 import { bisect } from "../tools/bisect";
 import { ISODateToMicros, microsToDate } from "../tools/date";
+import { plotTimeAt } from "../tools/plotTime";
 import {
     Plot,
     Plot_calculate_yminmax_indices,
@@ -164,6 +165,43 @@ export function Plots(props: PlotsProps) {
     clickablePamAudioBands.current = showPamAudio ? props.pamAudioBands : [];
 
     useEffect(() => setOpenPamAudio(null), [props.pamAudioBands, showPamAudio]);
+
+    // Plotly only reports clicks near data, but follows each click that isn't a drag with a
+    // DOM click on the subplot's plot area, so a band opens wherever it is clicked
+    useEffect(() => {
+        const plot_div_element = document.getElementById("plot") as PlotlyHTMLElement;
+
+        const onClick = (event: MouseEvent) => {
+            const target = event.target as Element;
+            const xRange = plot_div_element.layout?.xaxis?.range;
+            if (!target.classList?.contains("nsewdrag") || !xRange) {
+                return;
+            }
+            const t = plotTimeAt(target.getBoundingClientRect(), event.clientX, xRange);
+            const band = t === null ? undefined : pamAudioBandAt(clickablePamAudioBands.current, t);
+            if (!band) {
+                setOpenPamAudio(null);
+                return;
+            }
+
+            props.delegate.setTime(t);
+            const area = plot_div_element.parentElement.getBoundingClientRect();
+            const x = event.clientX - area.left;
+            setOpenPamAudio({
+                recording: band.recording,
+                t,
+                // Beside the click, on whichever side has room
+                left:
+                    x + PAM_AUDIO_POPUP_WIDTH + 20 > area.width
+                        ? x - PAM_AUDIO_POPUP_WIDTH - 20
+                        : x + 20,
+                top: event.clientY - area.top,
+            });
+        };
+
+        plot_div_element.addEventListener("click", onClick);
+        return () => plot_div_element.removeEventListener("click", onClick);
+    }, []);
 
     // Updated without re-rendering, as it moves several times a second while audio plays
     function showPamAudioPlayhead(t: number | null) {
@@ -318,26 +356,7 @@ export function Plots(props: PlotsProps) {
             });
 
             plot_div_element.on("plotly_click", function (data) {
-                const t = pointUtime(data.points[0]);
-                props.delegate.setTime(t);
-
-                const band = pamAudioBandAt(clickablePamAudioBands.current, t);
-                const area = plot_div_element.parentElement.getBoundingClientRect();
-                const x = data.event.clientX - area.left;
-                setOpenPamAudio(
-                    band
-                        ? {
-                              recording: band.recording,
-                              t,
-                              // Beside the click, on whichever side has room
-                              left:
-                                  x + PAM_AUDIO_POPUP_WIDTH + 20 > area.width
-                                      ? x - PAM_AUDIO_POPUP_WIDTH - 20
-                                      : x + 20,
-                              top: data.event.clientY - area.top,
-                          }
-                        : null,
-                );
+                props.delegate.setTime(pointUtime(data.points[0]));
             });
 
             // Zooming into plots
