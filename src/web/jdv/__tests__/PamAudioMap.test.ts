@@ -82,21 +82,19 @@ describe("PAM audio on the JDV map", () => {
     });
 
     test("popup plays and downloads the recording, and shows the mission as text", () => {
-        const onClose = jest.fn();
-        const popup = pamAudioPopup(RECORDING, onClose);
+        const popup = pamAudioPopup(RECORDING);
 
         const audio = popup.querySelector("audio");
         const link = popup.querySelector("a");
         expect(audio?.getAttribute("src")).toBe(pamAudioDownloadURL([RECORDING.path]));
         expect(link?.getAttribute("href")).toBe(pamAudioDownloadURL([RECORDING.path]));
+        expect(link?.parentElement?.classList).toContain("pam-audio-popup-actions");
         expect(popup.textContent).toContain("Mission: Survey <A>");
         expect(link?.textContent).toBe("Download");
-
-        popup.querySelector<HTMLButtonElement>("[aria-label=close-pam-audio]")?.click();
-        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(popup.querySelector("button")).toBeNull();
     });
 
-    test("a marker's popup opens on click and closes with its button, not a click on it", () => {
+    test("a marker's popup closes when clicked, but not when its player or link is", () => {
         const map = makeMap();
         const { markers } = createPamAudioFeatures(map, [RECORDING], { "2": TRACK }, [
             0,
@@ -108,17 +106,20 @@ describe("PAM audio on the JDV map", () => {
         markers[0].get("onclick")({ coordinate: [0, 0] });
         const popup = map.getOverlays().item(0).getElement();
 
-        popup.click();
+        popup.querySelector("audio")?.click();
+        popup
+            .querySelector("a")
+            ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
         expect(map.getOverlays().getLength()).toBe(1);
 
-        popup.querySelector<HTMLButtonElement>("[aria-label=close-pam-audio]")?.click();
+        popup.click();
         expect(map.getOverlays().getLength()).toBe(0);
     });
 
     test("closes only PAM audio popups", () => {
         const map = makeMap();
         const other = document.createElement("div");
-        const pam = pamAudioPopup(RECORDING, jest.fn());
+        const pam = pamAudioPopup(RECORDING);
         map.addOverlay(new Overlay({ element: other }));
         map.addOverlay(new Overlay({ element: pam }));
 

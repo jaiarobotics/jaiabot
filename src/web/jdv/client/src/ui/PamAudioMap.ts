@@ -150,25 +150,15 @@ export function pamAudioBandAt(bands: PamAudioBand[], t: number): PamAudioBand |
  * A popup to play or download a recording
  *
  * @param {PamAudioRecording} recording A recording on the hub
- * @param {() => void} onClose Called when its close button is clicked
  * @returns {HTMLDivElement} The popup
  */
-export function pamAudioPopup(recording: PamAudioRecording, onClose: () => void): HTMLDivElement {
+export function pamAudioPopup(recording: PamAudioRecording): HTMLDivElement {
     const popup = document.createElement("div");
     popup.classList.add("popup", "pam-audio-popup");
 
-    const header = document.createElement("div");
-    header.classList.add("pam-audio-popup-header");
     const title = document.createElement("h3");
     title.textContent = `Bot ${recording.bot_id} PAM audio`;
-    const close = document.createElement("button");
-    close.classList.add("pam-audio-popup-close");
-    close.setAttribute("aria-label", "close-pam-audio");
-    close.title = "Close (Esc)";
-    close.textContent = "×";
-    close.addEventListener("click", onClose);
-    header.append(title, close);
-    popup.appendChild(header);
+    popup.appendChild(title);
     line(popup, `Start: ${new Date(recording.start_time ?? 0).toLocaleString()}`);
     line(popup, `Length: ${formatLength(recording.duration)}`);
     if (recording.mission_name) {
@@ -186,7 +176,15 @@ export function pamAudioPopup(recording: PamAudioRecording, onClose: () => void)
     download.textContent = "Download";
     download.setAttribute("download", "");
 
-    popup.append(audio, download);
+    const actions = document.createElement("div");
+    actions.classList.add("pam-audio-popup-actions");
+    actions.appendChild(download);
+
+    for (const element of [audio, download]) {
+        // A click elsewhere in the popup closes it
+        element.addEventListener("click", (event) => event.stopPropagation());
+    }
+    popup.append(audio, actions);
     return popup;
 }
 
@@ -194,12 +192,10 @@ export function pamAudioPopup(recording: PamAudioRecording, onClose: () => void)
  * Close the PAM audio popups on the map
  *
  * @param {Map} map The map
- * @param {HTMLElement} [popup] Only this popup
  */
-export function closePamAudioPopups(map: Map, popup?: HTMLElement) {
+export function closePamAudioPopups(map: Map) {
     for (const overlay of [...map.getOverlays().getArray()]) {
-        const element = overlay.getElement();
-        if (popup ? element === popup : element?.classList.contains("pam-audio-popup")) {
+        if (overlay.getElement()?.classList.contains("pam-audio-popup")) {
             map.removeOverlay(overlay);
         }
     }
@@ -243,10 +239,7 @@ export function createPamAudioFeatures(
 
         const marker = new Feature({ geometry: new Point(points[0]), name: recording.path });
         marker.setStyle(markerStyle);
-        const popup = pamAudioPopup(recording, () => closePamAudioPopups(map, popup));
-        Popup.addPopup(map, marker, popup);
-        // Closed by its button or Escape, so its player can be clicked
-        popup.onclick = null;
+        Popup.addPopup(map, marker, pamAudioPopup(recording));
         markers.push(marker);
     }
     return { lines, markers };

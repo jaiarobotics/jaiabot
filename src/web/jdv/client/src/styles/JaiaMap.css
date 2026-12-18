@@ -38,6 +38,16 @@
     cursor: pointer;
 }
 
+.pam-audio-popup-actions {
+    display: flex;
+    align-items: center;
+    gap: 10pt;
+}
+
+.pam-audio-popup-actions a {
+    margin-left: auto;
+}
+
 .pam-audio-popup audio {
     display: block;
     width: 260px;

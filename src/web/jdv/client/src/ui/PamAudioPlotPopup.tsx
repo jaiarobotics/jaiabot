@@ -134,7 +134,7 @@ export default function PamAudioPlotPopup(props: Props) {
             <p>Length: {formatLength(recording.duration)}</p>
             {recording.mission_name && <p>Mission: {recording.mission_name}</p>}
             <audio ref={audioRef} controls preload="none" src={url} />
-            <div className="pamAudioPlotPopupActions">
+            <div className="pam-audio-popup-actions">
                 <button onClick={playFromStart}>Play from start</button>
                 <a href={url} download>
                     Download
