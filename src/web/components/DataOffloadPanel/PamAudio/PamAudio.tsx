@@ -131,7 +131,7 @@ export default function PamAudio() {
                     );
                     list(botID);
                 } else if (latest?.state === PamAudioTransfer_State.FAILED) {
-                    error(`Copying PAM audio from Bot ${botID} failed: ${latest.error}`);
+                    error(latest.error || `Copying PAM audio from Bot ${botID} failed`);
                     list(botID);
                 }
             } catch (e) {

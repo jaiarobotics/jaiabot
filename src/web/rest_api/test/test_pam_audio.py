@@ -158,8 +158,28 @@ class PamAudioTest(unittest.TestCase):
 
         status = transfers.status(BOT_ID)
         self.assertEqual(status.state, PamAudioTransfer.FAILED)
-        self.assertTrue(status.error)
+        self.assertEqual(status.error, pam_audio.copy_failure_message(BOT_ID, 23))
         self.assertFalse(os.path.exists(os.path.join(self.bot_dir, 'archive')))
+
+    def test_copy_failures_are_explained_for_the_operator(self):
+        self.assertIn('Lost the connection to Bot 2', pam_audio.copy_failure_message(2, 12))
+        self.assertIn('Lost the connection to Bot 2', pam_audio.copy_failure_message(2, 255))
+        self.assertIn('no longer on Bot 2', pam_audio.copy_failure_message(2, 24))
+        self.assertIn('free disk space', pam_audio.copy_failure_message(2, 11))
+        for code in (11, 12, 23, 24, 30, 255):
+            self.assertIn('Nothing was moved off the bot', pam_audio.copy_failure_message(2, code))
+
+    def test_recordings_left_on_the_bot_if_it_cannot_archive_them_are_explained(self):
+        self.record('a')
+        transfers = pam_audio.Transfers(self.bot_dir, self.hub_dir)
+        open(os.path.join(self.bot_dir, 'archive'), 'w').close()
+        transfers.start(self.link, BOT_ID, ['a.wav'])
+        transfers.wait(30)
+
+        status = transfers.status(BOT_ID)
+        self.assertEqual(status.state, PamAudioTransfer.FAILED)
+        self.assertIn('are on the hub', status.error)
+        self.assertTrue(os.path.exists(os.path.join(pam_audio.hub_dir(BOT_ID, self.hub_dir), 'a.wav')))
 
     def test_file_names_must_be_plain_wav_names(self):
         transfers = pam_audio.Transfers(self.bot_dir, self.hub_dir)

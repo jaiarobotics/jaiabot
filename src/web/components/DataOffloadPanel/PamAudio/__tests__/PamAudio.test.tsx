@@ -16,6 +16,7 @@ jest.mock("../../../../utils/jaia-rest-api", () => ({
 }));
 
 import { jaia_rest_api } from "../../../../utils/jaia-rest-api";
+import { getNotifications } from "../../../../utils/notifications";
 
 const mockRequest = jaia_rest_api.request as jest.Mock;
 
@@ -147,6 +148,41 @@ describe("PamAudio", () => {
             }),
         );
         await waitFor(() => expect(screen.queryByText(/Copying/)).not.toBeInTheDocument());
+        jest.useRealTimers();
+    });
+
+    test("shows why a copy failed, as the hub explains it", async () => {
+        jest.useFakeTimers();
+        const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+        addBot(2, BotType.PAM);
+        const reason =
+            "Lost the connection to Bot 2 during the copy. Nothing was moved off the bot; try again.";
+        const transfer = {
+            bot_id: 2,
+            audio_file: [RECORDINGS[0].audio_file],
+            state: PamAudioTransfer_State.IN_PROGRESS,
+            percentage: 22,
+        };
+        mockRequest
+            .mockResolvedValueOnce({ pam_audio: { recordings: RECORDINGS } })
+            .mockResolvedValueOnce({ pam_audio: { recordings: [], transfer } })
+            .mockResolvedValueOnce({
+                pam_audio: {
+                    recordings: [],
+                    transfer: { ...transfer, state: PamAudioTransfer_State.FAILED, error: reason },
+                },
+            })
+            .mockResolvedValue({ pam_audio: { recordings: RECORDINGS } });
+
+        render(<PamAudio />);
+        await user.click(await screen.findByLabelText(`choose-${RECORDINGS[0].audio_file}`));
+        await user.click(screen.getByRole("button", { name: "copy-pam-audio" }));
+        expect(await screen.findByText(/Copying 1 recording\(s\): 22%/)).toBeInTheDocument();
+        await act(async () => {
+            jest.advanceTimersByTime(TRANSFER_POLL_MS);
+        });
+
+        await waitFor(() => expect(getNotifications().map((n) => n.message)).toContain(reason));
         jest.useRealTimers();
     });
 });

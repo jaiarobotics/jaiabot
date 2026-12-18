@@ -55,6 +55,26 @@ class BotUnreachable(Exception):
     pass
 
 
+class CopyFailed(Exception):
+    """A copy that failed, with a message for the operator."""
+
+
+# rsync exit codes
+RSYNC_FILE_IO_ERROR = 11
+RSYNC_PARTIAL_TRANSFER = (23, 24)
+
+
+def copy_failure_message(bot_id: int, rsync_exit_code: int) -> str:
+    if rsync_exit_code in RSYNC_PARTIAL_TRANSFER:
+        return (f'Some of the chosen recordings are no longer on Bot {bot_id}. '
+                'Nothing was moved off the bot; refresh the list and try again.')
+    if rsync_exit_code == RSYNC_FILE_IO_ERROR:
+        return (f'The hub could not save the recordings from Bot {bot_id}; check its free disk space. '
+                'Nothing was moved off the bot.')
+    return (f'Lost the connection to Bot {bot_id} during the copy. '
+            'Nothing was moved off the bot; try again.')
+
+
 class TransferInProgress(Exception):
     pass
 
@@ -201,12 +221,20 @@ class Transfers:
         try:
             self._copy(link, transfer)
             self._name_missions(transfer, mission_name)
-            self._archive(link, list(transfer.audio_file))
+            try:
+                self._archive(link, list(transfer.audio_file))
+            except BotUnreachable as e:
+                l.warning(f'Archiving PAM audio on bot {transfer.bot_id} failed: {e}')
+                raise CopyFailed(f'The recordings are on the hub, but Bot {transfer.bot_id} could not '
+                                 'move them to its archive, so they will stay on the bot.')
             self._set(transfer, state=PamAudioTransfer.SUCCEEDED, percentage=100)
             l.info(f'Copied {len(transfer.audio_file)} PAM audio file(s) from bot {transfer.bot_id} to the hub')
+        except CopyFailed as e:
+            self._set(transfer, state=PamAudioTransfer.FAILED, error=str(e))
         except Exception as e:
             l.warning(f'Copying PAM audio from bot {transfer.bot_id} failed: {e}')
-            self._set(transfer, state=PamAudioTransfer.FAILED, error=str(e))
+            self._set(transfer, state=PamAudioTransfer.FAILED,
+                      error=f'Copying the recordings from Bot {transfer.bot_id} failed: {e}')
 
     def _copy(self, link: BotLink, transfer: PamAudioTransfer):
         destination = hub_dir(transfer.bot_id, self.hub_audio_dir)
@@ -236,7 +264,10 @@ class Transfers:
                 elif line.strip():
                     messages.append(line.decode(errors='replace').strip())
         if process.wait() != 0:
-            raise BotUnreachable(messages[-1] if messages else f'rsync exit code {process.returncode}')
+            detail = messages[-1] if messages else ''
+            l.warning(f'Copying PAM audio from bot {transfer.bot_id} failed: rsync exit code '
+                      f'{process.returncode} {detail}')
+            raise CopyFailed(copy_failure_message(transfer.bot_id, process.returncode))
 
     def _name_missions(self, transfer: PamAudioTransfer, mission_name):
         """Adds the mission's name to the hub's copy of each recording's details, for JDV."""
