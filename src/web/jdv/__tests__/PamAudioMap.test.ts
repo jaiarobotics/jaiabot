@@ -1,0 +1,92 @@
+import Map from "ol/Map";
+import View from "ol/View";
+import { LineString, Point } from "ol/geom";
+
+import {
+    createPamAudioFeatures,
+    pamAudioPopup,
+    recordingTimeRange,
+    recordingTrack,
+} from "../client/src/ui/PamAudioMap";
+import { pamAudioDownloadURL } from "../client/src/ui/PamAudioSelector";
+
+const START = Date.parse("2026-12-15T18:48:26.000Z") * 1000;
+
+const RECORDING = {
+    path: "bot2/bot2_fleet1_20261215T184826Z.wav",
+    bot_id: 2,
+    start_time: "2026-12-15T18:48:26.000Z",
+    duration: 20,
+    size: 1250044,
+    mission_name: "Survey <A>",
+};
+
+// [utime, lat, lon] each 10 s, from 10 s before the recording to 30 s after it starts
+const LATS = [41.66, 41.661, 41.662, 41.663, 41.664];
+const TRACK = [-10, 0, 10, 20, 30].map((s, i) => [START + s * 1e6, LATS[i], -71.27]);
+
+function makeMap() {
+    return new Map({ view: new View({ center: [0, 0], zoom: 2 }) });
+}
+
+describe("PAM audio on the JDV map", () => {
+    test("a recording covers its start plus its length", () => {
+        expect(recordingTimeRange(RECORDING)).toEqual([START, START + 20e6]);
+        expect(recordingTimeRange({ ...RECORDING, start_time: undefined })).toBeNull();
+    });
+
+    test("takes the track points made while recording", () => {
+        expect(recordingTrack(TRACK, RECORDING)).toEqual([
+            [-71.27, 41.661],
+            [-71.27, 41.662],
+            [-71.27, 41.663],
+        ]);
+    });
+
+    test("draws the recording's track and a marker where it starts", () => {
+        const features = createPamAudioFeatures(makeMap(), [RECORDING], { "2": TRACK }, [
+            0,
+            Number.MAX_SAFE_INTEGER,
+        ]);
+
+        expect(features).toHaveLength(2);
+        expect(features[0].getGeometry()).toBeInstanceOf(LineString);
+        expect(features[1].getGeometry()).toBeInstanceOf(Point);
+        expect(features[1].get("onclick")).toBeDefined();
+    });
+
+    test("leaves out recordings of other bots, other times or outside the time range", () => {
+        const map = makeMap();
+        const all = [0, Number.MAX_SAFE_INTEGER];
+
+        expect(createPamAudioFeatures(map, [RECORDING], { "3": TRACK }, all)).toHaveLength(0);
+        expect(
+            createPamAudioFeatures(
+                map,
+                [{ ...RECORDING, start_time: "2026-12-16T00:00:00.000Z" }],
+                { "2": TRACK },
+                all,
+            ),
+        ).toHaveLength(0);
+        expect(
+            createPamAudioFeatures(map, [RECORDING], { "2": TRACK }, [0, START - 1]),
+        ).toHaveLength(0);
+    });
+
+    test("popup plays and downloads the recording, and shows the mission as text", () => {
+        const popup = pamAudioPopup(RECORDING);
+        const closed = jest.fn();
+        popup.addEventListener("click", closed);
+
+        const audio = popup.querySelector("audio");
+        const link = popup.querySelector("a");
+        expect(audio?.getAttribute("src")).toBe(pamAudioDownloadURL([RECORDING.path]));
+        expect(link?.getAttribute("href")).toBe(pamAudioDownloadURL([RECORDING.path]));
+        expect(popup.textContent).toContain("Mission: Survey <A>");
+        expect(popup.querySelector("A")?.textContent).toBe("Download");
+
+        audio?.click();
+        link?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+        expect(closed).not.toHaveBeenCalled();
+    });
+});

@@ -18,3 +18,9 @@
     margin: 1px;
     will-change: contents, width;
 }
+
+.pam-audio-popup audio {
+    display: block;
+    width: 260px;
+    margin: 6px 0;
+}

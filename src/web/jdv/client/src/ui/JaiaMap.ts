@@ -48,6 +48,8 @@ import "../styles/JaiaMap.css";
 import { CustomAlert } from "../shared/CustomAlert";
 
 import { getBotPathColor } from "../shared/BotPathColors";
+import { createPamAudioFeatures } from "./PamAudioMap";
+import { PamAudioRecording } from "./PamAudioSelector";
 
 // Get date description from microsecond timestamp
 function dateStringFromMicros(timestamp_micros?: number): string | null {
@@ -144,6 +146,16 @@ export default class JaiaMap {
         source: new VectorSource(),
         zIndex: 12,
     });
+
+    pamAudioLayer: VectorLayer<VectorSource<Feature<Geometry>>> = new VectorLayer({
+        properties: {
+            title: "PAM Audio",
+        },
+        source: new VectorSource(),
+        zIndex: 12,
+    });
+
+    pamAudioRecordings: PamAudioRecording[] = [];
 
     botPathVectorSource = new VectorSource();
     courseOverGroundSource = new VectorSource();
@@ -319,7 +331,7 @@ export default class JaiaMap {
             properties: {
                 title: "Task Data",
             },
-            layers: [this.divePacketLayer, this.driftPacketLayer],
+            layers: [this.divePacketLayer, this.driftPacketLayer, this.pamAudioLayer],
         });
 
         return taskPacketLayerGroup;
@@ -363,6 +375,30 @@ export default class JaiaMap {
         this.timestamp = null;
         this.updatePath();
         this.updateBotMarkers();
+        this.updatePamAudio();
+    }
+
+    /**
+     * Set the PAM audio recordings on the hub, shown along the tracks they were made on
+     *
+     * @param {PamAudioRecording[]} recordings Recordings on the hub
+     */
+    setPamAudioRecordings(recordings: PamAudioRecording[]) {
+        this.pamAudioRecordings = recordings;
+        this.updatePamAudio();
+    }
+
+    updatePamAudio() {
+        const source = this.pamAudioLayer.getSource();
+        source.clear();
+        source.addFeatures(
+            createPamAudioFeatures(
+                this.map,
+                this.pamAudioRecordings,
+                this.botIdToMapSeries,
+                this.timeRange ?? [0, Number.MAX_SAFE_INTEGER],
+            ),
+        );
     }
 
     /**
@@ -374,6 +410,7 @@ export default class JaiaMap {
         this.timeRange = timeRange;
         this.updatePath();
         this.updateTaskAnnotations();
+        this.updatePamAudio();
     }
 
     /**

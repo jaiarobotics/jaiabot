@@ -373,6 +373,15 @@ export class App extends React.Component<AppProps, State> {
         if (this.state.chosenLogs !== prevState.chosenLogs) {
             if (this.state.chosenLogs.length > 0) {
                 // Get map data
+                fetch("/jdv/pam-audio")
+                    .then((response) => response.json())
+                    .then((recordings) => {
+                        if (Array.isArray(recordings)) {
+                            this.map.setPamAudioRecordings(recordings);
+                        }
+                    })
+                    .catch((error) => console.warn("Could not list PAM audio on the hub", error));
+
                 const getMapJob = LogApi.getMapData(this.state.chosenLogs).then(
                     (botIdToMapSeries) => {
                         this.map.setMapDict(botIdToMapSeries);
