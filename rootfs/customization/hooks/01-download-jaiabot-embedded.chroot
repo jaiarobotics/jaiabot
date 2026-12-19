@@ -1,6 +1,8 @@
-#!/bin/sh  
+#!/bin/sh
+set -eu
 
 echo "Download jaiabot-embedded and jaiabot-offline-base-map"
 cd /opt
 apt-get download jaiabot-embedded jaiabot-offline-base-map
-
+depends=$(dpkg-deb -f ./jaiabot-embedded_*.deb Depends)
+apt-get -y --no-install-recommends satisfy "$depends"

@@ -73,6 +73,10 @@ override_dh_auto_configure:
 override_dh_auto_test:
 	CTEST_OUTPUT_ON_FAILURE=ON dh_auto_test
 
+override_dh_gencontrol:
+	read -r goby_abi < debian/tmp/usr/share/jaiabot/config/goby-soversion && \
+	dh_gencontrol -- "-Vgoby:ABI=$$goby_abi" "-Vgoby:NextABI=$${goby_abi%.*}.$$(( $${goby_abi#*.} + 1 ))"
+
 override_dh_dwz:
 	@echo "Skipping dh_dwz on due to dwz .debug_addr handling issue with Clang and DWARF5"
 
