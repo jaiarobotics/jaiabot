@@ -13,6 +13,7 @@ User=$user
 Group=$group
 Restart=$restart
 RestartSec=5
+SyslogIdentifier=$app_name
 
 $environment
 # the generated Goby extension module, then the protobuf modules its interface.yml names

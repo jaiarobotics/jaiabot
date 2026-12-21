@@ -136,7 +136,7 @@ message SensorWatchdogConfig
     optional bool pam_enabled = 50 [default = true];
     optional int32 pam_data_report_timeout_seconds = 51 [default = 20];
     optional jaiabot.protobuf.PamIssue.SolutionType pam_issue_solution = 52
-        [default = REBOOT_PAM_IMU_AND_RESTART_PAM_PY];
+        [default = REPORT_PAM];
     optional int32 pam_trigger_issue_timeout_seconds = 53 [default = 20];
 }
 
