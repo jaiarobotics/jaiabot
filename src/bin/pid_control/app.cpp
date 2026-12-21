@@ -33,8 +33,6 @@
 
 #define NOW (goby::time::SystemClock::now<goby::time::MicroTime>())
 
-float THROTTLE_FOR_ZERO_NET_BUOYANCY = -35.0; // throttle that equalizes the buoyancy force of bot
-
 using namespace std;
 using goby::glog;
 namespace si = boost::units::si;
@@ -57,15 +55,10 @@ jaiabot::apps::BotPidControl::BotPidControl()
     // Setup our bounds configuration
     if (app_config.has_bounds())
     {
-        bounds_ = app_config.bounds();
+        merge_bounds(app_config.bounds());
 
         // Publish for querying
-        interprocess().publish<jaiabot::groups::engineering_status>(bounds_);
-    }
-
-    if (bounds_.motor().has_throttle_zero_net_buoyancy())
-    {
-        THROTTLE_FOR_ZERO_NET_BUOYANCY = bounds_.motor().throttle_zero_net_buoyancy();
+        interprocess().publish<jaiabot::groups::engineering_status>(app_config.bounds());
     }
 
     glog.is_verbose() && glog << "BotPidControl starting" << std::endl;
@@ -123,7 +116,7 @@ jaiabot::apps::BotPidControl::BotPidControl()
     }
     throttle_depth_pid_->set_auto();
     throttle_depth_pid_->set_direction(E_PID_REVERSE);
-    throttle_depth_pid_->set_limits(-100.0, -THROTTLE_FOR_ZERO_NET_BUOYANCY);
+    bounds_.limit_depth_pid(*throttle_depth_pid_);
 
     if (cfg().has_heading_pid_gains())
     {
@@ -184,6 +177,11 @@ jaiabot::apps::BotPidControl::BotPidControl()
             if (command.has_pid_control())
             {
                 handle_engineering_command(command.pid_control());
+            }
+
+            if (command.has_bounds())
+            {
+                handle_bounds(command.bounds());
             }
 
             // Publish only when we get a query for status
@@ -340,7 +338,7 @@ void jaiabot::apps::BotPidControl::publish_low_control()
             if (throttle_depth_pid_->need_compute())
             {
                 throttle_depth_pid_->compute();
-                throttle_ = throttle_ + THROTTLE_FOR_ZERO_NET_BUOYANCY;
+                throttle_ = bounds_.motor_throttle(throttle_);
             }
 
             glog.is_debug2() && glog << group("main") << "target_depth = " << target_depth_
@@ -750,15 +748,10 @@ void jaiabot::apps::BotPidControl::handle_dive_depth(
     {
         set_target_depth(command.dive_depth());
     }
-    else if (bounds_.motor().has_throttle_dive())
-    {
-        setThrottleMode(MANUAL);
-        throttle_ = bounds_.motor().throttle_dive();
-    }
     else
     {
         setThrottleMode(MANUAL);
-        throttle_ = -35.0;
+        throttle_ = bounds_.throttle_dive();
     }
 
     // Set rudder to center
@@ -775,14 +768,31 @@ void jaiabot::apps::BotPidControl::handle_powered_ascent(
     {
         throttle_ = command.throttle();
     }
-    else if (bounds_.motor().has_throttle_ascent())
-    {
-        throttle_ = bounds_.motor().throttle_ascent();
-    }
     else
     {
-        throttle_ = 25.0;
+        throttle_ = bounds_.throttle_ascent();
     }
+}
+
+void jaiabot::apps::BotPidControl::merge_bounds(const jaiabot::protobuf::Bounds& bounds)
+{
+    if (!bounds_.merge(bounds))
+    {
+        glog.is_warn() && glog << "Ignoring throttle_zero_net_buoyancy = "
+                               << bounds.motor().throttle_zero_net_buoyancy()
+                               << ", which leaves the depth PID no output range; keeping "
+                               << bounds_.throttle_zero_net_buoyancy() << std::endl;
+    }
+}
+
+void jaiabot::apps::BotPidControl::handle_bounds(const jaiabot::protobuf::Bounds& bounds)
+{
+    merge_bounds(bounds);
+
+    // set_limits() clamps the PID's output, which is the throttle in every throttle mode
+    const float throttle = throttle_;
+    bounds_.limit_depth_pid(*throttle_depth_pid_);
+    throttle_ = throttle;
 }
 
 void copy_pid(Pid* pid, jaiabot::protobuf::PIDControl_PIDSettings* pid_settings)

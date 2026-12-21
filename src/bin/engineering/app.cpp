@@ -30,9 +30,10 @@
 #include "jaiabot/groups.h"
 #include "jaiabot/intervehicle.h"
 #include "jaiabot/messages/comms.pb.h"
-#include "jaiabot/messages/pam.pb.h"
 #include "jaiabot/messages/engineering.pb.h"
 #include "jaiabot/messages/imu.pb.h"
+#include "jaiabot/messages/pam.pb.h"
+#include "jaiabot/utils/dive_throttle_bounds.h"
 
 using goby::glog;
 namespace si = boost::units::si;
@@ -98,10 +99,11 @@ jaiabot::apps::JaiabotEngineering::JaiabotEngineering() : ApplicationBase(0.5 * 
                 [this](const jaiabot::protobuf::PIDControl& pid_control)
                 { latest_engineering.mutable_pid_control()->CopyFrom(pid_control); });
 
-        // Subscribe to Arduino driver bounds changes, so they show up in the engineering_status messages
+        // Subscribe to Arduino driver bounds changes, so they show up in the engineering_status messages.
+        // A change carries only the fields that changed, so it must not replace the others
         interprocess().subscribe<jaiabot::groups::engineering_status>(
             [this](const jaiabot::protobuf::Bounds& bounds)
-            { latest_engineering.mutable_bounds()->CopyFrom(bounds); });
+            { latest_engineering.mutable_bounds()->MergeFrom(bounds); });
 
         // Subscribe to PAM driver data changes, so they show up in the engineering_status messages
         interprocess().subscribe<jaiabot::groups::pam>(
@@ -331,8 +333,20 @@ void jaiabot::apps::JaiabotEngineering::loop()
 }
 
 void jaiabot::apps::JaiabotEngineering::handle_engineering_command(
-    const jaiabot::protobuf::Engineering& command)
+    const jaiabot::protobuf::Engineering& received_command)
 {
+    auto command = received_command;
+
+    // jaiabot_pid_control refuses this throttle, so it must not be saved or reported as in use
+    if (command.has_bounds() &&
+        !jaiabot::utils::DiveThrottleBounds::clear_unusable_zero_net_buoyancy(
+            *command.mutable_bounds()))
+    {
+        glog.is_warn() && glog << "Ignoring throttle_zero_net_buoyancy = "
+                               << received_command.bounds().motor().throttle_zero_net_buoyancy()
+                               << ", which jaiabot_pid_control cannot use" << std::endl;
+    }
+
     if (command.query_engineering_status())
     {
         queried_for_status_ = command.query_engineering_status();
