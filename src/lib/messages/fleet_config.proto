@@ -201,6 +201,23 @@ message NodeSettings
         }
     ];
 
+    enum PamType
+    {
+        PAM_TYPE_DBV = 0;
+        PAM_TYPE_AOS = 1;
+        PAM_TYPE_NONE = 2;
+    }
+    // Defaults to dbv so that PAM bots configured before this question existed keep their dBV recorder
+    optional PamType pam_type = 26 [
+        default = PAM_TYPE_DBV,
+        (jaia.field).debconf = {
+            group: BOT
+            ask_if { field: "bot_type" equals: "pam" }
+            unasked_value: "none"
+            description: "Which PAM recorder does this bot have?"
+        }
+    ];
+
     enum PamConnectionType
     {
         PAM_CONNECTION_TYPE_UART = 0;
@@ -211,7 +228,7 @@ message NodeSettings
         default = PAM_CONNECTION_TYPE_NONE,
         (jaia.field).debconf = {
             group: BOT
-            ask_if { field: "bot_type" equals: "pam" }
+            ask_if { field: "pam_type" equals: "dbv" }
             unasked_value: "none"
             description: "What type of PAM connection does this bot have?"
         }

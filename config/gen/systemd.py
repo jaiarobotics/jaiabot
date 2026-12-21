@@ -208,6 +208,11 @@ class ARDUINO_TYPE(Enum):
     USB = 'usb'
     NONE = 'none'
 
+class PAM_TYPE(Enum):
+    DBV = 'dbv'
+    AOS = 'aos'
+    NONE = 'none'
+
 class PAM_CONNECTION_TYPE(Enum):
     UART = 'uart'
     USB = 'usb'
@@ -330,6 +335,16 @@ elif dc('bot_type') == 'storm':
 else:
     jaia_bot_type = BOT_TYPE.NONE
 
+# pam_type defaults to dbv when unanswered, which only holds for PAM bots
+if jaia_bot_type != BOT_TYPE.PAM:
+    jaia_pam_type = PAM_TYPE.NONE
+elif dc('pam_type') == 'aos':
+    jaia_pam_type = PAM_TYPE.AOS
+elif dc('pam_type') == 'dbv':
+    jaia_pam_type = PAM_TYPE.DBV
+else:
+    jaia_pam_type = PAM_TYPE.NONE
+
 jaia_data_offload_ignore_type = DATA_OFFLOAD_IGNORE_TYPE.NONE
 
 if dc('data_offload_ignore_type') == 'goby':
@@ -433,6 +448,7 @@ service_environment = {
     'jaia_imu_type': jaia_imu_type.value,
     'jaia_imu_install_type': jaia_imu_install_type.value,
     'jaia_arduino_type': jaia_arduino_type.value,
+    'jaia_pam_type': jaia_pam_type.value,
     'jaia_pam_connection_type': jaia_pam_connection_type.value,
     'jaia_bot_type': jaia_bot_type.value,
     'jaia_bot_vin': dc('bot_vin'),
@@ -941,6 +957,7 @@ jaia_firmware = [
      'args': '',
      'runs_on': [Type.BOT],
      'runs_when': Mode.RUNTIME,
+     'pam_type': PAM_TYPE.DBV,
      'run_at_boot': False}
 ]
 
@@ -1043,6 +1060,10 @@ def is_firm_run(firm):
         
     if ('imu_type' in macros):
         if (macros['imu_type'] != jaia_imu_type):
+            return False
+
+    if ('pam_type' in macros):
+        if (macros['pam_type'] != jaia_pam_type):
             return False
 
     if(is_cloudhub and not macros['runs_on_cloudhub']):
