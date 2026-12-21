@@ -70,6 +70,7 @@ list(REMOVE_ITEM src_files
   ${CMAKE_CURRENT_SOURCE_DIR}/node_modules
   ${CMAKE_CURRENT_SOURCE_DIR}/dist
   ${CMAKE_CURRENT_SOURCE_DIR}/package.json
+  ${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js
 )
 
 # Types run.sh generated into the source tree may be from older protos; the build generates its own
@@ -77,19 +78,30 @@ file(COPY ${src_files} DESTINATION ${intermediate_web_dir}
   REGEX "/types/proto$" EXCLUDE)
 
 set(web_out_dir ${project_SHARE_DIR}/jaiabot/web)
+# webpack reads this copy of its config. Only configure_file may write it: file(COPY) truncates
+# the copy's time to the second, so an edit could look older than bundles built just before it
+set(webpack_config ${intermediate_web_dir}/webpack.config.js)
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js ${webpack_config} COPYONLY)
+set(check_web_bundle ${PYTHON3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/check_web_bundle.py)
 
-add_custom_command(OUTPUT ${web_out_dir}/jcc/client.js ${web_out_dir}/jed/script.js
+set(jcc_jed_outputs
+  ${web_out_dir}/jcc/client.js ${web_out_dir}/jcc/index.html
+  ${web_out_dir}/jed/script.js ${web_out_dir}/jed/index.html)
+
+# webpack does not rewrite an unchanged file, so touch them or they are rebuilt on every build
+add_custom_command(OUTPUT ${jcc_jed_outputs}
   COMMAND npx webpack
-  ARGS --mode production --env OUTPUT_DIR=${web_out_dir} --stats errors-only
-  COMMAND touch
-  ARGS ${web_out_dir}/jcc/client.js ${web_out_dir}/jed/script.js
+  ARGS --mode production --env OUTPUT_DIR=${web_out_dir} --config-name jcc --config-name jed --stats errors-only
+  COMMAND ${check_web_bundle} ${web_out_dir}/jcc/client.js
+  COMMAND ${check_web_bundle} ${web_out_dir}/jed/script.js
+  COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${jcc_jed_outputs}
   WORKING_DIRECTORY ${intermediate_web_dir}/
   COMMENT "Building jcc and jed"
-  DEPENDS npm_dependencies web_protobuf_types ${web_protobuf_types_stamp} ${jcc_src_files} ${jed_src_files} ${shared_src_files}
+  DEPENDS npm_dependencies web_protobuf_types ${web_protobuf_types_stamp} ${jcc_src_files} ${jed_src_files} ${shared_src_files} ${webpack_config}
   )
 add_custom_target(jcc_jed
   ALL
-  DEPENDS ${web_out_dir}/jcc/client.js npm_dependencies ${web_out_dir}/jed/script.js
+  DEPENDS npm_dependencies ${jcc_jed_outputs}
   )
 
 # Copy the jcc server

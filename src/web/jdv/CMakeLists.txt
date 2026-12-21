@@ -16,17 +16,19 @@ file(GLOB_RECURSE jdv_src_files FOLLOW_SYMLINKS LIST_DIRECTORIES false ${CMAKE_C
 file(GLOB jdv_dist_files FOLLOW_SYMLINKS LIST_DIRECTORIES false ${CMAKE_CURRENT_SOURCE_DIR}/client/dist/*)
 file(GLOB jdv_other_files FOLLOW_SYMLINKS LIST_DIRECTORIES false ${CMAKE_CURRENT_SOURCE_DIR}/client/*)
 
-add_custom_command(OUTPUT ${jdv_client_outdir}/bundle.js
+set(jdv_outputs ${jdv_client_outdir}/bundle.js ${jdv_client_outdir}/index.html)
+
+add_custom_command(OUTPUT ${jdv_outputs}
   COMMAND npx webpack
-  ARGS --mode production --env TARGET_DIR=${jdv_client_outdir} --stats errors-only
-  COMMAND touch
-  ARGS ${jdv_client_outdir}/bundle.js
-  WORKING_DIRECTORY ${intermediate_web_dir}/jdv/client
+  ARGS --mode production --env OUTPUT_DIR=${web_out_dir} --config-name jdv --stats errors-only
+  COMMAND ${check_web_bundle} ${jdv_client_outdir}/bundle.js
+  COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${jdv_outputs}
+  WORKING_DIRECTORY ${intermediate_web_dir}/
   COMMENT "Building jdv"
-  DEPENDS npm_dependencies web_protobuf_types ${web_protobuf_types_stamp} ${jdv_src_files}
+  DEPENDS npm_dependencies web_protobuf_types ${web_protobuf_types_stamp} ${jdv_src_files} ${webpack_config}
   )
 
 add_custom_target(jdv
   ALL
-  DEPENDS npm_dependencies ${jdv_client_outdir}/bundle.js
+  DEPENDS npm_dependencies ${jdv_outputs}
   )

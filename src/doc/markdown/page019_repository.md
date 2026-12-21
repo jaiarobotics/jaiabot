@@ -24,7 +24,7 @@ There is a clear separation between scripts that are installed and run on the sy
 - `scripts`: developer-only tooling, never installed. Organized into:
   - `scripts/build`: build, deploy, packaging and toolchain setup scripts
   - `scripts/dev`: miscellaneous developer helpers
-  - `scripts/git-hooks`: git hook configuration (including the vendored clang-format hooks)
+  - `scripts/git-hooks`: the scripts the git hooks run (including the vendored clang-format hooks). The pre-commit hook itself is `.husky/pre-commit`, which [husky](https://typicode.github.io/husky/) runs on each commit once `npm install` has been run in `src/web`. husky generates the files in `.husky/_` and overwrites them on every install, so do not edit them
   - `scripts/hardware`: scripts for working with attached hardware (IMU, XBee, STM32, etc.)
   - `scripts/log-analysis`: log/offload analysis tooling
   - `scripts/packages`: apt repository management scripts (run on packages.jaia.tech)

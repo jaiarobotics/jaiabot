@@ -45,12 +45,6 @@ fi
 ./gen_protobuf_types.sh
 
 
-# Set up pre-commit hooks
-pushd ${JAIA_DIR}/scripts/git-hooks/init/pre-commit/ > /dev/null
-    ./set-pre-commit-hook.sh
-popd > /dev/null
-
-
 # Determine ports
 hub_id=${jaia_hub_id:-1}
 web_port=$((40000 + hub_id))
@@ -68,4 +62,4 @@ popd > /dev/null
 
 # Watch build JCC and JED clients for development
 echo 🟢 Building the client apps. Please wait until initial build completes before loading JCC or JED in browser.
-npx webpack --mode development --env OUTPUT_DIR=${BUILD_DIR} --watch --progress
+npx webpack --mode development --env OUTPUT_DIR=${BUILD_DIR} --config-name jcc --config-name jed --watch --progress

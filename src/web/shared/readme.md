@@ -1,3 +1,7 @@
+## Do not add new JCC code here
+
+This directory holds older code and map icons that JDV also uses, through the `src/web/jdv/client/src/shared` symbolic link. New JCC code goes in `src/web/components`, `context`, `data`, `types` or `utils`. Existing JCC imports from this directory stay until the code they use is moved; do not add new ones.
+
 ## Waypoint icons
 
 Waypoint icons are created in the fully scalable SVG file format. This makes them resolution-independent. These icons were created using the `Inkscape` application, which is an open source application for creating and editing SVG files, although the files should be compatible with most vector graphics applications.

@@ -24,7 +24,7 @@ There is also a `run.sh` script in the `src/web/jdv` directory, which will build
 
 ### Webpack
 
-`JCC` and `JED` are built using the `webpack` package. Configuration for `webpack` can be found in the `src/web/webpack.config.js` file. Using this file, `webpack` will build both `JCC` and `JED` using either the `development` or `production` mode.
+`JCC`, `JED` and `JDV` are built using the `webpack` package. Configuration for `webpack` can be found in the `src/web/webpack.config.js` file. Using this file, `webpack` will build all three apps using either the `development` or `production` mode.
 
 A build can be done directly via command-line. For example:
 
@@ -32,19 +32,26 @@ A build can be done directly via command-line. For example:
 jaiabot/src/web$ webpack --mode development --env OUTPUT_DIR=${HOME}/temp
 ```
 
-The `webpack.config.js` file contains five different webpack configuration objects:
+Each app is written to its own directory under `OUTPUT_DIR`: `jcc`, `jed` and `jdv/client/dist`. To build only some of the apps, name them with `--config-name`:
+
+```
+jaiabot/src/web$ webpack --mode development --env OUTPUT_DIR=${HOME}/temp --config-name jcc --config-name jed
+```
+
+The `webpack.config.js` file contains six different webpack configuration objects:
 
 - `baseConfig`, which contains the configuration options to be used for all apps, in both build modes (`development` and `production`)
 - `developmentConfig`, which contains development options
 - `productionConfig`, which contains production options
 - `jedConfig`, which contains build options specific to JED
 - `jccConfig`, which contains build options specific to JCC
+- `jdvConfig`, which contains build options specific to JDV
 
-When invoked, the correct options are chosen depending on the build mode provided, and both `JCC` and `JED` are built.
+When invoked, the correct options are chosen depending on the build mode provided, and the apps are built.
 
 ### TypeScript
 
-Most code is written in the TypeScript language, which is essentially JavaScript with type hints. The `ts-loader` module for webpack is used to transpile .tsx and .ts files into JavaScript. Options for this transpilation can be found in the `src/web/tsconfig.json` file.
+Most code is written in the TypeScript language, which is essentially JavaScript with type hints. The `ts-loader` module for webpack is used to transpile .tsx and .ts files into JavaScript. Options for this transpilation can be found in the `src/web/tsconfig.json` file, and in `src/web/jdv/client/tsconfig.json` for `JDV`.
 
 ### Protobuf types
 
