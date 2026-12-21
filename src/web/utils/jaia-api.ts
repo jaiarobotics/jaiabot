@@ -206,6 +206,22 @@ export class JaiaAPI {
     }
 
     /**
+     * Gets a depth-contour color map computed from a set of task packets. Used
+     * by the task packet filter so the contour matches the packets shown on the map.
+     *
+     * @param {TaskPacket[]} taskPackets Task packets to contour
+     * @returns {Promise<FeatureCollection<Geometry>>} The depth contour feature set
+     */
+    async getDepthContoursForTaskPackets(
+        taskPackets: TaskPacket[],
+    ): Promise<FeatureCollection<Geometry>> {
+        return (await this.post(
+            "jaia/v0/depth-contours",
+            taskPackets,
+        )) as FeatureCollection<Geometry>;
+    }
+
+    /**
      * Gets a GeoJSON object with interpolated drift features
      *
      * @param {string} startDate (optional) Set a lower bound on drift packets used for interpolation
@@ -347,6 +363,29 @@ export class JaiaAPI {
 
     async deleteExclusionZone(name: string): Promise<void> {
         await this.delete(`jaia/v0/exclusion-zones/${encodeURIComponent(name)}`);
+    }
+
+    // ── Mission set hub storage ─────────────────────────────────────────────
+
+    async listMissionSets(): Promise<string[]> {
+        const response = await this.get("jaia/v0/mission-sets");
+        return response?.result ?? [];
+    }
+
+    async saveMissionSet(name: string, snapshot: any): Promise<void> {
+        await this.post(`jaia/v0/mission-sets/${encodeURIComponent(name)}`, snapshot);
+    }
+
+    async loadMissionSet(name: string): Promise<any | null> {
+        try {
+            return await this.get(`jaia/v0/mission-sets/${encodeURIComponent(name)}`);
+        } catch {
+            return null;
+        }
+    }
+
+    async deleteMissionSet(name: string): Promise<void> {
+        await this.delete(`jaia/v0/mission-sets/${encodeURIComponent(name)}`);
     }
 }
 

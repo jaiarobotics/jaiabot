@@ -63,6 +63,9 @@ enum MissionState
 
     IN_MISSION__UNDERWAY__ABORT = 150;
 
+    IN_MISSION__UNDERWAY__SLEEP__PREP = 170
+        [(jaia.ev).rest_api.presence = GUARANTEED];
+
     IN_MISSION__PAUSE__IMU_RESTART = 160;
     IN_MISSION__PAUSE__REACQUIRE_GPS = 161
         [(jaia.ev).rest_api.presence = GUARANTEED];
@@ -84,21 +87,21 @@ message Speeds
         unit_system: "si"
     };
 
-    optional double transit = 1 [
+    optional uint32 transit = 1 [
         default = 2,
         (dccl.field) = {
-            min: 0.1,
-            max: 3.0,
-            precision: 1,
+            min: 1,
+            max: 3,
+            precision: 0,
             units { base_dimensions: "LT^-1" }
         }
     ];
-    optional double stationkeep_outer = 2 [
-        default = 0.5,
+    optional uint32 stationkeep_outer = 2 [
+        default = 1,
         (dccl.field) = {
-            min: 0.1,
-            max: 3.0,
-            precision: 1,
+            min: 1,
+            max: 3,
+            precision: 0,
             units { base_dimensions: "LT^-1" }
         }
     ];
@@ -130,12 +133,12 @@ message BottomDepthSafetyParams
         }
     ];
 
-    required double constant_heading_speed = 3 [
+    required uint32 constant_heading_speed = 3 [
         default = 2,
         (dccl.field) = {
-            min: 0,
-            max: 3.0,
-            precision: 1,
+            min: 1,
+            max: 3,
+            precision: 0,
             units { base_dimensions: "LT^-1" }
         }
     ];
@@ -144,9 +147,9 @@ message BottomDepthSafetyParams
         default = -1,
         (dccl.field) = {
             min: -1,
-            max: 60,
+            max: 10,
             precision: 1,
-            units { base_dimensions: "LT^-1" }
+            units { base_dimensions: "L" }
         }
     ];
 }
@@ -178,12 +181,10 @@ message MissionReport
         [(dccl.field) = { min: 0 max: 1000 precision: 0 }];
     optional uint32 command_from_hub_id = 70
         [(dccl.field) = { min: 0 max: 30 }];
-    optional uint64 mission_command_time = 71 [
-        (dccl.field) = {
-            codec: "dccl.time2"
-            units { prefix: "micro" derived_dimensions: "time" },
-        }
-    ];
+    optional uint64 mission_command_time = 71 [(dccl.field) = {
+        codec: "dccl.time2"
+        units { prefix: "micro" derived_dimensions: "time" },
+    }];
 }
 
 message MissionTask
@@ -199,6 +200,8 @@ message MissionTask
         STATION_KEEP = 2 [(jaia.ev).rest_api.presence = GUARANTEED];
         SURFACE_DRIFT = 3 [(jaia.ev).rest_api.presence = GUARANTEED];
         CONSTANT_HEADING = 4 [(jaia.ev).rest_api.presence = GUARANTEED];
+        STORM_AIR_DESCENT = 5 [(jaia.ev).rest_api.presence = GUARANTEED];
+        STORM_CTD_PROFILE = 6 [(jaia.ev).rest_api.presence = GUARANTEED];
     }
     optional TaskType type = 1
         [default = NONE, (jaia.field).rest_api.presence = GUARANTEED];
@@ -287,12 +290,12 @@ message MissionTask
             (jaia.field).rest_api.presence = GUARANTEED
         ];
 
-        optional double constant_heading_speed = 3 [
+        optional uint32 constant_heading_speed = 3 [
             default = 2,
             (dccl.field) = {
-                min: 0.1,
-                max: 3.0,
-                precision: 1,
+                min: 1,
+                max: 3,
+                precision: 0,
                 units { base_dimensions: "LT^-1" }
             },
             (jaia.field).rest_api.presence = GUARANTEED
@@ -372,6 +375,7 @@ message MissionPlan
             [default = true, (jaia.field).rest_api.presence = GUARANTEED];
         optional GeographicCoordinate location = 2
             [(jaia.field).rest_api.presence = GUARANTEED];
+        optional bool sleep_once_goal_reached = 3 [default = false];
     }
     optional Recovery recovery = 4
         [(jaia.field).rest_api.presence = GUARANTEED];
@@ -426,7 +430,50 @@ message MissionPlan
         (dccl.field) = { min: 1 max: 100 }
     ];
 
-    optional string mission_name = 11 [(dccl.field).omit = true]; // not sent over radio, only saved to the hub
+    optional string mission_name = 11
+        [(dccl.field).omit =
+             true];  // not sent over radio, only saved to the hub
+
+    // A Segment groups a contiguous range of goals (by global index) and
+    // carries the metadata that applies to that range.
+    message Segment
+    {
+        // Start of this segment (inclusive). End is inferred from the
+        // next segment's start_goal_index, or the total goal count for
+        // the last segment.
+        required uint32 start_goal_index = 2
+            [(dccl.field) = { min: 0, max: 79 }];
+
+        // Global goal indices marking the start of each survey lane within
+        // this segment.
+        repeated uint32 lane_start_goal_indices = 6
+            [(dccl.field) = { max_repeat: 7, min: 1, max: 80 }];
+
+        // Per-segment transit speed override (m/s). A segment that omits this
+        // keeps the speed already in effect: the previous segment's value, or
+        // MissionPlan.speeds.transit when the mission is received and at the
+        // start of each repeat.
+        optional uint32 speed = 4 [
+            default = 2,
+            (dccl.field) = {
+                min: 1,
+                max: 3,
+                precision: 0,
+                units { base_dimensions: "LT^-1" }
+            }
+        ];
+
+        // Per-segment safety return parameters. A segment that omits this keeps
+        // the params already in effect rather than clearing them, so it inherits
+        // the previous segment's. MissionPlan.bottom_depth_safety_params is
+        // applied when the mission is received and at the start of each repeat.
+        optional BottomDepthSafetyParams bottom_depth_safety_params = 5;
+    }
+
+    // Segments in mission execution order. Non-overlapping goal index
+    // ranges are enforced by the UI before sending.
+    repeated Segment segments = 12
+        [(dccl.field).max_repeat = 5, (jaia.field).rest_api.presence = GUARANTEED];
 
 }
 
@@ -576,4 +623,43 @@ message MissionSummary
     optional uint64 start_time = 2;
     optional uint64 end_time = 3;
     optional uint32 task_packet_count = 4;
+}
+
+message MissionStateChange
+{
+    required MissionState state = 1;
+
+    enum Direction
+    {
+        ENTERED = 1;
+        EXITED = 2;
+    }
+
+    required Direction direction = 2;
+}
+
+enum DelegateType
+{
+    NOT_DELEGATED = 0;
+    CAN_BE_DELEGATED = 1;
+};
+
+message MissionStateDelegateRequest
+{
+    required MissionState state = 1;
+}
+
+message MissionStateDelegateResponse
+{
+    required MissionState state = 1;
+
+    enum MissionEvent
+    {
+        EV_SELF_TEST_FAILS = 1;
+        EV_SELF_TEST_SUCCESSFUL = 2;
+
+        EV_SHUTDOWN = 10;
+    }
+
+    required MissionEvent event = 2;
 }

@@ -18,6 +18,7 @@ DISK_SIZE_GB=8
 ELASTIC_IP_ALLOCATION_ID=
 CREATE_NUM_DAILY_BACKUPS=1
 IPV6_ADDRESS=
+IAM_INSTANCE_PROFILE_NAME=
 
 set -a; source $1; set +a;
 
@@ -63,17 +64,20 @@ fi
 
 USER_DATA_SCRIPT="${SCRIPT_PATH}/${SERVER_TYPE}/user-data.sh"
 USER_DATA_SCRIPT_TMPL="${SCRIPT_PATH}/${SERVER_TYPE}/user-data.sh.in"
+
+# only substitute variables that are actually defined
+subst_vars=$(env | sed 's/=.*//' | sed 's/.*/${&}/' | tr '\n' ' ')
 if [[ -e ${USER_DATA_SCRIPT} ]]; then
     :
 elif [[ -e ${USER_DATA_SCRIPT_TMPL} ]]; then
     USER_DATA_SCRIPT="${TMPDIR}/user-data.sh"
-    eval "echo \"$(< ${USER_DATA_SCRIPT_TMPL})\"" > ${USER_DATA_SCRIPT}
+    envsubst "$subst_vars" < ${USER_DATA_SCRIPT_TMPL} > ${USER_DATA_SCRIPT}
 fi
 
 USER_DATA_CORE_IN="${SCRIPT_PATH}/${SERVER_TYPE}/user-data.yaml.in"
 USER_DATA_CORE="${TMPDIR}/user-data.yaml"
 
-envsubst < ${USER_DATA_CORE_IN} > ${USER_DATA_CORE}
+envsubst "$subst_vars" < ${USER_DATA_CORE_IN} > ${USER_DATA_CORE}
 
 USER_DATA_FILE=${TMPDIR}/user-data
 cloud-init devel make-mime -a ${USER_DATA_SCRIPT}:x-shellscript -a ${USER_DATA_CORE}:cloud-config > ${USER_DATA_FILE}
@@ -93,13 +97,20 @@ block_device_mappings_json=$(jq -n -c \
                    ]')
 
 
+# Build optional IAM instance profile argument
+iam_instance_profile_args=()
+if [[ ! -z "${IAM_INSTANCE_PROFILE_NAME}" ]]; then
+    iam_instance_profile_args=(--iam-instance-profile "Name=${IAM_INSTANCE_PROFILE_NAME}")
+fi
+
 # Launch the EC2 instance
 INSTANCE_ID=$(run ".Instances[0].InstanceId" aws ec2 run-instances \
                     --image-id "$AMI_ID" \
                     --instance-type "$INSTANCE_TYPE" \
                     --block-device-mappings "$block_device_mappings_json" \
                     --user-data file://"$USER_DATA_FILE" \
-                    --network-interfaces "$network_interfaces_json")
+                    --network-interfaces "$network_interfaces_json" \
+                    "${iam_instance_profile_args[@]}")
 
 echo ">>>>>> EC2 Instance launched successfully with ID: $INSTANCE_ID"
 

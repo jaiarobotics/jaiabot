@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { mdiChevronDown, mdiChevronUp } from "@mdi/js";
 import { jaiaGlobal } from "../../data/jaia_global/jaia-global";
-import { IJoystickUpdateEvent } from "react-joystick-component/build/lib/Joystick";
+import Icon from "@mdi/react";
 import Gamepad from "react-gamepad";
 
 import JaiaToggle from "../JaiaToggle/JaiaToggle";
@@ -8,6 +9,7 @@ import { AnalogStick, AnalogStickTypes } from "./AnalogStick/AnalogStick";
 import { SelectMenu, ControlTypes } from "./SelectMenu/SelectMenu";
 import { Dashboard } from "./Dashboard/Dashboard";
 import { DiveCommand, DiveInputs, RCDiveParameters } from "./DiveControls/DiveControls";
+import { OverdriveWarningDialog } from "./OverdriveWarning/OverdriveWarningDialog";
 
 import {
     CommandType,
@@ -17,7 +19,10 @@ import {
     DriftParameters,
 } from "../../types/protobuf-types";
 import { sendBotCommand, sendEngineeringCommand } from "../../utils/commands";
+import { clampTaskParameter, depthIntervalForBot } from "../../utils/input";
+import { TaskParameterKeys } from "../../types/jaia-system-types";
 import { error, success } from "../../utils/notifications";
+import { DialogActions } from "../../types/context-types";
 import { SelectChangeEvent } from "@mui/material";
 
 import "./RemoteControlPanel.less";
@@ -33,12 +38,14 @@ enum RCZones {
 }
 
 const throttlePercentages = new Map<number, number>([
-    [-1, -10],
     [0, 0],
     [1, 37.5],
     [2, 40],
     [3, 60],
 ]);
+
+// Must stay above MotorBounds.throttle_zero_net_buoyancy (-35 by default), or reversing sinks the bot
+const REVERSE_THROTTLE = -10;
 
 const rudderPercentages = new Map<number, number>([
     [0, 0],
@@ -47,7 +54,11 @@ const rudderPercentages = new Map<number, number>([
     [3, 100],
 ]);
 
-const RC_COMMAND_TIMEOUT = 500; // milliseconds
+const RC_COMMAND_INTERVAL = 500; // milliseconds
+
+// Seconds the bot acts on a command before stopping. The bot keeps one command per whole-second
+// timestamp, so its commands arrive about 1 s apart and a 1 s timeout would trip between them.
+const RC_COMMAND_TIMEOUT = 2;
 
 /**
  * Creates panel to manually control a Bot
@@ -65,17 +76,8 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
         ...defaultParams.drift,
     });
     const [rcOverdrive, setRCOverdrive] = useState(false);
-
-    // Include useEffect dependencies to prevent interval data from going stale
-    useEffect(() => {
-        const rcCommandInterval = setInterval(() => {
-            handleRCInterval();
-        }, RC_COMMAND_TIMEOUT);
-
-        return () => {
-            clearInterval(rcCommandInterval);
-        };
-    }, [controlType, throttleDirection, throttleMagnitude, rudderDirection, rudderMagnitude]);
+    const [isOverdriveDialogVisible, setIsOverdriveDialogVisible] = useState(false);
+    const [isMinimizedView, setIsMinimizedView] = useState(false);
 
     /**
      * Sends RC commands periodically unless in dive mode.
@@ -87,6 +89,20 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
             sendEngineeringCommand(packageCommand());
         }
     };
+
+    const handleRCIntervalRef = useRef(handleRCInterval);
+    handleRCIntervalRef.current = handleRCInterval;
+
+    // Restarting the interval on each input change would hold off sending while the input keeps changing
+    useEffect(() => {
+        const rcCommandInterval = setInterval(() => {
+            handleRCIntervalRef.current();
+        }, RC_COMMAND_INTERVAL);
+
+        return () => {
+            clearInterval(rcCommandInterval);
+        };
+    }, []);
 
     /**
      * Handles axis input from both analog sticks and gamepad
@@ -132,13 +148,31 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
         } else {
             // Reset when in dead zone
             if (axisType === AnalogStickTypes.LEFT) {
-                setThrottleDirection("");
-                setThrottleMagnitude(0);
+                resetThrottle();
             } else if (axisType === AnalogStickTypes.RIGHT) {
-                setRudderDirection("");
-                setRudderMagnitude(0);
+                resetRudder();
             }
         }
+    };
+
+    /**
+     * Zeroes the throttle
+     *
+     * @returns {void}
+     */
+    const resetThrottle = () => {
+        setThrottleDirection("");
+        setThrottleMagnitude(0);
+    };
+
+    /**
+     * Zeroes the rudder
+     *
+     * @returns {void}
+     */
+    const resetRudder = () => {
+        setRudderDirection("");
+        setRudderMagnitude(0);
     };
 
     /**
@@ -157,19 +191,34 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
      * @returns {void}
      */
     const handleOverdriveToggleClick = () => {
-        setRCOverdrive(!rcOverdrive);
+        if (rcOverdrive) {
+            setRCOverdrive(false);
+        } else {
+            setIsOverdriveDialogVisible(true);
+        }
     };
 
     /**
-     * Resets the throttle and rudder when the analog stick is released
+     * Closes the overdrive warning dialog and enables overdrive if confirmed
+     *
+     * @param {DialogActions} dialogAction Indicates which button was clicked
+     * @returns {void}
+     */
+    const onOverdriveDialogClose = (dialogAction: DialogActions) => {
+        setIsOverdriveDialogVisible(false);
+        if (dialogAction === DialogActions.CONFIRMED) {
+            setRCOverdrive(true);
+        }
+    };
+
+    /**
+     * Zeroes the throttle and rudder
      *
      * @returns {void}
      */
-    const onAnalogStickStop = () => {
-        setThrottleDirection("");
-        setThrottleMagnitude(0);
-        setRudderDirection("");
-        setRudderMagnitude(0);
+    const resetThrottleAndRudder = () => {
+        resetThrottle();
+        resetRudder();
     };
 
     /**
@@ -182,7 +231,7 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
         let rudder = rudderPercentages.get(rudderMagnitude);
 
         if (throttleDirection === "BACKWARD") {
-            throttle = throttle * -1;
+            throttle = REVERSE_THROTTLE;
         }
 
         if (rudderDirection === "LEFT") {
@@ -194,6 +243,7 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
             pid_control: {
                 throttle: throttle,
                 rudder: rudder,
+                timeout: RC_COMMAND_TIMEOUT,
             },
         };
 
@@ -211,16 +261,28 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
         let mutableDiveParameters = { ...rcDiveParameters };
         switch (name) {
             case "max_depth":
-                mutableDiveParameters.max_depth = value;
+                mutableDiveParameters.max_depth = clampTaskParameter(
+                    TaskParameterKeys.MAX_DEPTH,
+                    value,
+                );
                 break;
             case "depth_interval":
-                mutableDiveParameters.depth_interval = value;
+                mutableDiveParameters.depth_interval = clampTaskParameter(
+                    TaskParameterKeys.DEPTH_INTERVAL,
+                    value,
+                );
                 break;
             case "hold_time":
-                mutableDiveParameters.hold_time = value;
+                mutableDiveParameters.hold_time = clampTaskParameter(
+                    TaskParameterKeys.HOLD_TIME,
+                    value,
+                );
                 break;
             case "drift_time":
-                mutableDiveParameters.drift_time = value;
+                mutableDiveParameters.drift_time = clampTaskParameter(
+                    TaskParameterKeys.DRIFT_TIME,
+                    value,
+                );
                 break;
             default:
                 console.log("Recieved invalid RC dive input name");
@@ -236,7 +298,7 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
     const handleRCDiveCommand = async () => {
         const diveParameters: DiveParameters = {
             max_depth: rcDiveParameters.max_depth,
-            depth_interval: rcDiveParameters.depth_interval,
+            depth_interval: depthIntervalForBot(rcDiveParameters.depth_interval),
             hold_time: rcDiveParameters.hold_time,
             bottom_dive: false,
         };
@@ -280,10 +342,35 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
         </div>
     );
 
+    const overdriveWarningDialog = (
+        <OverdriveWarningDialog
+            isVisible={isOverdriveDialogVisible}
+            onClose={onOverdriveDialogClose}
+        />
+    );
+
+    const RCMinimizedView = (
+        <div className="remote-control-panel minimized">
+            <div className="view-arrow minimized" onClick={() => setIsMinimizedView(false)}>
+                <Icon path={mdiChevronUp} />
+            </div>
+        </div>
+    );
+
+    const RCMinimizeArrow = (
+        <div className="view-arrow" onClick={() => setIsMinimizedView(true)}>
+            <Icon path={mdiChevronDown} />
+        </div>
+    );
+
     switch (controlType) {
         case ControlTypes.SINGLE:
+            if (isMinimizedView) {
+                return RCMinimizedView;
+            }
             return (
                 <>
+                    {overdriveWarningDialog}
                     {/* Gamepad component listens for Xbox controller input in background */}
                     <Gamepad
                         onAxisChange={(axisName, value) => {
@@ -298,13 +385,14 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
                         <div></div>
                     </Gamepad>
                     <div className="remote-control-panel">
+                        {RCMinimizeArrow}
                         <AnalogStick
                             analogStickType={AnalogStickTypes.SINGLE}
                             handleAnalogStickMove={(event) => {
                                 handleAxisInput(event.y, AnalogStickTypes.LEFT);
                                 handleAxisInput(event.x, AnalogStickTypes.RIGHT);
                             }}
-                            onAnalogStickStop={onAnalogStickStop}
+                            onAnalogStickStop={resetThrottleAndRudder}
                         />
                         <div className="rc-dashboard">
                             <div className="selection-controls">
@@ -317,8 +405,12 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
                 </>
             );
         case ControlTypes.DUAL:
+            if (isMinimizedView) {
+                return RCMinimizedView;
+            }
             return (
                 <>
+                    {overdriveWarningDialog}
                     {/* Gamepad component listens for Xbox controller input in background */}
                     <Gamepad
                         onAxisChange={(axisName, value) => {
@@ -333,12 +425,13 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
                         <div></div>
                     </Gamepad>
                     <div className="remote-control-panel">
+                        {RCMinimizeArrow}
                         <AnalogStick
                             analogStickType={AnalogStickTypes.LEFT}
                             handleAnalogStickMove={(event) =>
                                 handleAxisInput(event.y, AnalogStickTypes.LEFT)
                             }
-                            onAnalogStickStop={onAnalogStickStop}
+                            onAnalogStickStop={resetThrottle}
                         />
                         <div className="rc-dashboard">
                             <div className="selection-controls">
@@ -352,12 +445,15 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
                             handleAnalogStickMove={(event) =>
                                 handleAxisInput(event.x, AnalogStickTypes.RIGHT)
                             }
-                            onAnalogStickStop={onAnalogStickStop}
+                            onAnalogStickStop={resetRudder}
                         />
                     </div>
                 </>
             );
         case ControlTypes.DIVE:
+            if (isMinimizedView) {
+                return RCMinimizedView;
+            }
             return (
                 <>
                     {/* Gamepad component listens for Xbox controller input in background */}
@@ -374,6 +470,7 @@ export default function RemoteControlPanel(props: RemoteControlPanelProps) {
                         <div></div>
                     </Gamepad>
                     <div className="remote-control-panel dive">
+                        {RCMinimizeArrow}
                         <DiveInputs
                             rcDiveParameters={rcDiveParameters}
                             onChange={handleRCDiveChange}

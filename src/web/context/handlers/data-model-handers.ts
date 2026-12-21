@@ -3,6 +3,7 @@ import {
     ButtonNames,
     HubAccordionStates,
     BotAccordionStates,
+    WaypointSections,
 } from "../../types/context-types";
 import { JaiaActions } from "../jaia-actions";
 import { bots } from "../../data/bots/bots";
@@ -10,6 +11,7 @@ import { hubs } from "../../data/hubs/hubs";
 import { jaiaGlobal } from "../../data/jaia_global/jaia-global";
 import { missionSet } from "../../data/mission_set/mission-set";
 import { taskPackets } from "../../data/task_packets/task-packets";
+import { taskPacketFilter } from "../../data/task_packets/task-packet-filter";
 import { gridPlan } from "../../data/survey_planner/grid-plan";
 import { rallyPoints } from "../../data/rally_points/rally-points";
 import { missionsManager } from "../../data/missions_manager/missions-manager";
@@ -21,6 +23,7 @@ import { syncOpenLayers } from "./handler-utils";
 const defaultHubAccordionStates: HubAccordionStates = {
     quickLook: false,
     commands: false,
+    health: false,
     links: false,
 };
 
@@ -68,17 +71,20 @@ export function handleInit(mutableState: JaiaContextType) {
         jaiaGlobal: jaiaGlobal,
         missionsManager: missionsManager,
         taskPackets: taskPackets,
+        taskPacketFilter: taskPacketFilter,
         exclusionZoneSet: exclusionZoneSet,
         pendingReroute: null,
         pendingWaypointRemoval: null,
         placementError: "",
         visibleDetails: NodeTypes.NONE,
         visiblePanel: ButtonNames.NONE,
+        visibleWaypointSection: WaypointSections.NONE,
         hubAccordionStates: defaultHubAccordionStates,
         botAccordionStates: defaultBotAccordionStates,
         mapLayerAccordionStates: defaultMapLayerAccordionStates,
         missionAccordionStates: {},
         previousTick: bots.getTick(),
+        previousTaskPacketRevision: taskPackets.getRevision(),
     };
 
     saveHistory(completeInit, JaiaActions.INIT);

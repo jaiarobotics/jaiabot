@@ -690,6 +690,14 @@ export interface Goal {
 export interface Recovery {
     recover_at_final_goal?: boolean;
     location?: GeographicCoordinate;
+    sleep_once_goal_reached?: boolean;
+}
+
+export interface Segment {
+    start_goal_index: number;
+    lane_start_goal_indices?: number[];
+    speed?: number;
+    bottom_depth_safety_params?: BottomDepthSafetyParams;
 }
 
 export interface MissionPlan {
@@ -704,6 +712,7 @@ export interface MissionPlan {
     repeats?: number;
     trail?: TrailParameters;
     mission_name?: string;
+    segments?: Segment[];
 }
 
 export interface TransitUpdate {
@@ -1090,6 +1099,7 @@ export interface TaskPacket {
     type?: TaskType;
     dive?: DivePacket;
     drift?: DriftPacket;
+    mission_name?: string;
 }
 
 export interface SurfaceBounds {

@@ -1,8 +1,9 @@
 import cloneDeep from "lodash/cloneDeep";
 import Task from "../tasks/task";
+import SafetyReturnTask from "../tasks/safety-return-task";
 import Mission from "../mission_set/mission";
-import { UNASSIGNED_ID, MAX_WAYPOINTS } from "../../utils/constants";
-import { BottomDepthSafetyParams, GeographicCoordinate } from "../../types/protobuf-types";
+import { UNASSIGNED_ID, MAX_WAYPOINTS, MAX_LANES_PER_BOT } from "../../utils/constants";
+import { BottomDepthSafetyParams, GeographicCoordinate, Segment } from "../../types/protobuf-types";
 
 export enum GridPlanningStates {
     ACCEPTING_MISSION_START_LOCATION = 1,
@@ -50,7 +51,7 @@ export class GridPlan {
     private surveyTask: Task;
     private startTask: Task;
     private endTask: Task;
-    private srpTask: Task;
+    private srpTask: SafetyReturnTask;
     private state: GridPlanningStates;
     private missions: Map<number, Mission>;
     private maxWaypointsPerLane: number;
@@ -64,7 +65,7 @@ export class GridPlan {
         this.surveyTask = new Task(true);
         this.startTask = new Task(true);
         this.endTask = new Task(true);
-        this.srpTask = new Task(true);
+        this.srpTask = new SafetyReturnTask();
         this.missions = new Map<number, Mission>();
         this.maxWaypointsPerLane = MAX_WAYPOINTS;
     }
@@ -74,7 +75,7 @@ export class GridPlan {
         this.surveyTask = new Task(true);
         this.startTask = new Task(true);
         this.endTask = new Task(true);
-        this.srpTask = new Task(true);
+        this.srpTask = new SafetyReturnTask();
         this.missions = new Map<number, Mission>();
     }
 
@@ -166,7 +167,7 @@ export class GridPlan {
         return this.srpTask;
     }
 
-    setSRPTask(srpTask: Task) {
+    setSRPTask(srpTask: SafetyReturnTask) {
         this.srpTask = srpTask;
     }
 
@@ -186,17 +187,32 @@ export class GridPlan {
         this.missions = missions;
     }
 
+    /**
+     * Caps the number of lanes so no Bot is assigned more than MAX_LANES_PER_BOT lanes,
+     * the most lane starts a mission plan can carry. A Bot count of 0 is left unclamped,
+     * since it only occurs while the input is being edited.
+     *
+     * @returns {void}
+     */
+    clampNumOfLanesToBots() {
+        if (this.numOfBots > 0) {
+            this.numOfLanes = Math.min(this.numOfLanes, this.numOfBots * MAX_LANES_PER_BOT);
+        }
+    }
+
     getMaxWaypointsPerLane() {
         return this.maxWaypointsPerLane;
     }
 
     /**
-     * Sets the max waypoints per lane based on the number of lanes per Bot
+     * Sets the max waypoints per lane based on the number of lanes per Bot. With fewer than
+     * one Bot, each lane is its own mission.
      *
      * @returns {void}
      */
     calculateMaxPointsPerLane() {
-        const lanesPerBot = Math.ceil(this.getNumOfLanes() / this.getNumOfBots());
+        const lanesPerBot =
+            this.numOfBots < 1 ? 1 : Math.ceil(this.getNumOfLanes() / this.getNumOfBots());
         this.maxWaypointsPerLane = Math.floor(MAX_WAYPOINTS / lanesPerBot) - ENDPOINTS;
     }
 
@@ -204,11 +220,15 @@ export class GridPlan {
      * When the number of lanes exceeds the number of Bots, the extra lanes
      * will be shared among the Bots. Bots can be assigned multiple adjacent lanes.
      * Each additional lane does not require the Bot to transit to the
-     * mission start + end points.
+     * mission start + end points. With fewer than one Bot, each lane stays its own mission.
      *
      * @returns {void}
      */
     fitLanesToBots() {
+        if (this.numOfBots < 1) {
+            return;
+        }
+
         const lanesPerBot = Math.floor(this.numOfLanes / this.numOfBots);
         let extraLanes = this.numOfLanes % this.numOfBots;
         let lanesCovered = 0;
@@ -220,19 +240,28 @@ export class GridPlan {
 
         while (lanesCovered < this.numOfLanes) {
             let updatedLanesPerBot = lanesPerBot;
+            let nextLaneStartIndex = 1;
+
             if (extraLanes > 0) {
                 updatedLanesPerBot += 1;
                 extraLanes -= 1;
             }
 
             const baseMission = new Mission();
+            const segment: Segment = {
+                start_goal_index: 0,
+                lane_start_goal_indices: [nextLaneStartIndex],
+            };
             baseMission.setMissionID(missionID);
 
             for (let i = lanesCovered; i < lanesCovered + updatedLanesPerBot; i++) {
                 const mission = this.missions.get(i + 1);
-                // Remove mission end location if not last lane in group
+                // Do not count start + end points
+                nextLaneStartIndex += mission.getWaypoints().length - 2;
+                // Remove mission end location and mark where the next lane starts if not last lane in group
                 if (i + 1 < lanesCovered + updatedLanesPerBot) {
                     mission.getWaypoints().pop();
+                    segment.lane_start_goal_indices.push(nextLaneStartIndex);
                 }
 
                 // Remove mission start location if not first lane in group
@@ -241,9 +270,9 @@ export class GridPlan {
                 }
 
                 baseMission.addWaypoints(cloneDeep(mission.getWaypoints()));
+                baseMission.setSegments([segment]);
                 this.missions.delete(mission.getMissionID());
             }
-
             this.missions.set(baseMission.getMissionID(), baseMission);
             lanesCovered += updatedLanesPerBot;
             missionID += 1;

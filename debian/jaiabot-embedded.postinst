@@ -9,10 +9,16 @@ JAIA_TYPE=$RET
 db_get jaiabot-embedded/bot_type
 JAIA_BOT_TYPE=$RET
 
+IS_CLOUDHUB=false
+
 if [ "$JAIA_TYPE" = "bot" ]; then
     db_get jaiabot-embedded/bot_id
     BOT_OR_HUB_INDEX=$RET
     BOT_OR_HUB_FINAL_OCTET=$((BOT_OR_HUB_INDEX + 100))
+    db_get jaiabot-embedded/bot_vin
+    JAIA_BOT_VIN=$RET
+    db_get jaiabot-embedded/tail_serial_number
+    JAIA_TAIL_SERIAL_NUMBER=$RET
     if [ "$JAIA_BOT_TYPE" = "none" ]; then
         JAIA_BOT_TYPE="hydro"
         db_set jaiabot-embedded/bot_type "hydro"
@@ -24,6 +30,10 @@ elif [ "$JAIA_TYPE" = "hub" ]; then
     BOT_OR_HUB_FINAL_OCTET=$((BOT_OR_HUB_INDEX + 10))
     JAIA_BOT_TYPE="none"
     db_set jaiabot-embedded/bot_type "none"
+
+    if [ "$BOT_OR_HUB_INDEX" = "30" ]; then
+       IS_CLOUDHUB=true
+    fi
 fi
 
 db_get jaiabot-embedded/fleet_id
@@ -78,6 +88,10 @@ echo "<<<<< Updating wifi configuration complete (IP address changes won't take 
 echo ">>>>> Updating hub0 address ... "
 sed -i "s/.*hub0/10.23.${FLEET_INDEX}.10 hub0/" /etc/hosts
 echo "<<<<< Updating hub0 address complete!"
+
+echo ">>>>> Enabling I2C bus 0 ... "
+/usr/bin/jaia_enable_i2c0.sh
+echo "<<<<< Enabling I2C bus 0 complete!"
 
 
 echo ">>>>> Installing and enabling systemd services ... "
@@ -160,6 +174,7 @@ JAIA_ADDITIONAL_SENSORS="$(echo $RET | sed 's/,/ /g')"
                                          --arduino_type=${JAIA_ARDUINO_TYPE} \
                                          --pam_connection_type=${JAIA_PAM_CONNECTION_TYPE} \
                                          --bot_type=${JAIA_BOT_TYPE} \
+                                         --bot_vin=${JAIA_BOT_VIN} \
                                          --imu_install_type=${JAIA_IMU_INSTALL_TYPE} \
                                          --data_offload_ignore_type=${JAIA_DATA_OFFLOAD_IGNORE_TYPE} \
                                          --motor_harness_type=${JAIA_MOTOR_HARNESS_TYPE} \
@@ -169,7 +184,8 @@ JAIA_ADDITIONAL_SENSORS="$(echo $RET | sed 's/,/ /g')"
                                          --comms_links ${JAIA_COMMS_LINKS} \
                                          --camera_positions ${JAIA_CAMERA_POSITIONS} \
                                          --dccl_encryption_password=${JAIA_DCCL_ENCRYPTION_PASSWORD} \
-                                         --additional_sensors ${JAIA_ADDITIONAL_SENSORS}
+                                         --additional_sensors ${JAIA_ADDITIONAL_SENSORS} \
+                                         --tail_serial_number=${JAIA_TAIL_SERIAL_NUMBER}
 
 echo "<<<<< Installing and enabling systemd services complete!"
 
@@ -240,10 +256,12 @@ fi
 
 echo "jaiabot-embedded version: $(dpkg-query --show --showformat='${Version}' jaiabot-embedded)" > /etc/jaiabot/software_version
 
-if [ ! -f /etc/apt/apt.conf.d/99disable-auto-upgrades ]; then
-    echo 'APT::Periodic::Update-Package-Lists "0";' > /etc/apt/apt.conf.d/99disable-auto-upgrades
-    echo 'APT::Periodic::Unattended-Upgrade "0";' >> /etc/apt/apt.conf.d/99disable-auto-upgrades
-    systemctl disable --now apt-daily.timer apt-daily-upgrade.timer
+if [ ! $IS_CLOUDHUB ]; then  
+    if [ ! -f /etc/apt/apt.conf.d/99disable-auto-upgrades ]; then
+        echo 'APT::Periodic::Update-Package-Lists "0";' > /etc/apt/apt.conf.d/99disable-auto-upgrades
+        echo 'APT::Periodic::Unattended-Upgrade "0";' >> /etc/apt/apt.conf.d/99disable-auto-upgrades
+        systemctl disable --now apt-daily.timer apt-daily-upgrade.timer
+    fi
 fi
 
 #DEBHELPER#

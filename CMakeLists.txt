@@ -55,7 +55,7 @@ file(MAKE_DIRECTORY ${project_INTERMEDIATE_DIR})
 
 # Write the version to a simple text file for scripts to use
 if(PROJECT_VERSION_GITHASH)
-  file(WRITE ${project_SHARE_DIR}/version.txt ${PROJECT_VERSION_GITDESCRIBE})
+  file(WRITE ${project_SHARE_DIR}/version.txt "${PROJECT_GIT_VERSION}${PROJECT_DIRTY_REV_STRING}")
 endif()
 
 ## set the cmake defaults for libraries and binaries
@@ -99,8 +99,17 @@ else()
   option(build_arduino "Build Arduino code (requires arduino-cli)" OFF)
 endif()
 
+find_program(STM32_MAKE arm-none-eabi-gcc)
+if(STM32_MAKE)
+  option(build_stm32 "Build STM32 firmware (requires arm-none-eabi-gcc)" ON)
+else()
+  message(STATUS "Did not find arm-none-eabi-gcc, so not building STM32 firmware")
+  option(build_stm32 "Build STM32 firmware (requires arm-none-eabi-gcc)" OFF)
+endif()
+
 option(build_web "Build web ui code (requires npm)" ON)
 option(build_jdv "Build jdv ui code (requires npm)" ON)
+option(build_python_venv "Build the Python venv used by the dev/sim scripts (requires python3-venv)" ON)
 
 
 # configure the headers to build/include
@@ -117,12 +126,23 @@ file(GLOB_RECURSE NANOPB_OPTIONS_FILES RELATIVE ${project_SRC_DIR}/lib/messages
 foreach(I ${INCLUDE_FILES})
   configure_file(${project_SRC_DIR}/lib/${I} ${project_INC_DIR}/jaiabot/${I} @ONLY)
 endforeach()
+
+# Create output directories before copying files
+foreach(I ${PROTO_FILES})
+  get_filename_component(OUT_DIR_CPP ${project_INC_DIR}/jaiabot/messages/${I} DIRECTORY)
+  file(MAKE_DIRECTORY ${OUT_DIR_CPP})
+  get_filename_component(OUT_DIR_NANOPB ${project_INC_DIR}/nanopb/jaiabot/messages/${I} DIRECTORY)
+  file(MAKE_DIRECTORY ${OUT_DIR_NANOPB})
+endforeach()
+
 foreach(I ${PROTO_FILES})
   configure_file(${project_SRC_DIR}/lib/messages/${I} ${project_INC_DIR}/jaiabot/messages/${I} @ONLY)
   configure_file(${project_SRC_DIR}/lib/messages/${I} ${project_INC_DIR}/nanopb/jaiabot/messages/${I} @ONLY)
 endforeach()
 
 foreach(I ${NANOPB_OPTIONS_FILES})
+  get_filename_component(OUT_DIR ${project_INC_DIR}/nanopb/jaiabot/messages/${I} DIRECTORY)
+  file(MAKE_DIRECTORY ${OUT_DIR})
   configure_file(${project_SRC_DIR}/lib/messages/${I} ${project_INC_DIR}/nanopb/jaiabot/messages/${I} @ONLY)
 endforeach()
 
@@ -173,6 +193,8 @@ file(COPY ${project_ROOTFS_DIR}/customization/includes.chroot/etc/jaiabot/init/f
 
 install(DIRECTORY ${project_SHARE_DIR}/ DESTINATION ${CMAKE_INSTALL_PREFIX}/share
   PATTERN "arduino" EXCLUDE # this is specially installed by ArduinoCompile.cmake
+  PATTERN "stm32" EXCLUDE
+  PATTERN "venv" EXCLUDE # jaiabot-python.postinst builds this on the target, see src/python/CMakeLists.txt
   )
 
 unset(PROJECT_LIBRARY_LIST CACHE)
@@ -181,6 +203,11 @@ unset(PROJECT_APP_LIST CACHE)
 # share
 # install config
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/config DESTINATION share/jaiabot USE_SOURCE_PERMISSIONS)
+
+# install stm32 scripts and tools
+if(build_stm32)
+  install(DIRECTORY ${CMAKE_SOURCE_DIR}/scripts/stm32 DESTINATION share/jaiabot USE_SOURCE_PERMISSIONS)
+endif()
 
 # etc
 option(install_motd "Install MOTD script" ON)
@@ -206,6 +233,7 @@ set(scripts_to_install
   data-offload/jaiahub-dataoffload-cloudhub.sh
   # Firmware scripts
   jaia_firm_backup_date.sh
+  jaia_firm_arduino_flash.sh
   reset-bio-payload-board.sh
   geotiff_format.py
   geotiff_scan.sh
@@ -218,6 +246,8 @@ set(scripts_to_install
   system/jaia_update_ufw_rules.sh
   system/jaia_update_network.sh
   system/jaia_iridium_tunnel.sh
+  system/jaia_enable_i2c0.sh
+  system/jaia_configure_authelia.sh
   # Fleet config
   fleet/jaia-create-fleet-config.sh
   fleet/jaia-generate-first-boot.py
@@ -228,12 +258,14 @@ set(scripts_to_install
   init/jaia-create-ansible-inventory.sh
   )
 
+# Sourced at runtime for the versions of third-party packages
+install(FILES ${CMAKE_SOURCE_DIR}/scripts/common-versions.env DESTINATION share/jaiabot)
+
 # Iterate over each script to install and copy
 foreach(script ${scripts_to_install})
     install(PROGRAMS ${project_SCRIPTS_DIR}/${script} DESTINATION ${CMAKE_INSTALL_BINDIR})
     configure_file(${project_SCRIPTS_DIR}/${script} ${project_BIN_DIR} COPYONLY)
 endforeach()
-
 
 option(enable_testing "Enable building of tests using CTest (if set to ON, you can run tests with 'make test')" OFF)
 if(enable_testing)
@@ -251,7 +283,7 @@ endforeach()
 
 if(export_goby_interfaces)
   # remove splines= when https://gitlab.com/graphviz/graphviz/-/issues/1408 fix is available (3.y)?
-  set(INTERFACE_COMMON_PARAMS "--splines=line;--omit-group-regex=jaiabot::state_change;--omit-node-regex='.*statechart::Notify.*'")
+  set(INTERFACE_COMMON_PARAMS "--omit-group-regex=jaiabot::state_change;--omit-node-regex='.*statechart::Notify.*'")
   generate_interfaces_figure(${project_SRC_DIR}/doc/deployment/simulation_deployment.yml ${YML_OUT_DIR} simulation_interfaces.svg "--no-disconnected;${INTERFACE_COMMON_PARAMS}")
   generate_interfaces_figure(${project_SRC_DIR}/doc/deployment/simulation_deployment.yml ${YML_OUT_DIR} simulation_interfaces_no_interthread.svg "--omit-interthread;--no-disconnected;${INTERFACE_COMMON_PARAMS}")
   generate_interfaces_figure(${project_SRC_DIR}/doc/deployment/simulation_deployment.yml ${YML_OUT_DIR} simulation_interfaces_inc_unused.svg "${INTERFACE_COMMON_PARAMS}")

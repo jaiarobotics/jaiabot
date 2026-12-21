@@ -25,12 +25,20 @@ import {
     handleToggleBottomDive,
     handleToggleHydrophone,
     handleToggleConstantHeadingSelect,
+    handleChangeCoordinateSystem,
 } from "./handlers/waypoint-handlers";
 import {
     handleAddRallyPoint,
     handleDeleteRallyPoint,
     handleSendRallyMission,
 } from "./handlers/rally-point-handlers";
+import {
+    handleChangeTaskPacketWindow,
+    handleChangeTaskPacketSelection,
+    handleChangeTaskPacketSlider,
+    handleCommitTaskPacketSlider,
+    handleResetTaskPacketFilter,
+} from "./handlers/task-packet-filter-handlers";
 import { handleSentCommand } from "./handlers/command-handlers";
 import {
     handleClosedRallyPanel,
@@ -53,6 +61,7 @@ import {
     handleClickedWaypoint,
     handleClickedRallyPoint,
     handleClickedTaskPacket,
+    handleClickedWaypointSection,
 } from "./handlers/selection-handlers";
 import { handleClickedUndo } from "./handlers/history-handlers";
 import { handleChangeGridPlanningState } from "./handlers/survey-handlers";
@@ -125,6 +134,30 @@ export const actionConfigs: Map<JaiaActions, ActionConfig> = new Map([
         JaiaActions.CHANGE_TASK_PACKET_VISIBILITY,
         { handler: handleChangeTaskPacketVisibility, tracked: false },
     ],
+    [
+        JaiaActions.CHANGE_TASK_PACKET_WINDOW,
+        { handler: handleChangeTaskPacketWindow, tracked: false },
+    ],
+    [
+        JaiaActions.CHANGE_TASK_PACKET_SELECTION,
+        { handler: handleChangeTaskPacketSelection, tracked: false },
+    ],
+    [
+        JaiaActions.CHANGE_TASK_PACKET_SLIDER,
+        { handler: handleChangeTaskPacketSlider, tracked: false },
+    ],
+    [
+        JaiaActions.COMMIT_TASK_PACKET_SLIDER,
+        { handler: handleCommitTaskPacketSlider, tracked: false },
+    ],
+    [
+        JaiaActions.RESET_TASK_PACKET_FILTER,
+        { handler: handleResetTaskPacketFilter, tracked: false },
+    ],
+    [
+        JaiaActions.CHANGE_COORDINATE_SYSTEM,
+        { handler: handleChangeCoordinateSystem, tracked: false },
+    ],
 
     // Survey Actions
     [JaiaActions.SURVEY_APPROVED, { handler: handleChangeGridPlanningState, tracked: true }],
@@ -184,6 +217,10 @@ export const actionConfigs: Map<JaiaActions, ActionConfig> = new Map([
     [JaiaActions.CLICKED_WAYPOINT, { handler: handleClickedWaypoint, tracked: false }],
     [JaiaActions.CLICKED_RALLY_POINT, { handler: handleClickedRallyPoint, tracked: false }],
     [JaiaActions.CLICKED_TASK_PACKET, { handler: handleClickedTaskPacket, tracked: false }],
+    [
+        JaiaActions.CLICKED_WAYPOINT_SECTION,
+        { handler: handleClickedWaypointSection, tracked: false },
+    ],
 
     // History Actions
     [JaiaActions.CLICKED_UNDO, { handler: handleClickedUndo, tracked: false }],

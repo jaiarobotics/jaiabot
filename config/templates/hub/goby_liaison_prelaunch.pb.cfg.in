@@ -11,6 +11,8 @@ add_home_tab: false
 add_scope_tab: false
 add_commander_tab: false
 
+upper_right_logo: "/jdv/favicon.png"
+upper_right_logo_link: "https://www.jaia.tech/"
 
 [jaiabot.protobuf.jaiabot_upgrade_config] { 
     role: $user_role
@@ -104,11 +106,12 @@ add_commander_tab: false
             display_name: "Current JaiaBot Version"
         }
         $limit
+        causes_hub_reboot: true
     }
 
     ansible_playbook {
         file: "major_upgrade/major-upgrade.yml" 
-        name: "Major Upgrade Jaiabot and Ubuntu release (Requires Major Upgrade image to be connected to this Hub via USB Key or CD)"
+        name: "Major Upgrade Jaiabot and Ubuntu release ($major_upgrade_note)"
         section: "Upgrade"
         role: USER
 
@@ -121,6 +124,12 @@ add_commander_tab: false
         input_var {
             name: "do_backup"
             display_name: "Make a backup of old Ubuntu filesystem to bot and hub data drives"
+            $major_upgrade_backup_values
+        }
+
+        input_var {
+            name: "has_cloudhub"
+            display_name: "This fleet has a CloudHub after this upgrade"
             value: "yes"
             value: "no"
         }
@@ -129,9 +138,9 @@ add_commander_tab: false
             name: "major_upgrade_error"
             display_name: "Error"
         }
-        
+
         causes_hub_reboot: true
-        $limit
+        $major_upgrade_limit
     }
 
     

@@ -57,6 +57,11 @@ class MissionManager : public goby::zeromq::MultiThreadApplication<config::Missi
         return test_modes_.count(mode);
     }
 
+    bool is_delegated(jaiabot::protobuf::MissionState state) const
+    {
+        return delegated_states_.count(state);
+    }
+
   private:
     void initialize() override;
     void finalize() override;
@@ -66,10 +71,11 @@ class MissionManager : public goby::zeromq::MultiThreadApplication<config::Missi
     void handle_command(const protobuf::Command& command);
     bool handle_command_fragment(const protobuf::Command& input_command_fragment,
                                  protobuf::Command& out_command);
-    void handle_bottom_dive_safety_params(const protobuf::BottomDepthSafetyParams);
 
     bool health_considered_ok(const goby::middleware::protobuf::VehicleHealth& vehicle_health);
     void handle_self_test_results(bool result); // TODO: replace with Protobuf message
+    template <typename Response>
+    void handle_motor_response(const Response& response, const char* source_name);
     void intervehicle_subscribe(const jaiabot::protobuf::IntervehicleSubscribeRequest& req);
 
     void check_forward_progress();
@@ -84,6 +90,7 @@ class MissionManager : public goby::zeromq::MultiThreadApplication<config::Missi
 
     std::set<jaiabot::config::MissionManager::EngineeringTestMode> test_modes_;
     std::set<jaiabot::protobuf::Error> ignore_errors_;
+    uint32_t consecutive_failed_health_reports_{0};
 
     // if we don't get latitude information, we'll compute depth based on mid-latitude
     // (45 degrees), which will introduce up to 0.27% error at 500 meters depth
@@ -105,6 +112,7 @@ class MissionManager : public goby::zeromq::MultiThreadApplication<config::Missi
     std::set<jaiabot::protobuf::MissionState> include_goal_timeout_states_;
 
     goby::middleware::protobuf::TransporterConfig latest_command_sub_cfg_;
+    goby::middleware::protobuf::TransporterConfig latest_bot_status_sub_cfg_;
     goby::middleware::protobuf::TransporterConfig latest_contact_update_sub_cfg_;
 
     // Store when we get a new hub
@@ -125,6 +133,8 @@ class MissionManager : public goby::zeromq::MultiThreadApplication<config::Missi
     };
 
     ForwardProgressData fwd_progress_data_;
+
+    std::set<jaiabot::protobuf::MissionState> delegated_states_;
 };
 
 } // namespace apps

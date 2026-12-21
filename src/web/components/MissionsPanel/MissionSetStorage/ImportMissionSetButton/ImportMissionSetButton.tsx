@@ -52,11 +52,15 @@ export default function ImportMissionSetButton(props: Props) {
         setIsDialogVisible(false);
         if (dialogAction === DialogActions.CONFIRMED) {
             const loadResults = await loadSnapshotFromFile();
+            if (!loadResults) {
+                return;
+            }
             if (loadResults.snapshot) {
                 jaiaDispatch({
                     type: JaiaActions.LOAD_MISSION_SET,
                     missionSetSnapshot: loadResults.snapshot,
                 });
+
                 if (loadResults.resultType === LoadResultType.OLD_FORMAT) {
                     setDialogWarningType(DialogWarningType.OLD_FORMAT);
                     setIsDialogVisible(true);

@@ -47,6 +47,12 @@ job-template-amd64: &job-template-amd64
   working_directory: /root/jaiabot
   steps:
     - checkout
+    - run: &run-submodule-sync
+        name: Sync git submodules
+        command: git submodule sync
+    - run: &run-submodule-update
+        name: Update git submodules
+        command: git submodule update --init --recursive
     - run: &run-add-gobysoft-packages-key
         name: Install packages.gobysoft.org key
         command: |
@@ -73,7 +79,7 @@ job-template-amd64: &job-template-amd64
         command: |
           apt-get update &&
           apt-get dist-upgrade -y 
-          [[ "${TARGET_ARCH}" == "amd64" ]] && apt-get install -y goby3-clang-tool dccl4-apps || true
+          [[ "${TARGET_ARCH}" == "amd64" ]] && apt-get install -y goby3-clang-tool dccl4-apps python3-venv gcc-arm-none-eabi libnewlib-arm-none-eabi curl || true
     - run: &run-build
         name: Build
         command: mkdir -p build && cd build && cmake -DCMAKE_BUILD_TYPE=Debug -Denable_testing=ON .. && cmake --build . -- -j4
@@ -330,6 +336,9 @@ commands:
     parameters:
       role_arn:
         type: string
+      ami_copy_regions:
+        type: string
+        default: ""
     steps:
       - checkout
       - attach_workspace:
@@ -404,6 +413,17 @@ commands:
               "Key=jaiabot-rootfs-gen_build-unixtime,Value=$(date -u +%s)" \
               "Key=jaiabot_version_when_built,Value=${JAIABOT_VERSION}" \
               "Key=goby_version_when_built,Value=${GOBY_VERSION}"
+      - run:
+          name: Copy new AMI to additional regions
+          command: |
+            ami_copy_regions="<< parameters.ami_copy_regions >>"
+            if [ -z "${ami_copy_regions}" ]; then
+              echo "No additional AMI regions configured"
+              exit 0
+            fi
+            image_id=$(jq -r '.ImportImageTasks[0].ImageId' result.json)
+            AMI_NAME=$(echo ${JAIABOT_IMAGE_NAME} | sed 's/+/[plus]/g' | sed 's/~/[tilde]/g')
+            rootfs/cloud/aws/copy_ami_to_regions.sh "${image_id}" "${AMI_NAME}" "${JAIABOT_ROOTFS_GEN_REPO}" "${JAIABOT_ROOTFS_GEN_REPO_VERSION}" ${ami_copy_regions}
 
             
 jobs:
@@ -565,7 +585,8 @@ jobs:
       - checkout
       - run: &run-install-apt-vbox
           name: Install apt dependencies
-          command: sudo apt-get update && sudo apt-get -y install dosfstools gcc-aarch64-linux-gnu git kpartx live-build sudo wget virtualbox
+          # virtualbox-source stands in for virtualbox-dkms, which may not build for the CI kernel; no VM is started here
+          command: sudo apt-get update && sudo apt-get -y install dosfstools gcc-aarch64-linux-gnu git kpartx live-build sudo wget virtualbox virtualbox-source
       - run: *run-set-deb-rep-and-version
       - run: *run-create-image
       - run:
@@ -694,6 +715,7 @@ jobs:
     steps:
       - aws-sync-command:
           role_arn: arn:aws:iam::120512385734:role/JaiaCircleCI
+          ami_copy_regions: "ca-central-1"
 
   aws-sync-govcloud:
     docker:
@@ -703,6 +725,7 @@ jobs:
       DISTRO_RELEASE_CODENAME: "noble"
     resource_class: medium
     steps:
+      # no ami_copy_regions: GovCloud is a separate partition, so AMIs cannot be copied to or from commercial regions
       - aws-sync-command:
           role_arn: arn:aws-us-gov:iam::497433381399:role/JaiaCircleCI        
 

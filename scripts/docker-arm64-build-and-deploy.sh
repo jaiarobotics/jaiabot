@@ -8,7 +8,7 @@
 ## Command line arguments is a list of Jaiabots to push deployed code to.
 ## If omitted, the code is just built, but not pushed
 ## Env var "jaiabot_systemd_type" can be set to one of: bot, hub, which will generate and enable the appropriate systemd services. If unset, the systemd services will not be installed and enabled
-## Env var "jaiabot_machine_type" can be set to one of: virtualbox, which will build amd64 binaries instead. If unset, the target will be the standard arm64 embedded system.
+## Env var "jaiabot_machine_type" can be set to one of: virtualbox, which will build amd64 binaries instead
 ## Env var "jaiabot_repo" can be set to one of: release, continuous, beta, test, which will set the repository to use for install 'apt' dependencies in the Docker container. If unset, "release" will be used.
 ## Env var "jaiabot_version" can be set to one of: 1.y, 2.y, etc. which will set the version of the 'apt' repository. If unset, the value of "$jaia_version_release_branch" will be used (the default for this current branch).
 ## Env var "jaiabot_distro" can be set to one of: focal, jammy which will set the Ubuntu distribution to use. If unset, the value of "$jaia_version_ubuntu_codename" will be used.
@@ -56,7 +56,6 @@ else
     mkdir -p ${build_dir}
     image_name=jaia_build_${distro}_${repo}_${version_lower}
 
-
     if [ "$(docker image ls ${image_name} --format='true')" != "true" ];
     then
         echo "🟢 Building the docker ${image_name} image"
@@ -86,11 +85,14 @@ else
         # Sync all directories
         rsync -za --force --relative --delete --exclude node_modules/ --exclude venv/ ./${build_dir}/bin ./${build_dir}/include ./${build_dir}/share/ ./${build_dir}/lib ./config ./scripts ${botuser}@"$remote":/home/${botuser}/jaiabot/
 
+        # STM32 artifacts are installed under ./${build_dir}/share/jaiabot/stm32/ and
+        # so are already synced above as part of ./${build_dir}/share/
+
         # Login to the target, and deploy the software
         ssh ${botuser}@"${remote}" "jaiabot_systemd_type=${jaiabot_systemd_type} jaiabot_machine_type=${jaiabot_machine_type} docker_libgoby_version=${docker_libgoby_version} docker_libdccl_version=${docker_libdccl_version} bash -c \"./jaiabot/scripts/arm64-deploy.sh ${build_dir}\""
 
         if [ ! -z $jaiabot_systemd_type ]; then
-            echo "When you're ready, ssh ${botuser}@${hostname} and run 'sudo systemctl start jaiabot'"
+            echo "When you're ready, ssh ${botuser}@${remote} and run 'sudo systemctl start jaiabot'"
         fi
 
     done

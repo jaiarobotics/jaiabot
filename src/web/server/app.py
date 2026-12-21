@@ -298,6 +298,67 @@ def delete_exclusion_zone(name: str):
     return JSONResponse({"status": "ok"})
 
 
+######## Mission sets
+
+MISSION_SETS_DIR = _LOG_DIR / 'mission-sets'
+
+
+def _mission_set_path(name: str) -> Path:
+    """Returns the filesystem path for a named mission set.
+
+    Raises ValueError if the name contains characters that could allow
+    directory traversal or other path manipulation.
+    """
+    if not name or '/' in name or '\\' in name or name.startswith('.') or '..' in name:
+        raise ValueError(f"Invalid mission set name: {name!r}")
+    return MISSION_SETS_DIR / f"{name}.json"
+
+
+@app.route('/jaia/v0/mission-sets', methods=['GET'])
+def list_mission_sets():
+    """Returns a sorted list of saved mission set names."""
+    MISSION_SETS_DIR.mkdir(parents=True, exist_ok=True)
+    names = sorted(p.stem for p in MISSION_SETS_DIR.glob("*.json"))
+    return JaiaResponse(names)
+
+
+@app.route('/jaia/v0/mission-sets/<name>', methods=['GET'])
+def get_mission_set(name: str):
+    """Returns the saved mission set with the given name."""
+    try:
+        path = _mission_set_path(name)
+    except ValueError as e:
+        return ErrorResponse(HTTPStatus.BAD_REQUEST, str(e))
+    if not path.exists():
+        return ErrorResponse(HTTPStatus.NOT_FOUND, f"Mission set not found: {name!r}")
+    return JSONResponse(string=path.read_text())
+
+
+@app.route('/jaia/v0/mission-sets/<name>', methods=['POST'])
+def save_mission_set(name: str):
+    """Saves (or overwrites) a named mission set."""
+    try:
+        path = _mission_set_path(name)
+    except ValueError as e:
+        return ErrorResponse(HTTPStatus.BAD_REQUEST, str(e))
+    MISSION_SETS_DIR.mkdir(parents=True, exist_ok=True)
+    path.write_text(request.get_data(as_text=True))
+    return JSONResponse({"status": "ok"})
+
+
+@app.route('/jaia/v0/mission-sets/<name>', methods=['DELETE'])
+def delete_mission_set(name: str):
+    """Deletes a named mission set."""
+    try:
+        path = _mission_set_path(name)
+    except ValueError as e:
+        return ErrorResponse(HTTPStatus.BAD_REQUEST, str(e))
+    if not path.exists():
+        return ErrorResponse(HTTPStatus.NOT_FOUND, f"Mission set not found: {name!r}")
+    path.unlink()
+    return JSONResponse({"status": "ok"})
+
+
 ######## Jaiabot Engineer & Debug
 
 @app.route('/jed/<path>', methods=['GET'])
@@ -339,6 +400,10 @@ def get_deth_contours():
     start_date = parseDate(request.args.get('startDate', (datetime.now() - timedelta(hours=14))))
     end_date = parseDate(request.args.get('endDate', ''))
     return JSONResponse(jaia_interface.get_depth_contours(start_date, end_date))
+
+@app.route('/jaia/v0/depth-contours', methods=['POST'])
+def post_depth_contours():
+    return JSONResponse(jaia_interface.get_depth_contours_for_task_packets(request.json))
 
 ######## Drift map
 
@@ -464,7 +529,13 @@ def get_ctd_profiles():
     """Provides access to CTD files on the Hub
     """
     dir = Path("/var/log/jaiabot/bot_offload")
-    files = list(dir.glob("*.unb")) if dir.exists() else []
+    downloaded_dir = Path("/var/log/jaiabot/ctd_downloaded")
+    downloaded_dir.mkdir(parents=True, exist_ok=True)
+    files = [
+        path
+        for path in dir.glob("*.unb")
+        if not (downloaded_dir / path.name).exists()
+    ] if dir.exists() else []
 
     if len(files) == 0:
         return Response(status=HTTPStatus.NO_CONTENT)
@@ -480,7 +551,16 @@ def get_ctd_profiles():
     ctd_archive = dir / "ctd_archive"
     ctd_archive.mkdir(parents=True, exist_ok=True)
     for ctd_file in files:
-        shutil.move(str(ctd_file), ctd_archive / ctd_file.name);
+        archived_file = ctd_archive / ctd_file.name
+        try:
+            shutil.move(str(ctd_file), archived_file)
+        except PermissionError:
+            if not archived_file.exists():
+                raise
+            logging.warning(
+                f"CTD profile archived but source could not be removed: {ctd_file}"
+            )
+        (downloaded_dir / ctd_file.name).touch()
     
     return send_file(
         zip_file,

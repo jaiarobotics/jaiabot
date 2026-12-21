@@ -58,6 +58,12 @@ constexpr goby::middleware::Group mcu_command{"jaiabot_sensors::mcu_command"};
 constexpr goby::middleware::Group mcu_calibration_command{
     "jaiabot_sensors::mcu_calibration_command"};
 
+constexpr goby::middleware::Group power_board_pb_data_out{
+    "jaiabot::power_board::mcu_pb_data_out"}; // parsed PowerBoardRequest
+constexpr goby::middleware::Group power_board_pb_data_in{
+    "jaiabot::power_board::mcu_pb_data_in"}; // parsed PowerBoardMessage
+constexpr goby::middleware::Group power_board_command{"jaiabot_power_board::mcu_command"};
+
 constexpr goby::middleware::Group aml_in{"jaiabot::sensors::aml::in"};
 constexpr goby::middleware::Group aml_out{"jaiabot::sensors::aml::out"};
 constexpr goby::middleware::Group aml{"jaiabot::sensors::aml"};
@@ -79,6 +85,8 @@ constexpr goby::middleware::Group powerstate_command{"jaiabot::powerstate_comman
 constexpr goby::middleware::Group mission_dive{"jaiabot::mission_dive"};
 constexpr goby::middleware::Group self_command{"jaiabot::self_command"};
 constexpr goby::middleware::Group state_change{"jaiabot::state_change"};
+constexpr goby::middleware::Group state_delegate_request{"jaiabot::state_delegate_request"};
+constexpr goby::middleware::Group state_delegate_response{"jaiabot::state_delegate_response"};
 constexpr goby::middleware::Group bot2bot_data{"jaiabot::bot2bot_data"};
 
 // hub manager
@@ -152,6 +160,14 @@ constexpr goby::middleware::Group script_step_end{"jaiabot::script_step_end"};
 
 // PPK recorder
 constexpr goby::middleware::Group ppk{"jaiabot::ppk"};
+
+// STORM variant
+namespace storm
+{
+constexpr goby::middleware::Group mission_report{"jaiabot::storm::mission_report"};
+constexpr goby::middleware::Group state_change{"jaiabot::storm::state_change"};
+constexpr goby::middleware::Group mcu_pb_data_in{"jaiabot::storm::mcu_pb_data_in"};
+} // namespace storm
 
 } // namespace groups
 } // namespace jaiabot
