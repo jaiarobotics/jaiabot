@@ -362,22 +362,8 @@ void jaiabot::apps::BotPidControl::publish_low_control()
             actual_heading_ += 360.0;
         }
 
-        if (!is_heading_constant_)
-        {
-            // Compute new rudder value
-            if (heading_pid_->need_compute())
-            {
-                heading_pid_->compute();
-            }
-        }
-        else
-        {
-            // Compute new rudder value
-            if (heading_constant_pid_->need_compute())
-            {
-                heading_constant_pid_->compute();
-            }
-        }
+        // Compute new rudder value
+        rudder_pid_handover_.compute(is_heading_constant_ ? *heading_constant_pid_ : *heading_pid_);
 
         glog.is_debug2() && glog << group("main") << "target_heading = " << target_heading_
                                  << ", actual_heading = " << actual_heading_
@@ -482,9 +468,9 @@ void jaiabot::apps::BotPidControl::setThrottleMode(const ThrottleMode newThrottl
 void jaiabot::apps::BotPidControl::toggleRudderPid(const bool enabled,
                                                    const bool is_heading_constant)
 {
-    if (enabled != _rudder_is_using_pid_)
+    if (!enabled)
     {
-        heading_pid_->reset_iterm();
+        rudder_pid_handover_.release();
     }
     _rudder_is_using_pid_ = enabled;
     is_heading_constant_ = is_heading_constant;
