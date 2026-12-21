@@ -33,7 +33,7 @@ export default function QuickLook(props: Props) {
 
     return (
         <DetailsAccordion
-            name={BotAccordionNames.QUICKLOOK}
+            botAccordionName={BotAccordionNames.QUICKLOOK}
             title="Quick Look"
             expanded={jaiaContext.botAccordionStates.quickLook}
         >
