@@ -137,7 +137,7 @@ Description: Compiled Arduino sketches for the Jaiabot Project
  The jaiabot project provides binaries and libraries for the Jaiabot Autonomous Underwater Vehicle: https://www.jaia.tech/
 
 Package: jaiabot-stm32
-Depends: ${shlibs:Depends}, ${misc:Depends}
+Depends: ${shlibs:Depends}, ${misc:Depends}, stm32flash
 Section: science
 Architecture: all
 Description: Compiled STM32 firmware and flashing tools for the Jaiabot Project
