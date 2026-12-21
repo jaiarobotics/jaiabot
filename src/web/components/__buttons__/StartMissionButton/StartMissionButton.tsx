@@ -78,6 +78,10 @@ export default function StartMissionButton(props: Props) {
             return DisabledCodes.NO_MISSION;
         }
 
+        if (!props.mission?.hasGoals()) {
+            return DisabledCodes.NO_WAYPOINTS;
+        }
+
         // Download queue check
 
         if (props.bot.getBatteryPercent() < MIN_BATTERY_PERCENT) {

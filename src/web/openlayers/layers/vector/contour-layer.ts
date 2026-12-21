@@ -4,7 +4,8 @@ import { layersZIndexes } from "../zindex";
 import { taskPackets } from "../../../data/task_packets/task-packets";
 import { taskPacketFilter } from "../../../data/task_packets/task-packet-filter";
 import { generateContourFeatures } from "../../features/contour-feature";
-import { jaia_rest_api } from "../../../utils/jaia-rest-api";
+import { jaia_rest_api, JaiaRESTAPIError } from "../../../utils/jaia-rest-api";
+import { warning } from "../../../utils/notifications";
 
 // Minimum bottom dives the backend needs to generate contours (pyjaia/contours.py)
 const MIN_BOTTOM_DIVES = 3;
@@ -12,6 +13,8 @@ const MIN_BOTTOM_DIVES = 3;
 class ContourLayer extends JaiaVectorLayer {
     // Increments per request so a slower earlier response can't overwrite a newer one
     private latestRequest = 0;
+    // This layer updates on every poll, so a persisting API error is reported once, not per poll
+    private reportedError?: string;
 
     constructor() {
         super(LayerTitles.CONTOUR_LAYER, layersZIndexes.get(LayerTitles.CONTOUR_LAYER));
@@ -45,6 +48,7 @@ class ContourLayer extends JaiaVectorLayer {
                 if (requestID !== this.latestRequest) {
                     return;
                 }
+                this.reportedError = undefined;
                 const features = generateContourFeatures(geoJSON);
                 const source = this.getVectorLayer().getSource();
                 source?.clear();
@@ -52,6 +56,13 @@ class ContourLayer extends JaiaVectorLayer {
             })
             .catch((error) => {
                 console.error(error);
+                if (requestID !== this.latestRequest) {
+                    return;
+                }
+                if (error instanceof JaiaRESTAPIError && error.message !== this.reportedError) {
+                    this.reportedError = error.message;
+                    warning(`Depth contours could not be generated (${error.message})`);
+                }
             });
     }
 }

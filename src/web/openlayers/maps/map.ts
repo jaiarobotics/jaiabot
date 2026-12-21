@@ -60,7 +60,10 @@ export function handleMapModeChange(mapMode: MapModes) {
             changeCursor(Cursors.CROSSHAIR);
             break;
         case MapModes.MEASURE:
-            map.addInteraction(measureLayer.createDrawInteraction());
+            // Re-entering must not stack a second Draw, since leaving removes only one
+            if (!measureLayer.getDraw()) {
+                map.addInteraction(measureLayer.createDrawInteraction());
+            }
             break;
         case MapModes.EXCLUSION_ZONE_DRAWING:
             // Zone panel active — Draw is managed separately via setExclusionZoneDrawActive().

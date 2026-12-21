@@ -62,10 +62,25 @@ export class JaiaRESTAPI {
             .finally(() => clearTimeout(timer));
     }
 
+    /**
+     * Sends a request whose successful response is GeoJSON rather than an APIResponse
+     *
+     * @param {APIRequest} api_request Request to send
+     * @returns {Promise<FeatureCollection<Geometry>>} The features the API returned
+     */
     async geojson_request(api_request: APIRequest): Promise<FeatureCollection<Geometry>> {
         return this.fetch_request(api_request)
             .then((response) => {
-                return response.json() as Promise<FeatureCollection<Geometry>>;
+                return response.json() as Promise<FeatureCollection<Geometry> | APIResponse>;
+            })
+            .then((response) => {
+                if ("error" in response && response.error) {
+                    throw new JaiaRESTAPIError(response.error.code, response.error.details);
+                }
+                if (!("type" in response) || response.type !== "FeatureCollection") {
+                    throw new Error("The API did not return a GeoJSON FeatureCollection");
+                }
+                return response;
             })
             .catch((error) => {
                 console.error("API Request Error:", error);

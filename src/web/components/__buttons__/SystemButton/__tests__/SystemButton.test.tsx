@@ -7,6 +7,7 @@ import { bots } from "../../../../data/bots/bots";
 import { jaia_rest_api } from "../../../../utils/jaia-rest-api";
 import { PortalBotStatus } from "@proto/jaiabot/messages/rest_api";
 import { MissionState } from "@proto/jaiabot/messages/mission";
+import { Warning } from "@proto/jaiabot/messages/health";
 import { SystemButtonTypes } from "../../../../types/jaia-system-types";
 
 jest.spyOn(jaia_rest_api, "request").mockResolvedValue({
@@ -105,4 +106,56 @@ test.each(testCases)("Click the Close button", async ({ type, ariaLabel }) => {
     const closeButton = screen.getByText("Close");
     await userEvent.click(closeButton);
     expect(screen.queryByText("Alert")).toBeNull();
+});
+
+describe("shutting down a Bot that still holds mission data", () => {
+    const stoppedMessage = "Mission data has not been offloaded from the Bot.";
+    const offloadFailedMessage = "A data offload failed, so mission data is still on the Bot.";
+
+    test("warns in the confirm dialog and still lets the operator shut down", async () => {
+        render(<SystemButton node={bots.getBot(1)} type={SystemButtonTypes.SHUTDOWN} />);
+        await userEvent.click(screen.getByLabelText("shutdown-individual-bot"));
+
+        expect(screen.getByText("Confirm")).toBeInTheDocument();
+        expect(screen.getByText(stoppedMessage)).toBeInTheDocument();
+
+        const request = jest.mocked(jaia_rest_api.request);
+        request.mockClear();
+        await userEvent.click(screen.getAllByText("Shutdown")[1]);
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    test("names a failed offload", async () => {
+        bots.setBot({
+            bot_status: {
+                bot_id: 3,
+                mission_state: MissionState.POST_DEPLOYMENT__IDLE,
+                warning: [Warning.WARNING__MISSION__DATA_OFFLOAD_FAILED],
+            },
+        });
+        render(<SystemButton node={bots.getBot(3)} type={SystemButtonTypes.SHUTDOWN} />);
+        await userEvent.click(screen.getByLabelText("shutdown-individual-bot"));
+
+        expect(screen.getByText(offloadFailedMessage)).toBeInTheDocument();
+    });
+
+    test("does not warn once the data is offloaded", async () => {
+        bots.setBot({
+            bot_status: { bot_id: 4, mission_state: MissionState.POST_DEPLOYMENT__IDLE },
+        });
+        render(<SystemButton node={bots.getBot(4)} type={SystemButtonTypes.SHUTDOWN} />);
+        await userEvent.click(screen.getByLabelText("shutdown-individual-bot"));
+
+        expect(screen.getByText("Confirm")).toBeInTheDocument();
+        expect(screen.queryByText(stoppedMessage)).toBeNull();
+        expect(screen.queryByText(offloadFailedMessage)).toBeNull();
+    });
+
+    test("does not warn before a reboot", async () => {
+        render(<SystemButton node={bots.getBot(1)} type={SystemButtonTypes.REBOOT} />);
+        await userEvent.click(screen.getByLabelText("reboot-individual-bot"));
+
+        expect(screen.getByText("Confirm")).toBeInTheDocument();
+        expect(screen.queryByText(stoppedMessage)).toBeNull();
+    });
 });

@@ -3,6 +3,7 @@ import { DialogActions } from "../../../types/context-types";
 interface DialogProps {
     isVisible: boolean;
     estimatedSize: string;
+    isTooLarge: boolean;
     onClose: (dialogAction: DialogActions) => void;
 }
 
@@ -20,6 +21,7 @@ export function DownloadTilesDialog(props: DialogProps) {
                 <div className="jaia-dialog">
                     <h1>Confirm</h1>
                     <p>Approximate download size: {props.estimatedSize}</p>
+                    {props.isTooLarge && <p>Zoom in to save a smaller area.</p>}
                     <div className="dialog-button-row">
                         <button
                             className="dialog-button"
@@ -29,6 +31,7 @@ export function DownloadTilesDialog(props: DialogProps) {
                         </button>
                         <button
                             className="dialog-button"
+                            disabled={props.isTooLarge}
                             onClick={() => props.onClose(DialogActions.CONFIRMED)}
                         >
                             Save

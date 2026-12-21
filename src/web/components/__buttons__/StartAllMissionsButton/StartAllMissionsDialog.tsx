@@ -43,16 +43,9 @@ export function StartAllMissionsDialog(props: DialogProps) {
      * @returns {string[]} The messages to be displayed in the dialog box
      */
     const generateMessage = () => {
-        const message: string[] = [];
-
-        // Halve the length to only count the names
-        const disabledCodesLength = Object.keys(DisabledCodes).length / 2;
-
-        for (let i = 1; i <= disabledCodesLength; i++) {
-            message.push(generateSubMessage(i));
-        }
-
-        return message;
+        return [...props.botReadyStates.keys()].map((disabledCode) =>
+            generateSubMessage(disabledCode),
+        );
     };
 
     /**
@@ -96,6 +89,9 @@ export function StartAllMissionsDialog(props: DialogProps) {
                 break;
             case DisabledCodes.NO_MISSION:
                 subMessage += `because ${botIDs.length > 1 ? "they do not have an assigned mission." : "it does not have an assigned mission."}`;
+                break;
+            case DisabledCodes.NO_WAYPOINTS:
+                subMessage += `because ${botIDs.length > 1 ? "their missions do not have any waypoints." : "its mission does not have any waypoints."}`;
                 break;
             case DisabledCodes.DOWNLOAD_QUEUE:
                 subMessage += `because ${botIDs.length > 1 ? "they are in the download queue." : "it is in the download queue."}`;
