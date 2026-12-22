@@ -99,6 +99,11 @@ except:
 
 log_file_dir = common.jaia_log_dir+ '/bot/' + str(bot_id)
 
+# Per simulated bot, so several can run aos_recorder_stand_in.py at once
+aos_sim_command_port = 24700 + 2 * bot_id
+aos_sim_console_port = aos_sim_command_port + 1
+aos_sim_shm = f'/acoustic_packets_bot{bot_id}'
+
 Path(log_file_dir).mkdir(parents=True, exist_ok=True)
 debug_log_file_dir=log_file_dir 
 templates_dir=common.jaia_templates_dir
@@ -366,15 +371,26 @@ elif common.app == 'jaiabot_imu_test':
                                      app_block=app_common,
                                      interprocess_block = interprocess_common))
 elif common.app == 'jaiabot_driver_pam':
+    # A simulated AOS bot talks to aos_recorder_stand_in.py instead of the hardware
+    aos_stand_in = is_simulation() and jaia_pam_type == 'aos'
+    aos_sim = ''
+    if aos_stand_in:
+        aos_sim = (f'address: "127.0.0.1" command_port: {aos_sim_command_port} '
+                   f'console_port: {aos_sim_console_port} shm_name: "{aos_sim_shm}" '
+                   f'audio_dir: "{log_file_dir}/pam_audio"')
     print(config.template_substitute(templates_dir+'/bot/jaiabot_driver_pam.pb.cfg.in',
                                      app_block=app_common,
                                      interprocess_block = interprocess_common,
-                                     simulate=str(is_simulation()).lower(),
+                                     simulate=str(is_simulation() and not aos_stand_in).lower(),
                                      status_frequency=1,
                                      connection_type=jaia_pam_connection_type,
                                      pam_type=jaia_pam_type,
                                      bot_id=bot_id,
-                                     fleet_id=fleet_id))
+                                     fleet_id=fleet_id,
+                                     aos_sim=aos_sim))
+elif common.app == 'aos_recorder_stand_in':
+    print(f'--shm {aos_sim_shm} --command-port {aos_sim_command_port} '
+          f'--console-port {aos_sim_console_port} --knock-every 60')
 elif common.app == 'jaiabot_fusion':
     print(config.template_substitute(templates_dir+'/bot/jaiabot_fusion.pb.cfg.in',
                                      app_block=app_common,

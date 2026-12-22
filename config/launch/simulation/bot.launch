@@ -37,6 +37,10 @@ jaiabot_comms_manager <(../../gen/bot.py jaiabot_comms_manager)
 [kill=SIGTERM] uSimMarine /tmp/jaiabot_sim_${jaia_bot_id}.moos
 # [kill=SIGTERM] pMarinePID /tmp/jaiabot_sim_${jaia_bot_id}.moos
 
+# AOS PAM bots (jaia_pam_type=aos): a stand-in recorder streams noise with a knock every minute
+[kill=SIGTERM,name=aos_recorder_stand_in] /bin/bash -c "echo $jaia_pam_type | grep -qx aos && exec ${jaia_share_dir}/jaiabot/python/venv/bin/python3 ${jaia_share_dir}/jaiabot/python/pam/aos_recorder_stand_in.py \$(../../gen/bot.py aos_recorder_stand_in) || sleep infinity"
+[kill=SIGTERM,name=jaiabot_driver_pam] /bin/bash -c "echo $jaia_pam_type | grep -qx aos && PYTHONPATH=${jaia_lib_dir}/jaiabot/python:${jaia_share_dir}/jaiabot/python/pyjaiaprotobuf/src exec ${jaia_share_dir}/jaiabot/python/venv/bin/python3 ${jaia_share_dir}/jaiabot/python/pam/jaiabot_driver_pam.py <(../../gen/bot.py jaiabot_driver_pam) || sleep infinity"
+
 jaiabot_pid_control <(../../gen/bot.py jaiabot_pid_control)
 jaiabot_engineering <(../../gen/bot.py jaiabot_engineering)
 

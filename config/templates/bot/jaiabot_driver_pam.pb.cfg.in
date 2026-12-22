@@ -8,4 +8,5 @@ pam_type: "$pam_type"
 aos {
     bot_id: $bot_id
     fleet_id: $fleet_id
+    $aos_sim
 }
