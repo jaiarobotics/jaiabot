@@ -133,7 +133,8 @@ message PamDriver
         optional int32 console_port = 12 [default = 22];
 
         // Reports a sound threshold_db louder than the median of the last background_sec, in the
-        // band band_low_hz to band_high_hz, held for min_duration_sec
+        // band band_low_hz to band_high_hz, held for min_duration_sec; or a transient, such as a
+        // knock, whose loudest few milliseconds are transient_threshold_db above their median
         message Detector
         {
             optional bool enabled = 1 [default = true];
@@ -146,6 +147,8 @@ message PamDriver
             optional double holdoff_sec = 7 [default = 30];
             // A longer sound is reported once it has lasted this long
             optional double max_event_sec = 8 [default = 10];
+            optional bool detect_transients = 9 [default = true];
+            optional double transient_threshold_db = 10 [default = 15];
         }
         optional Detector detector = 13;
     }

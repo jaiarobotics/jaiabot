@@ -8,11 +8,16 @@ import threading
 from collections import deque, namedtuple
 
 import numpy as np
+from scipy import signal
 
 log = logging.getLogger('pam')
 
 # As the recorder's own band levels use
 FFT_LENGTH = 4096
+# About 8 ms at 31250 Hz, short enough that a knock isn't averaged away
+PEAK_FFT_LENGTH = 256
+# Such short frames can't resolve mains hum from the detection band, so it is filtered out first
+PEAK_HIGHPASS_ORDER = 8
 FULL_SCALE = 32768.0
 # Each band must span this many FFT bins to be resolved
 MIN_BINS_PER_BAND = 4
@@ -22,9 +27,10 @@ PASSBAND_FRACTION = 0.45
 FLOOR_DB = -200.0
 
 Levels = namedtuple('Levels', ('time', 'duration', 'band_center', 'band_level',
-                               'detection_level', 'background_level'))
+                               'detection_level', 'background_level', 'detection_peak',
+                               'peak_background'))
 Event = namedtuple('Event', ('start_time', 'duration', 'peak_level', 'background_level',
-                             'peak_excess', 'band_low', 'band_high'))
+                             'peak_excess', 'band_low', 'band_high', 'transient'))
 
 
 def db(mean_square):
@@ -64,6 +70,7 @@ class Average:
         self.start = index * length
         self.total = 0
         self.count = 0
+        self.peak = 0.0
 
     def add(self, value):
         self.total = self.total + value
@@ -76,7 +83,8 @@ class Average:
 class LevelMeter:
     """Mean-square levels from 50%-overlapped Hann-windowed FFTs of the first channel: the
     detection band for each block_sec, and every decidecade band for each report_sec. Intervals
-    are aligned to the clock, and each frame counts in the one holding its centre."""
+    are aligned to the clock, and each frame counts in the one holding its centre. Each block and
+    report also has its detection peak: the loudest PEAK_FFT_LENGTH frame in the detection band."""
 
     # A larger jump in the recorder's timestamps is a gap in the stream
     MAX_TIME_JUMP_SEC = 0.1
@@ -86,6 +94,7 @@ class LevelMeter:
         self.on_block, self.on_report = on_block, on_report
         self.block_sec, self.report_sec = block_sec, report_sec
         self._window = np.hanning(FFT_LENGTH + 1)[:-1]
+        self._peak_window = np.hanning(PEAK_FFT_LENGTH + 1)[:-1]
         self.sample_rate = None
         self.band_center = []
         self._reset()
@@ -93,6 +102,11 @@ class LevelMeter:
     def _reset(self):
         self._buffer = np.zeros(0)
         self._buffer_start = None
+        self._peak_buffer = np.zeros(0)
+        self._peak_buffer_start = None
+        self._peak_filter_state = None
+        # loudest peak frame centred in each block not yet reported, by block index
+        self._peaks = {}
         self._block = None
         self._report = None
 
@@ -107,6 +121,13 @@ class LevelMeter:
         scale = df / (sample_rate * np.sum(self._window ** 2))
         self._band_weights = weights[:-1] * scale
         self._detection_weights = weights[-1] * scale
+        peak_df = sample_rate / PEAK_FFT_LENGTH
+        self._peak_weights = (bin_weights([(self.band_low, self.band_high)], sample_rate,
+                                          PEAK_FFT_LENGTH)[0]
+                              * peak_df / (sample_rate * np.sum(self._peak_window ** 2)))
+        self._peak_highpass = (signal.butter(PEAK_HIGHPASS_ORDER, self.band_low, 'highpass',
+                                             fs=sample_rate, output='sos')
+                               if self.band_low > 0 else None)
         self._reset()
 
     def add(self, samples, sample_rate, channels, end_time):
@@ -122,13 +143,41 @@ class LevelMeter:
 
         if self._buffer_start is None:
             self._buffer_start = start_time
+            self._peak_buffer_start = start_time
         self._buffer = np.concatenate((self._buffer, audio))
+        self._add_peaks(audio, sample_rate)
 
         hop = FFT_LENGTH // 2
         while len(self._buffer) >= FFT_LENGTH:
             self._frame(self._buffer[:FFT_LENGTH], self._buffer_start)
             self._buffer = self._buffer[hop:]
             self._buffer_start += hop / sample_rate
+
+    def _add_peaks(self, audio, sample_rate):
+        # Runs ahead of _frame, so a block's peaks are all in before the block ends
+        if self._peak_highpass is not None:
+            if self._peak_filter_state is None:
+                self._peak_filter_state = signal.sosfilt_zi(self._peak_highpass) * audio[0]
+            audio, self._peak_filter_state = signal.sosfilt(self._peak_highpass, audio,
+                                                            zi=self._peak_filter_state)
+        self._peak_buffer = np.concatenate((self._peak_buffer, audio))
+        hop = PEAK_FFT_LENGTH // 2
+        count = (len(self._peak_buffer) - PEAK_FFT_LENGTH) // hop + 1
+        if count <= 0:
+            return
+        frames = np.lib.stride_tricks.sliding_window_view(self._peak_buffer,
+                                                          PEAK_FFT_LENGTH)[::hop][:count]
+        power = np.abs(np.fft.rfft(frames * self._peak_window, axis=1)) ** 2
+        power[:, 1:-1] *= 2
+        levels = power @ self._peak_weights
+        centers = (self._peak_buffer_start
+                   + (np.arange(count) * hop + PEAK_FFT_LENGTH / 2) / sample_rate)
+        blocks = np.floor(centers / self.block_sec).astype(int)
+        for block in np.unique(blocks):
+            peak = float(levels[blocks == block].max())
+            self._peaks[block] = max(self._peaks.get(block, 0.0), peak)
+        self._peak_buffer = self._peak_buffer[count * hop:]
+        self._peak_buffer_start += count * hop / sample_rate
 
     def _frame(self, frame, start):
         power = np.abs(np.fft.rfft(frame * self._window)) ** 2
@@ -139,7 +188,13 @@ class LevelMeter:
 
         block = math.floor(center / self.block_sec)
         if self._block is not None and block != self._block.index:
-            self.on_block(self._block.start, self.block_sec, db(self._block.mean()))
+            self._block.peak = self._peaks.pop(self._block.index, 0.0)
+            for old in [index for index in self._peaks if index < self._block.index]:
+                del self._peaks[old]
+            self.on_block(self._block.start, self.block_sec, db(self._block.mean()),
+                          db(self._block.peak))
+            if self._report is not None:
+                self._report.peak = max(self._report.peak, self._block.peak)
             self._block = None
         if self._block is None:
             self._block = Average(block, self.block_sec)
@@ -150,7 +205,7 @@ class LevelMeter:
             # the detection band is averaged after the decidecade bands
             mean = self._report.mean()
             self.on_report(self._report.start, self.report_sec, [db(v) for v in mean[:-1]],
-                           db(mean[-1]))
+                           db(mean[-1]), db(self._report.peak))
             self._report = None
         if self._report is None:
             self._report = Average(report, self.report_sec)
@@ -159,8 +214,10 @@ class LevelMeter:
 
 class EventDetector:
     """Calls on_event for a level that stays threshold_db above the median of the last
-    background_sec for at least min_duration_sec. An event ends when the level drops
-    HYSTERESIS_DB below that, or after max_event_sec, and another can't start for holdoff_sec."""
+    background_sec for at least min_duration_sec, or for a transient: a block whose detection
+    peak is transient_threshold_db above the median of recent peaks. An event ends when both drop
+    HYSTERESIS_DB below their thresholds, or after max_event_sec, and another can't start for
+    holdoff_sec."""
 
     HYSTERESIS_DB = 3.0
 
@@ -168,47 +225,80 @@ class EventDetector:
         self.cfg = cfg
         self.on_event = on_event
         self.background = None
+        self.peak_background = None
         self._history = deque()
+        self._peak_history = deque()
         self._candidate = None
         self._event = None
         self._holdoff_until = None
 
-    def add(self, start, duration, level):
-        background = self._background(start)
+    def add(self, start, duration, level, peak=None):
+        self.background = self._median(self._history, start)
         self._history.append((start, level))
+        if peak is not None:
+            self.peak_background = self._median(self._peak_history, start)
+            self._peak_history.append((start, peak))
+        excess = self._excess(level, self.background)
+        peak_excess = (self._excess(peak, self.peak_background)
+                       if self.cfg.detect_transients else None)
         end = start + duration
 
         if self._event is not None:
-            self._extend(self._event, end, level, background)
-            if (level - background < self.cfg.threshold_db - self.HYSTERESIS_DB
+            self._extend(self._event, end, level, peak)
+            if (not self._above(excess, peak_excess, self.HYSTERESIS_DB)
                     or end - self._event['start'] >= self.cfg.max_event_sec):
                 self._finish()
             return
 
-        if (background is None or level - background < self.cfg.threshold_db
-                or (self._holdoff_until is not None and start < self._holdoff_until)):
+        if self._holdoff_until is not None and start < self._holdoff_until:
+            self._candidate = None
+            return
+
+        if peak_excess is not None and peak_excess >= self.cfg.transient_threshold_db:
+            self._event = self._candidate or self._new(start, level, peak, transient=True)
+            self._candidate = None
+            self._extend(self._event, end, level, peak)
+            return
+
+        if excess is None or excess < self.cfg.threshold_db:
             self._candidate = None
             return
 
         if self._candidate is None:
-            self._candidate = {'start': start, 'background': background, 'peak_level': level}
-        self._extend(self._candidate, end, level, background)
+            self._candidate = self._new(start, level, peak, transient=False)
+        self._extend(self._candidate, end, level, peak)
         if end - self._candidate['start'] >= self.cfg.min_duration_sec:
             self._event, self._candidate = self._candidate, None
 
-    def _extend(self, event, end, level, background):
-        event['end'] = end
-        event['peak_level'] = max(event['peak_level'], level)
+    @staticmethod
+    def _excess(level, background):
+        return None if level is None or background is None else level - background
 
-    def _background(self, time):
+    def _above(self, excess, peak_excess, margin):
+        return ((excess is not None and excess >= self.cfg.threshold_db - margin)
+                or (peak_excess is not None
+                    and peak_excess >= self.cfg.transient_threshold_db - margin))
+
+    def _new(self, start, level, peak, transient):
+        if transient:
+            return {'start': start, 'transient': True, 'background': self.peak_background,
+                    'peak_level': peak}
+        return {'start': start, 'transient': False, 'background': self.background,
+                'peak_level': level}
+
+    def _extend(self, event, end, level, peak):
+        event['end'] = end
+        current = peak if event['transient'] else level
+        if current is not None:
+            event['peak_level'] = max(event['peak_level'], current)
+
+    def _median(self, history, time):
         """Median of the last background_sec, once at least half of it has been heard."""
-        while self._history and self._history[0][0] < time - self.cfg.background_sec:
-            self._history.popleft()
-        if not self._history or time - self._history[0][0] < self.cfg.background_sec / 2:
-            self.background = None
-        else:
-            self.background = statistics.median(level for _, level in self._history)
-        return self.background
+        while history and history[0][0] < time - self.cfg.background_sec:
+            history.popleft()
+        if not history or time - history[0][0] < self.cfg.background_sec / 2:
+            return None
+        return statistics.median(level for _, level in history)
 
     def _finish(self):
         event, self._event = self._event, None
@@ -216,7 +306,8 @@ class EventDetector:
         self.on_event(Event(start_time=event['start'], duration=event['end'] - event['start'],
                             peak_level=event['peak_level'], background_level=event['background'],
                             peak_excess=event['peak_level'] - event['background'],
-                            band_low=self.cfg.band_low_hz, band_high=self.cfg.band_high_hz))
+                            band_low=self.cfg.band_low_hz, band_high=self.cfg.band_high_hz,
+                            transient=event['transient']))
 
 
 class SoundMonitor:
@@ -236,15 +327,18 @@ class SoundMonitor:
     def add(self, packet):
         self.meter.add(packet.samples, packet.sample_rate, packet.channels, packet.end_time)
 
-    def _on_report(self, start, duration, band_levels, detection_level):
+    def _on_report(self, start, duration, band_levels, detection_level, detection_peak):
         levels = Levels(time=start, duration=duration, band_center=list(self.meter.band_center),
                         band_level=band_levels, detection_level=detection_level,
-                        background_level=self.detector.background)
+                        background_level=self.detector.background,
+                        detection_peak=detection_peak,
+                        peak_background=self.detector.peak_background)
         with self._lock:
             self._levels.append(levels)
 
     def _on_event(self, event):
-        log.info(f'PAM event: {event.peak_excess:.1f} dB above background for '
+        kind = 'transient' if event.transient else 'sustained'
+        log.info(f'PAM event ({kind}): {event.peak_excess:.1f} dB above background for '
                  f'{event.duration:.2f} s')
         with self._lock:
             self._events.append((event, self.position()))

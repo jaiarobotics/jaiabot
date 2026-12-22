@@ -19,7 +19,8 @@ T0 = 1796932800.0
 
 def detector_cfg(**overrides):
     cfg = dict(enabled=True, band_low_hz=100, band_high_hz=10000, threshold_db=12,
-               min_duration_sec=0.5, background_sec=60, holdoff_sec=30, max_event_sec=10)
+               min_duration_sec=0.5, background_sec=60, holdoff_sec=30, max_event_sec=10,
+               detect_transients=True, transient_threshold_db=15)
     cfg.update(overrides)
     return SimpleNamespace(**cfg)
 
@@ -31,6 +32,13 @@ def tone(seconds, hz, amplitude, rate=RATE):
 
 def noise(seconds, rms, seed=1, rate=RATE):
     return np.random.default_rng(seed).normal(0, rms, round(seconds * rate))
+
+
+def knock(audio, at, amplitude, hz=2000, decay_sec=0.002, rate=RATE):
+    """Adds a decaying tone burst, like a knock, starting at sample `at`."""
+    t = np.arange(round(10 * decay_sec * rate)) / rate
+    audio[at:at + len(t)] += amplitude * np.exp(-t / decay_sec) * np.sin(2 * np.pi * hz * t)
+    return audio
 
 
 def packets(audio, start=T0, rate=RATE):
@@ -73,14 +81,15 @@ class TestLevelMeter(unittest.TestCase):
     def test_a_full_scale_sine_is_minus_3_dB(self):
         _, blocks, _ = run_meter(tone(2, 1000, 1.0))
         self.assertTrue(blocks)
-        for _, duration, level in blocks:
+        for _, duration, level, peak in blocks:
             self.assertEqual(duration, 0.25)
             self.assertAlmostEqual(level, -3.01, places=1)
+            self.assertAlmostEqual(peak, -3.01, delta=0.2)
 
     def test_a_tone_shows_in_its_own_band(self):
         meter, _, reports = run_meter(tone(3, 1000, 0.1))
         self.assertEqual(len(reports), 2)
-        start, duration, band_levels, detection_level = reports[0]
+        start, duration, band_levels, detection_level, _ = reports[0]
         self.assertAlmostEqual(start, T0)
         self.assertEqual(duration, 1.0)
         loudest = int(np.argmax(band_levels))
@@ -91,13 +100,29 @@ class TestLevelMeter(unittest.TestCase):
 
     def test_a_tone_outside_the_detection_band_is_not_counted(self):
         _, blocks, _ = run_meter(tone(1, 12000, 0.1))
-        self.assertLess(max(level for _, _, level in blocks), -80)
+        self.assertLess(max(level for _, _, level, _ in blocks), -80)
+        self.assertLess(max(peak for _, _, _, peak in blocks), -60)
 
     def test_white_noise_level_matches_its_power_in_the_band(self):
         rms = 0.01
         _, blocks, _ = run_meter(noise(3, rms))
         expected = 10 * np.log10(rms ** 2 * (10000 - 100) / (RATE / 2))
-        self.assertAlmostEqual(np.median([level for _, _, level in blocks]), expected, delta=0.5)
+        self.assertAlmostEqual(np.median([level for _, _, level, _ in blocks]), expected, delta=0.5)
+        # the loudest of ~60 short frames sits a few dB above the mean
+        excess = np.median([peak - level for _, _, level, peak in blocks])
+        self.assertGreater(excess, 1)
+        self.assertLess(excess, 6)
+
+    def test_a_knock_stands_out_in_the_peak_but_not_the_block_mean(self):
+        audio = knock(noise(3, 0.001), round(1.6 * RATE), 0.1)
+        _, blocks, reports = run_meter(audio)
+        quiet = [b for b in blocks if b[0] < T0 + 1.5]
+        loud = [b for b in blocks if T0 + 1.5 <= b[0] < T0 + 1.75][0]
+        peak_excess = loud[3] - np.median([b[3] for b in quiet])
+        mean_excess = loud[2] - np.median([b[2] for b in quiet])
+        self.assertGreater(peak_excess, 25)
+        self.assertGreater(peak_excess, mean_excess + 10)
+        self.assertAlmostEqual(reports[1][4], loud[3])
 
     def test_a_gap_in_the_stream_restarts_the_frames(self):
         blocks = []
@@ -106,7 +131,7 @@ class TestLevelMeter(unittest.TestCase):
             meter.add(samples, RATE, 1, end_time)
         for samples, end_time in packets(tone(1, 1000, 0.1), start=T0 + 5):
             meter.add(samples, RATE, 1, end_time)
-        starts = [start for start, _, _ in blocks]
+        starts = [start for start, *_ in blocks]
         self.assertFalse([s for s in starts if T0 + 1 < s < T0 + 5])
         self.assertTrue([s for s in starts if s >= T0 + 5])
 
@@ -124,12 +149,16 @@ class TestLevelMeter(unittest.TestCase):
 class TestEventDetector(unittest.TestCase):
     BLOCK = 0.25
 
-    def feed(self, detector, levels, start=0.0):
+    def feed(self, detector, levels, start=0.0, peaks=None):
         t = start
-        for level in levels:
-            detector.add(t, self.BLOCK, level)
+        for i, level in enumerate(levels):
+            detector.add(t, self.BLOCK, level, None if peaks is None else peaks[i])
             t += self.BLOCK
         return t
+
+    def transient(self, peaks, start, detector=None):
+        """Steady -60 dB levels with -55 dB peaks, apart from the given peaks."""
+        return self.feed(detector or self.detector, [-60] * len(peaks), start, peaks)
 
     def quiet(self, seconds, level=-60.0):
         return [level] * round(seconds / self.BLOCK)
@@ -181,6 +210,42 @@ class TestEventDetector(unittest.TestCase):
         self.assertEqual(len(self.events), 1)
         self.assertEqual(self.events[0].duration, 10.0)
 
+    def test_a_knock_is_a_transient_event(self):
+        t = self.transient([-55] * 160, 0.0)
+        self.transient([-35, -55, -55], t)
+        self.assertEqual(len(self.events), 1)
+        event = self.events[0]
+        self.assertTrue(event.transient)
+        self.assertEqual(event.start_time, 40.0)
+        self.assertEqual(event.duration, 0.5)
+        self.assertEqual((event.peak_level, event.background_level), (-35, -55))
+        self.assertEqual(event.peak_excess, 20)
+
+    def test_a_held_sound_is_not_a_transient(self):
+        t = self.feed(self.detector, self.quiet(40))
+        self.feed(self.detector, [-45] * 4 + [-60], start=t)
+        self.assertFalse(self.events[0].transient)
+
+    def test_a_peak_below_the_transient_threshold_is_not_an_event(self):
+        t = self.transient([-55] * 160, 0.0)
+        self.transient([-42, -55], t)
+        self.assertEqual(self.events, [])
+
+    def test_transients_wait_for_the_hold_off(self):
+        t = self.transient([-55] * 160, 0.0)
+        t = self.transient([-35] + [-55] * 39, t)
+        t = self.transient([-35] + [-55] * 87, t)
+        self.assertEqual(len(self.events), 1)
+        self.transient([-35, -55], t)
+        self.assertEqual(len(self.events), 2)
+
+    def test_transients_can_be_turned_off(self):
+        detector = pam_levels.EventDetector(detector_cfg(detect_transients=False),
+                                            self.events.append)
+        t = self.transient([-55] * 160, 0.0, detector)
+        self.transient([-20, -55], t, detector)
+        self.assertEqual(self.events, [])
+
     def test_a_lasting_change_becomes_the_background(self):
         t = self.feed(self.detector, self.quiet(40))
         t = self.feed(self.detector, [-40] * round(100 / self.BLOCK), start=t)
@@ -214,6 +279,19 @@ class TestSoundMonitor(unittest.TestCase):
         self.assertAlmostEqual(event.peak_excess, 30, delta=2)
         self.assertEqual(position, {'lat': 41.66, 'lon': -71.27})
         self.assertEqual(monitor.take(), ([], []))
+
+    def test_a_single_knock_is_a_transient_event(self):
+        audio = knock(noise(45, 0.001, seed=3), 40 * RATE + 1234, 0.1)
+        monitor = pam_levels.SoundMonitor(detector_cfg())
+        for samples, end_time in packets(audio):
+            monitor.add(pam_audio.parse(payload(samples, end_time)))
+        levels, events = monitor.take()
+        self.assertEqual(len(events), 1)
+        event, _ = events[0]
+        self.assertTrue(event.transient)
+        self.assertAlmostEqual(event.start_time, T0 + 40, delta=0.3)
+        self.assertGreater(event.peak_excess, 25)
+        self.assertIsNotNone(levels[-1].peak_background)
 
 
 def payload(samples, end_time, channels=1):

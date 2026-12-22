@@ -81,6 +81,10 @@ message PamLevels
     // The band the event detector watches, and its recent median
     optional double detection_level = 5;
     optional double background_level = 6;
+
+    // The loudest few milliseconds in the detection band, and its recent median
+    optional double detection_peak = 7;
+    optional double peak_background = 8;
 }
 
 // A sound at least the detector's threshold louder than the recent background
@@ -95,4 +99,6 @@ message PamEvent
     optional double band_low = 6;  // Hz
     optional double band_high = 7;  // Hz
     optional GeographicCoordinate location = 8;
+    // Set off by a short sound's peak rather than a held level
+    optional bool transient = 9;
 }

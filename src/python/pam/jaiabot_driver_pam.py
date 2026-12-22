@@ -112,16 +112,19 @@ class JaiabotDriverPam(SingleThreadApplication):
         for level in levels:
             message = PamLevels(time=round(level.time * 1e6), duration=level.duration,
                                 band_center=level.band_center, band_level=level.band_level,
-                                detection_level=level.detection_level)
+                                detection_level=level.detection_level,
+                                detection_peak=level.detection_peak)
             if level.background_level is not None:
                 message.background_level = level.background_level
+            if level.peak_background is not None:
+                message.peak_background = level.peak_background
             self.interprocess().publish(groups.pam_levels, message)
         for event, position in events:
             message = PamEvent(start_time=round(event.start_time * 1e6), duration=event.duration,
                                peak_level=event.peak_level,
                                background_level=event.background_level,
                                peak_excess=event.peak_excess, band_low=event.band_low,
-                               band_high=event.band_high)
+                               band_high=event.band_high, transient=event.transient)
             if position is not None:
                 message.location.lat, message.location.lon = position['lat'], position['lon']
             self.interprocess().publish(groups.pam_event, message)
