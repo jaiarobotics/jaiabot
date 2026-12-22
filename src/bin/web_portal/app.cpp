@@ -211,6 +211,14 @@ jaiabot::apps::WebPortal::WebPortal()
             send_message_to_client(message);
         });
 
+    interprocess().subscribe<jaiabot::groups::pam_event_report>(
+        [this](const jaiabot::protobuf::PamEventReport& report)
+        {
+            jaiabot::protobuf::PortalToClientMessage message;
+            *message.mutable_pam_event() = report;
+            send_message_to_client(message);
+        });
+
     // Subscribe to MetaData
     interprocess().subscribe<jaiabot::groups::metadata>(
         [this](const jaiabot::protobuf::DeviceMetadata& metadata)

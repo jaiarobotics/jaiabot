@@ -6,6 +6,8 @@ export interface Notification {
     id: number;
     severity: NotificationSeverity;
     message: string;
+    // Stays until the operator closes it
+    sticky?: boolean;
 }
 
 export const NOTIFICATION_TIMEOUT_MS = 5000;
@@ -20,14 +22,14 @@ function publish() {
     listeners.forEach((listener) => listener());
 }
 
-function notify(severity: NotificationSeverity, message: string) {
+function notify(severity: NotificationSeverity, message: string, sticky = false) {
     const isDuplicate = notifications.some(
         (notification) => notification.severity === severity && notification.message === message,
     );
     if (isDuplicate) {
         return;
     }
-    notifications = [...notifications, { id: nextNotificationID++, severity, message }];
+    notifications = [...notifications, { id: nextNotificationID++, severity, message, sticky }];
     publish();
 }
 
@@ -59,6 +61,12 @@ const warning = function warning(message: string) {
     notify("warning", message);
 };
 
+const stickyWarning = function stickyWarning(message: string) {
+    console.warn(`WARNING ${message}`);
+    messageLog.push(`WARNING ${message}`);
+    notify("warning", message, true);
+};
+
 const error = function error(message: string) {
     console.error(`ERROR ${message}`);
     messageLog.push(`ERROR ${message}`);
@@ -75,4 +83,4 @@ const debug = function debug(message: string) {
     console.log(`DEBUG ${message}`);
 };
 
-export { info, warning, error, success, debug, messageLog };
+export { info, warning, stickyWarning, error, success, debug, messageLog };

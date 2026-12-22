@@ -10,6 +10,23 @@ import "jaiabot/messages/link.proto";
 
 package jaiabot.protobuf;
 
+message PamEventQuery
+{
+    optional uint32 after = 1 [(jaia.field).rest_api = {
+        doc: "Only the events the hub received after the one numbered this, the 'last' of an earlier response. If not set, every event the hub holds."
+    }];
+}
+
+message PamEventQueryResults
+{
+    repeated PamEventReport events = 1
+        [(jaia.field).rest_api.presence = GUARANTEED];
+    optional uint32 last = 2 [(jaia.field).rest_api = {
+        presence: GUARANTEED,
+        doc: "Number of the latest event the hub received. Numbering starts again from 0 when the hub restarts, so a 'last' below the 'after' asked for means the hub restarted."
+    }];
+}
+
 message TaskPacketQuery
 {
     optional uint64 start_time = 1
@@ -298,6 +315,14 @@ message APIRequest
                 response: '{"type": "FeatureCollection", "crs": {"type": "name", "properties": {"name": "EPSG:4326"}}, "features": [{"type": "Feature", "properties": {"type": "depth-contour", "value": 4.73, "fill": "#c9ebb1", "stroke-width": 0}, "geometry": {"type": "Polygon", "coordinates": [[[-71.276, 41.658], [-71.27602, 41.6581], [-71.275796, 41.658102], [-71.276, 41.658], [-71.276, 41.658]]]}}, {"type": "Feature", "properties": {"type": "depth-contour", "value": 4.73, "fill": "#c9ebb1", "stroke-width": 0}, "geometry": {"type": "Polygon", "coordinates": [[[-71.27602, 41.6581], [-71.27602, 41.6581], [-71.275796, 41.658102], [-71.275796, 41.658102], [-71.27602, 41.6581]]]}}]}'
             }
         }];
+        PamEventQuery pam_events = 27 [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Query the sounds PAM bots' detectors heard, as sent to the hub. Expect a response of type 'pam_events'."
+            example {
+                request: '{"target": {"all": true}, "pam_events": {"after": 3}}'
+                response: '{"pam_events": {"events": [{"bot_id": 1, "start_time": "1797957535000000", "duration": 0.5, "peak_excess": 31.2, "peak_level": -39.4, "transient": true, "location": {"lat": 41.659, "lon": -71.273}}], "last": 4}, "request": {"pam_events": {"after": 3}, "target": {"all": true}}, "target": {"bots": [1]}}'
+            }
+        }];
         bool engineering_status = 25 [(jaia.field).rest_api = {
             presence: GUARANTEED,
             doc: "Query the most recent engineering status of bots. Expect a response of type 'engineering_status'."
@@ -418,6 +443,10 @@ message APIResponse
         EngineeringStatuses engineering_status = 23 [(jaia.field).rest_api = {
             presence: GUARANTEED,
             doc: "Most recent engineering status of each bot. This is sent in response to a successful Request 'engineering_status' action."
+        }];
+        PamEventQueryResults pam_events = 25 [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "PAM events. This is sent in response to a successful Request 'pam_events' action."
         }];
     }
 

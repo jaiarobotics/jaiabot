@@ -682,6 +682,28 @@ void jaiabot::apps::HubManager::intervehicle_subscribe(int bot_id,
                 [this](const jaiabot::protobuf::TaskPacket& task_packet)
                 { handle_task_packet(task_packet); }, subscriber);
         }
+        {
+            goby::middleware::protobuf::TransporterConfig subscriber_cfg;
+            *subscriber_cfg.mutable_intervehicle()->mutable_buffer() =
+                jaiabot::comms::buffer_for_link(cfg().pam_event_buffer(), link);
+            subscriber_cfg.mutable_intervehicle()->add_publisher_id(modem_id);
+
+            goby::middleware::Subscriber<jaiabot::protobuf::PamEventReport> subscriber(
+                subscriber_cfg,
+                intervehicle::default_subscriber_group_func<jaiabot::protobuf::PamEventReport>,
+                {/*ack func*/}, {/*expire func*/});
+
+            intervehicle()
+                .subscribe<jaiabot::groups::pam_event_report, jaiabot::protobuf::PamEventReport>(
+                    [this](const jaiabot::protobuf::PamEventReport& report)
+                    {
+                        glog.is_verbose() && glog << "PAM event from bot " << report.bot_id()
+                                                  << ": " << report.ShortDebugString()
+                                                  << std::endl;
+                        interprocess().publish<jaiabot::groups::pam_event_report>(report);
+                    },
+                    subscriber);
+        }
 
         {
             auto set_link_data =

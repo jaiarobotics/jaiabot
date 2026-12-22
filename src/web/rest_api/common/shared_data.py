@@ -2,6 +2,7 @@
 ## Stores data shared between the Flask (main) thread and the streaming client thread
 ##
 
+from collections import deque
 from queue import Queue
 from typing import *
 from google.protobuf.json_format import MessageToDict
@@ -17,7 +18,7 @@ import os
 
 # Messages
 from jaiabot.messages.hub_pb2 import HubStatus
-from jaiabot.messages.jaia_dccl_pb2 import BotStatus, Command, ContactUpdate
+from jaiabot.messages.jaia_dccl_pb2 import BotStatus, Command, ContactUpdate, PamEventReport
 from jaiabot.messages.mission_pb2 import MissionPlan
 from jaiabot.messages.engineering_pb2 import Engineering
 from jaiabot.messages.metadata_pb2 import DeviceMetadata
@@ -30,6 +31,10 @@ log = logging.getLogger()
 
 # Sent by a hub itself rather than by an operator, so they don't take control
 HUB_GENERATED_COMMAND_TYPES = {Command.DATA_OFFLOAD_COMPLETE, Command.DATA_OFFLOAD_FAILED}
+
+
+# The most PAM events the hub holds for clients that join late
+MAX_PAM_EVENTS = 500
 
 
 def remote_hub_client_id(hub_id):
@@ -64,6 +69,10 @@ class Data:
 
     # Task Packets
     task_packet_database = TaskPacketDatabase()
+
+    # (number, event) for the latest PAM events, numbered from 1 in the order received
+    pam_events: Deque[Tuple[int, PamEventReport]] = deque(maxlen=MAX_PAM_EVENTS)
+    pam_event_count = 0
 
     # Path to the .taskpacket files
     task_packet_files_path = "/var/log/jaiabot/bot_offload"
@@ -114,6 +123,9 @@ class Data:
             packet = msg.task_packet
             self.task_packet_database.add_task_packet(MessageToDict(packet, preserving_proto_field_name=True))
 
+        if msg.HasField('pam_event'):
+            self.add_pam_event(msg.pam_event)
+
         if msg.HasField('remote_command'):
             remote_command = msg.remote_command
             # A command from one of our own portals' hubs came from one of our own clients
@@ -125,6 +137,17 @@ class Data:
             hub_id = msg.device_metadata.hub_id if msg.device_metadata.HasField('hub_id') else endpoint
             self.hub_metadata[hub_id] = msg.device_metadata
             self.portal_endpoints[hub_id] = endpoint
+
+    def add_pam_event(self, event: PamEventReport):
+        # Several portals may pass on the same event
+        if any(held.bot_id == event.bot_id and held.start_time == event.start_time
+               for _, held in self.pam_events):
+            return
+        self.pam_event_count += 1
+        copy = PamEventReport()
+        copy.CopyFrom(event)
+        self.pam_events.append((self.pam_event_count, copy))
+        log.info(f'PAM event {self.pam_event_count} from bot {event.bot_id}')
 
     def endpoints_for_hubs(self, hub_ids) -> Set[int]:
         """The streaming endpoints that reach these hubs, so a command goes once through each portal."""

@@ -10,6 +10,7 @@ layersZIndexes.set(LayerTitles.GRID_LAYER, 6);
 layersZIndexes.set(LayerTitles.GHOST_MISSION_LAYER, 5);
 layersZIndexes.set(LayerTitles.EXCLUSION_ZONE_LAYER, 4);
 layersZIndexes.set(LayerTitles.RALLY_LAYER, 4);
+layersZIndexes.set(LayerTitles.PAM_EVENT_LAYER, 4);
 layersZIndexes.set(LayerTitles.DIVE_LAYER, 3);
 layersZIndexes.set(LayerTitles.DRIFT_LAYER, 3);
 layersZIndexes.set(LayerTitles.EXCLUDED_TASK_PACKETS_LAYER, 3);

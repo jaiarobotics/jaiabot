@@ -17,6 +17,7 @@ import { excludedTaskPacketsLayer } from "./vector/excluded-task-packets-layer";
 import { measureLayer } from "./vector/measure-layer";
 import { hubCommsLayer } from "./vector/hub-comms-layer";
 import { exclusionZoneLayer } from "./vector/exclusion-zone-layer";
+import { pamEventLayer } from "./vector/pam-event-layer";
 
 import { LayerTitles } from "../../types/openlayers-types";
 
@@ -46,6 +47,7 @@ class Layers {
         this.layers.set(LayerTitles.EXCLUSION_ZONE_LAYER, exclusionZoneLayer.getVectorLayer());
         this.layers.set(LayerTitles.MEASURE_LAYER, measureLayer.getVectorLayer());
         this.layers.set(LayerTitles.HUB_COMMS_LAYER, hubCommsLayer.getVectorLayer());
+        this.layers.set(LayerTitles.PAM_EVENT_LAYER, pamEventLayer.getVectorLayer());
 
         console.log("Layers: ");
         console.log(this.layers);

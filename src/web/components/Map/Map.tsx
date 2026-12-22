@@ -15,6 +15,7 @@ import { view } from "../../openlayers/views/view";
 import { gridLayer } from "../../openlayers/layers/vector/grid-layer";
 import { exclusionZoneLayer } from "../../openlayers/layers/vector/exclusion-zone-layer";
 import { styleControlButtons } from "../../openlayers/controls/controls";
+import { closePamEventPopup, showPamEventPopup } from "../../openlayers/overlays/pam-event-popup";
 import { generateSurveyEndpoint } from "../../openlayers/features/survey/survey-endpoints";
 
 import { NodeTypes, TaskParameterKeys } from "../../types/jaia-system-types";
@@ -55,6 +56,7 @@ export default function Map() {
      * @returns {void}
      */
     const handleMapClick = (event: MapBrowserEvent<PointerEvent>) => {
+        closePamEventPopup();
         const mapMode = jaiaGlobal.getMapMode();
         switch (mapMode) {
             case MapModes.RALLY:
@@ -147,6 +149,9 @@ export default function Map() {
                     return true;
                 case MapFeatureTypes.DRIFT:
                     handleTaskPacketClick(feature, MapFeatureTypes.DRIFT);
+                    return true;
+                case MapFeatureTypes.PAM_EVENT:
+                    showPamEventPopup(feature);
                     return true;
                 case MapFeatureTypes.DEPTH_CONTOUR:
                     handleDepthContourClick(event);

@@ -54,6 +54,31 @@ namespace middleware = goby::middleware;
 #include "utils.h"
 
 // Main thread
+void jaiabot::apps::MissionManager::send_pam_event(const jaiabot::protobuf::PamEvent& event)
+{
+    if (machine_->rf_disable() || cfg().bot_type() == jaiabot::protobuf::STORM)
+        return;
+
+    // DCCL won't encode a required field outside its bounds
+    auto clamp = [](double value, double low, double high)
+    { return std::max(low, std::min(high, value)); };
+
+    jaiabot::protobuf::PamEventReport report;
+    report.set_bot_id(cfg().bot_id());
+    report.set_start_time(event.start_time());
+    report.set_duration(clamp(event.duration(), 0, 600));
+    report.set_peak_excess(clamp(event.peak_excess(), 0, 120));
+    report.set_peak_level(clamp(event.peak_level(), -200, 10));
+    report.set_transient(event.transient());
+    if (event.has_location())
+        *report.mutable_location() = event.location();
+
+    glog.is_verbose() && glog << "Sending PAM event to the hub: " << report.ShortDebugString()
+                              << std::endl;
+    intervehicle().publish<jaiabot::groups::pam_event_report>(
+        report, jaiabot::intervehicle::default_publisher<jaiabot::protobuf::PamEventReport>);
+}
+
 void jaiabot::apps::MissionManager::initialize()
 {
     const auto& check = cfg().motor_temperature_check();
@@ -229,6 +254,9 @@ jaiabot::apps::MissionManager::MissionManager()
                 machine_->process_event(ev);
             }
         });
+
+    interprocess().subscribe<jaiabot::groups::pam_event>(
+        [this](const jaiabot::protobuf::PamEvent& event) { send_pam_event(event); });
 
     // subscribe for health data
     interprocess().subscribe<goby::middleware::groups::health_report>(

@@ -120,4 +120,6 @@ message HubManager
         51;  // when subscribing to managed bots, use these links, otherwise
              // wait for bots to subscribe first
     optional bool broadcast_bot_status = 52 [default = false];
+
+    optional jaiabot.protobuf.LinkAwareBufferConfig pam_event_buffer = 53;
 }

@@ -18,6 +18,7 @@ export enum LayerTitles {
     EXCLUDED_TASK_PACKETS_LAYER = "excluded-task-packets-layer",
     RALLY_LAYER = "rally-layer",
     MEASURE_LAYER = "measure-layer",
+    PAM_EVENT_LAYER = "pam-event-layer",
 }
 
 export enum MapFeatureTypes {
@@ -32,6 +33,7 @@ export enum MapFeatureTypes {
     // Type name comes from server side
     DEPTH_CONTOUR = "depth-contour",
     ZONE_VERTEX = "ZONE_VERTEX",
+    PAM_EVENT = "PAM_EVENT",
 }
 
 export enum MapModes {

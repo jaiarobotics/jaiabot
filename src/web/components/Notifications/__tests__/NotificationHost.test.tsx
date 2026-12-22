@@ -6,6 +6,7 @@ import {
     dismissNotification,
     getNotifications,
     info,
+    stickyWarning,
     warning,
 } from "../../../utils/notifications";
 
@@ -98,6 +99,23 @@ describe("NotificationHost", () => {
 
         expect(screen.queryByText("first")).not.toBeInTheDocument();
         expect(screen.getByText("second")).toBeInTheDocument();
+    });
+
+    test("keeps a sticky notification until the operator closes it", () => {
+        render(<NotificationHost />);
+        act(() => {
+            stickyWarning("bot 1 heard a sound");
+        });
+
+        act(() => {
+            jest.advanceTimersByTime(NOTIFICATION_TIMEOUT_MS * 10);
+        });
+        expect(screen.getByText("bot 1 heard a sound")).toBeInTheDocument();
+
+        act(() => {
+            screen.getByRole("button", { name: /close/i }).click();
+        });
+        expect(screen.queryByText("bot 1 heard a sound")).not.toBeInTheDocument();
     });
 
     test("stops listening to the store once unmounted", () => {

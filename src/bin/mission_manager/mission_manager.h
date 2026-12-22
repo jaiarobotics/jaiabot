@@ -36,6 +36,7 @@
 #include "jaiabot/groups.h"
 #include "jaiabot/messages/comms.pb.h"
 #include "jaiabot/messages/jaia_dccl.pb.h"
+#include "jaiabot/messages/pam.pb.h"
 
 #include "machine_common.h"
 #include <bits/stdc++.h>
@@ -73,6 +74,7 @@ class MissionManager : public goby::zeromq::MultiThreadApplication<config::Missi
 
     bool health_considered_ok(const goby::middleware::protobuf::VehicleHealth& vehicle_health);
     void handle_self_test_results(bool result); // TODO: replace with Protobuf message
+    void send_pam_event(const jaiabot::protobuf::PamEvent& event);
     void intervehicle_subscribe(const jaiabot::protobuf::IntervehicleSubscribeRequest& req);
 
     void check_forward_progress();

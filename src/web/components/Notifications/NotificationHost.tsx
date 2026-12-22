@@ -11,6 +11,9 @@ import {
 
 function NotificationAlert({ notification }: { notification: Notification }) {
     useEffect(() => {
+        if (notification.sticky) {
+            return;
+        }
         const timer = setTimeout(
             () => dismissNotification(notification.id),
             NOTIFICATION_TIMEOUT_MS,
@@ -19,7 +22,11 @@ function NotificationAlert({ notification }: { notification: Notification }) {
     }, [notification.id]);
 
     return (
-        <Alert severity={notification.severity} variant="filled">
+        <Alert
+            severity={notification.severity}
+            variant="filled"
+            onClose={notification.sticky ? () => dismissNotification(notification.id) : undefined}
+        >
             {notification.message}
         </Alert>
     );

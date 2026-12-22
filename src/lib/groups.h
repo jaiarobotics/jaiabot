@@ -131,6 +131,9 @@ constexpr goby::middleware::Group hub2hub_status{"jaiabot::hub2hub_status",
 constexpr goby::middleware::Group hub2hub_task_packet{"jaiabot::hub2hub_task_packet",
                                                       jaiabot::INTERVEHICLE_API_VERSION};
 
+constexpr goby::middleware::Group pam_event_report{"jaiabot::pam_event_report",
+                                                   jaiabot::INTERVEHICLE_API_VERSION};
+
 // DCCL (interprocess)
 constexpr goby::middleware::Group hub_command_full{"jaiabot::hub_command_full"};
 constexpr goby::middleware::Group hub_command_result{

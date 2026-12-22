@@ -12,4 +12,5 @@ export enum OpenLayersColors {
     BLOCKED = "#cc0505",
     // Matches @warning-color, the degraded bot health color
     NEEDS_REVIEW = "#d5d506",
+    PAM_EVENT = "#8e24aa",
 }

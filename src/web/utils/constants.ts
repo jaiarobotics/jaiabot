@@ -10,6 +10,7 @@ export const IRIDIUM_NO_COMMS_STATUS_AGE = 180; // seconds (3 minutes)
 export const HUB_CONNECTION_STATUS_AGE = 10; // seconds
 export const DATA_MODEL_POLL_TIME = 500; // milliseconds
 export const TASK_PACKET_POLL_TIME = 1000; // milliseconds
+export const PAM_EVENT_POLL_TIME = 1000; // milliseconds
 export const METADATA_POLL_TIME = 10_000; // milliseconds
 export const INTERNET_POLL_TIME = 15_000; // millisecondss
 export const GITHUB_POLL_TIME = 120_000; // milliseconds

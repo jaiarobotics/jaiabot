@@ -1,11 +1,19 @@
-import { pollStatus, pollTaskPackets, refreshTaskPacketsForWindow } from "../polling";
+import {
+    pollPamEvents,
+    pollStatus,
+    pollTaskPackets,
+    refreshTaskPacketsForWindow,
+} from "../polling";
 import { bots } from "../../data/bots/bots";
 import { hubs } from "../../data/hubs/hubs";
 import SoundEffects from "../../style/audio/sound-effects";
 import { taskPackets } from "../../data/task_packets/task-packets";
 import { taskPacketFilter } from "../../data/task_packets/task-packet-filter";
 import { contourLayer } from "../../openlayers/layers/vector/contour-layer";
-import { TaskPacket } from "@proto/jaiabot/messages/jaia_dccl";
+import { pamEventLayer } from "../../openlayers/layers/vector/pam-event-layer";
+import { pamEvents } from "../../data/pam_events/pam-events";
+import { dismissNotification, getNotifications } from "../../utils/notifications";
+import { PamEventReport, TaskPacket } from "@proto/jaiabot/messages/jaia_dccl";
 import { Engineering } from "@proto/jaiabot/messages/engineering";
 import { APIRequest, APIResponse, TaskPacketQuery } from "@proto/jaiabot/messages/rest_api";
 
@@ -34,6 +42,9 @@ jest.mock("../../openlayers/layers/vector/contour-layer", () => ({
 }));
 jest.mock("../../openlayers/layers/vector/excluded-task-packets-layer", () => ({
     excludedTaskPacketsLayer: { updateFeatures: jest.fn() },
+}));
+jest.mock("../../openlayers/layers/vector/pam-event-layer", () => ({
+    pamEventLayer: { updateFeatures: jest.fn() },
 }));
 jest.mock("../../style/audio/sound-effects", () => ({
     __esModule: true,
@@ -499,5 +510,53 @@ describe("pollStatus", () => {
         pollStatus();
 
         expect(global.fetch).toHaveBeenCalled();
+    });
+});
+
+describe("pollPamEvents", () => {
+    function makeEvent(botId: number, startSeconds: number): PamEventReport {
+        return {
+            bot_id: botId,
+            start_time: String(startSeconds * 1_000_000),
+            duration: 1,
+            peak_excess: 30,
+            peak_level: -20,
+        } as unknown as PamEventReport;
+    }
+
+    test("alerts once to each event heard after JCC starts watching", async () => {
+        jest.spyOn(console, "warn").mockImplementation(() => {});
+        let hubEvents: PamEventReport[] = [makeEvent(1, 10)];
+        global.fetch = jest.fn((_url: string, init: RequestInit) => {
+            const after = (JSON.parse(init.body as string) as APIRequest).pam_events?.after ?? 0;
+            const body: APIResponse = {
+                pam_events: { events: hubEvents.slice(after), last: hubEvents.length },
+            };
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+        }) as unknown as typeof fetch;
+        const sentQueries = () =>
+            (global.fetch as jest.Mock).mock.calls.map(
+                ([, init]) => (JSON.parse(init.body) as APIRequest).pam_events,
+            );
+        const alerts = () =>
+            getNotifications().filter((notification) => notification.message.includes("heard"));
+
+        await pollPamEvents();
+        expect(sentQueries()).toEqual([{}]);
+        expect(pamEvents.getEvents()).toHaveLength(1);
+        expect(alerts()).toEqual([]);
+
+        hubEvents = [...hubEvents, makeEvent(2, 70)];
+        await pollPamEvents();
+        await pollPamEvents();
+
+        expect(sentQueries().slice(1)).toEqual([{ after: 1 }, { after: 2 }]);
+        expect(pamEvents.getEvents()).toHaveLength(2);
+        expect(alerts()).toHaveLength(1);
+        expect(alerts()[0]).toMatchObject({ severity: "warning", sticky: true });
+        expect(alerts()[0].message).toMatch(/^Bot 2 heard a sound 30 dB/);
+        expect(pamEventLayer.updateFeatures).toHaveBeenCalledTimes(2);
+
+        alerts().forEach((notification) => dismissNotification(notification.id));
     });
 });

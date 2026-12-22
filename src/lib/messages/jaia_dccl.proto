@@ -903,3 +903,49 @@ message CommandCommsResult
     required Link link = 2;
     required Command orig_command = 3;
 }
+
+// A sound a bot's PAM detector heard, sent to the hub to alert the operator
+message PamEventReport
+{
+    option (dccl.msg) = {
+        id: 0x5008
+        max_bytes: 32
+        codec_version: 5
+        unit_system: "si"
+    };
+
+    required uint32 bot_id = 1 [
+        (dccl.field) = { min: 0 max: 255 },
+        (jaia.field).rest_api.presence = GUARANTEED
+    ];
+    required uint64 start_time = 2 [
+        (dccl.field) = {
+            codec: "dccl.time"
+            units { prefix: "micro" derived_dimensions: "time" }
+            precision: -5  // deci-second precision
+        },
+        (jaia.field).rest_api.presence = GUARANTEED
+    ];
+    required double duration = 3 [
+        (dccl.field) = {
+            min: 0
+            max: 600
+            precision: 2
+            units { derived_dimensions: "time" }
+        },
+        (jaia.field).rest_api.presence = GUARANTEED
+    ];
+    // How far the sound rose above the recent background, in dB
+    required double peak_excess = 4 [
+        (dccl.field) = { min: 0 max: 120 precision: 1 },
+        (jaia.field).rest_api.presence = GUARANTEED
+    ];
+    // dB relative to the recorder's full scale
+    required double peak_level = 5 [
+        (dccl.field) = { min: -200 max: 10 precision: 1 },
+        (jaia.field).rest_api.presence = GUARANTEED
+    ];
+    // Set off by a short sound's peak rather than a held level
+    optional bool transient = 6;
+    optional GeographicCoordinate location = 7;
+}

@@ -41,6 +41,18 @@ engineering_status_buffer {
     }
 }
 
+pam_event_buffer {
+    # buffer configuration for PamEventReport messages: sounds a PAM bot heard
+    buffer_base {
+        ack_required: true
+        blackout_time: 0
+        max_queue: 20
+        newest_first: true
+        ttl: 600
+        value_base: 8
+    }
+}
+
 task_packet_buffer {
     # buffer configuration for TaskPacket messages
     buffer_base {

@@ -3,6 +3,9 @@ import { hubs } from "../data/hubs/hubs";
 import { jaiaGlobal } from "../data/jaia_global/jaia-global";
 import { taskPackets } from "../data/task_packets/task-packets";
 import { taskPacketFilter } from "../data/task_packets/task-packet-filter";
+import { pamEventAlert, pamEvents } from "../data/pam_events/pam-events";
+import { pamEventLayer } from "../openlayers/layers/vector/pam-event-layer";
+import { stickyWarning } from "../utils/notifications";
 import {
     APIResponse_Statuses,
     LinkStatusAge,
@@ -38,6 +41,7 @@ const GITHUB_URL = "https://api.github.com/repos/jaiarobotics/jaiabot/releases/l
 let statusRequestInFlight = false;
 let taskPacketRequestInFlight = false;
 let metadataRequestInFlight = false;
+let pamEventRequestInFlight = false;
 
 // Date window last fetched; lets the poll force a refetch when the filter window changes
 let lastFetchedWindowKey = "";
@@ -121,6 +125,36 @@ export async function pollStatus() {
         updateWarning(CONGESTION_WARNING, false);
     }
     statusRequestInFlight = false;
+}
+
+/**
+ * Fetches the PAM events the hub received since the last poll, alerts the operator to each, and
+ * marks them on the map
+ *
+ * @returns {Promise<void>}
+ */
+export async function pollPamEvents() {
+    if (pamEventRequestInFlight) {
+        return;
+    }
+    pamEventRequestInFlight = true;
+    try {
+        const after = pamEvents.getLast();
+        const response = await jaia_rest_api.request(
+            { target: { all: true }, pam_events: after === undefined ? {} : { after } },
+            REQUEST_TIMEOUT,
+        );
+        const results = response.pam_events;
+        if (results && results.last !== after) {
+            for (const event of pamEvents.update(results.events ?? [], results.last ?? 0)) {
+                stickyWarning(pamEventAlert(event));
+            }
+            pamEventLayer.updateFeatures();
+        }
+    } catch (error) {
+        console.error(error);
+    }
+    pamEventRequestInFlight = false;
 }
 
 /**

@@ -284,6 +284,15 @@ export default function LayerSwitcherMenu() {
                         </div>
                         <div className="layer-container">
                             <Checkbox
+                                onClick={() => handleLayerClick(LayerTitles.PAM_EVENT_LAYER)}
+                                checked={layerCheckedStates.get(LayerTitles.PAM_EVENT_LAYER)}
+                                sx={getCheckboxStyle()}
+                                data-testid={`${LayerTitles.PAM_EVENT_LAYER}-checkbox`}
+                            />
+                            <p>PAM Events</p>
+                        </div>
+                        <div className="layer-container">
+                            <Checkbox
                                 onClick={() => handleLayerClick(LayerTitles.CONTOUR_LAYER)}
                                 checked={layerCheckedStates.get(LayerTitles.CONTOUR_LAYER)}
                                 sx={getCheckboxStyle()}

@@ -166,6 +166,24 @@ def metadata(jaia_request: APIRequest) -> APIResponse:
     return jaia_response
 
 
+def pam_events(jaia_request: APIRequest) -> APIResponse:
+    jaia_response = APIResponse()
+    jaia_response.pam_events.SetInParent()
+    query = jaia_request.pam_events
+    after = query.after if query.HasField('after') else 0
+
+    with common.shared_data.data_lock:
+        data = common.shared_data.data
+        last = data.pam_event_count
+        events = [event for number, event in data.pam_events
+                  if number > after and (jaia_request.target.all or event.bot_id in jaia_request.target.bots)]
+
+    jaia_response.pam_events.events.extend(events)
+    jaia_response.pam_events.last = last
+    jaia_response.target.bots.extend(sorted({event.bot_id for event in events}))
+    return jaia_response
+
+
 def task_packets(jaia_request: APIRequest):
     if jaia_request.target.all:
         bot_ids = None
