@@ -7,6 +7,7 @@ import "jaiabot/messages/option_extensions.proto";
 import "jaiabot/messages/mission.proto";
 import "jaiabot/messages/engineering.proto";
 import "jaiabot/messages/link.proto";
+import "jaiabot/messages/geographic_coordinate.proto";
 
 package jaiabot.protobuf;
 
@@ -140,6 +141,114 @@ message RecordQueryResponse {
     optional string content = 2 [(jaia.field).rest_api.presence = GUARANTEED];
 }
 
+message LaneSurvey
+{
+    required GeographicCoordinate centerline_start = 1
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Start of the centerline."
+        }];
+    required GeographicCoordinate centerline_end = 2
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "End of the centerline. Must differ from centerline_start."
+        }];
+    required uint32 num_lanes = 3
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Number of lanes."
+        }];
+    required double lane_spacing = 4
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Distance between adjacent lanes in meters. Must be greater than 0 when there is more than one lane."
+        }];
+    required double point_spacing = 5
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Distance between survey points along a lane in meters, at least 1. A lane shorter than this gets one point."
+        }];
+}
+
+message SurveyPlanRequest
+{
+    required GeographicCoordinate mission_start = 1
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "First waypoint of every mission."
+        }];
+    required GeographicCoordinate mission_end = 2
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Last waypoint of every mission, where the bots are recovered."
+        }];
+
+    oneof pattern
+    {
+        LaneSurvey lanes = 10 [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Parallel lanes around a centerline, as drawn in the JCC survey planner."
+        }];
+    }
+
+    required MissionTask survey_task = 3
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Task at each survey point. Every parameter its type uses must be set, as for start_task and end_task."
+        }];
+    optional MissionTask start_task = 4
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Task at the mission start. If not set, there is none."
+        }];
+    optional MissionTask end_task = 5
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Task at the last point of every lane. If not set, survey_task is used."
+        }];
+    optional BottomDepthSafetyParams safety_return = 6
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Safety return applied to every mission. If not set, the missions have none."
+        }];
+    required Speeds speeds = 7
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Speeds for every mission. Both transit and stationkeep_outer must be set."
+        }];
+    optional uint32 repeats = 8
+        [default = 1, (jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Number of times each bot runs its mission, from 1 to 100."
+        }];
+    optional string mission_name = 9
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Name given to every mission plan. Task packets from the missions carry it."
+        }];
+}
+
+message BotMissionPlan
+{
+    required int32 bot_id = 1 [(jaia.field).rest_api.presence = GUARANTEED];
+    required MissionPlan mission_plan = 2
+        [(jaia.field).rest_api.presence = GUARANTEED];
+}
+
+message SurveyPlanResult
+{
+    repeated BotMissionPlan mission_plans = 1
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "One mission plan per bot that gets lanes, in ascending bot_id order. Send each with the 'command' action as a MISSION_PLAN command, targeting its bot_id."
+        }];
+    repeated int32 idle_bot_ids = 2
+        [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Target bots left without a mission because there are fewer lanes than bots."
+        }];
+}
+
 
 enum APIErrorCode
 {
@@ -172,6 +281,8 @@ enum APIErrorCode
     API_ERROR__NOT_IN_CONTROL = 30 [(jaia.ev).rest_api.presence = GUARANTEED];
     API_ERROR__RECORD_NOT_FOUND = 31 [(jaia.ev).rest_api.presence = GUARANTEED];
     API_ERROR__INVALID_RECORD_NAME = 32 [(jaia.ev).rest_api.presence = GUARANTEED];
+    API_ERROR__INVALID_PARAMETER = 33 [(jaia.ev).rest_api.presence = GUARANTEED];
+    API_ERROR__PLAN_EXCEEDS_LIMIT = 34 [(jaia.ev).rest_api.presence = GUARANTEED];
 
     // A fault in the REST API itself
     API_ERROR__INTERNAL_ERROR = 40 [(jaia.ev).rest_api.presence = GUARANTEED];
@@ -306,6 +417,14 @@ message APIRequest
                 response: '{"target": {"bots": [1]}, "request": {"target": {"bots": [1]}, "engineering_status": true}, "engineering_status": {"bots": [{"bot_id": 1, "time": "1722895470000000", "pid_control": {"speed": {"Kp": 1.0, "Ki": 0.0, "Kd": 0.0}, "heading": {"Kp": 0.7, "Ki": 0.0, "Kd": 0.3}}, "bot_status_rate": "BotStatusRate_1_Hz", "gps_requirements": {"transit_hdop_req": 1.3, "transit_pdop_req": 2.2, "after_dive_hdop_req": 1.3, "after_dive_pdop_req": 2.2, "transit_gps_fix_checks": 5}, "rf_disable_options": {"rf_disable": false, "rf_disable_timeout_mins": 10}}]}}'
             }
         }];
+        SurveyPlanRequest survey_plan = 26 [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Plan a survey for the target bots, as the JCC survey planner does, without sending anything. With 'all', plans for the bots whose status arrived in the last 30 s. Exclusion zones are not considered: keeping clear of them is up to the client. Expect a response of type 'survey_plan_result'."
+            example {
+                request: '{"target": {"all": true}, "survey_plan": {"mission_start": {"lat": 41.6612, "lon": -71.2735}, "mission_end": {"lat": 41.661, "lon": -71.2738}, "lanes": {"centerline_start": {"lat": 41.6615, "lon": -71.273}, "centerline_end": {"lat": 41.6619, "lon": -71.273}, "num_lanes": 2, "lane_spacing": 20, "point_spacing": 25}, "survey_task": {"type": "SURFACE_DRIFT", "surface_drift": {"drift_time": 10}}, "speeds": {"transit": 2, "stationkeep_outer": 1}, "mission_name": "example survey"}}'
+                response: '{"request": {"survey_plan": {"lanes": {"centerline_end": {"lat": 41.6619, "lon": -71.273}, "centerline_start": {"lat": 41.6615, "lon": -71.273}, "lane_spacing": 20.0, "num_lanes": 2, "point_spacing": 25.0}, "mission_end": {"lat": 41.661, "lon": -71.2738}, "mission_name": "example survey", "mission_start": {"lat": 41.6612, "lon": -71.2735}, "speeds": {"stationkeep_outer": 1, "transit": 2}, "survey_task": {"surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, "target": {"all": true}}, "survey_plan_result": {"mission_plans": [{"bot_id": 1, "mission_plan": {"goal": [{"location": {"lat": 41.6612, "lon": -71.2735}, "task": {"start_pam": false, "type": "NONE"}}, {"location": {"lat": 41.66149999999999, "lon": -71.27312037724545}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661724830090904, "lon": -71.27312037766572}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661, "lon": -71.2738}, "task": {"start_pam": false, "type": "NONE"}}], "mission_name": "example survey", "movement": "TRANSIT", "recovery": {"recover_at_final_goal": true}, "repeats": 1, "segments": [{"lane_start_goal_indices": [1], "speed": 2, "start_goal_index": 0}], "speeds": {"stationkeep_outer": 1, "transit": 2}, "start": "START_IMMEDIATELY"}}, {"bot_id": 2, "mission_plan": {"goal": [{"location": {"lat": 41.6612, "lon": -71.2735}, "task": {"start_pam": false, "type": "NONE"}}, {"location": {"lat": 41.66149999999999, "lon": -71.27287962275454}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661724830090904, "lon": -71.27287962233429}, "task": {"start_pam": false, "surface_drift": {"drift_time": 10}, "type": "SURFACE_DRIFT"}}, {"location": {"lat": 41.661, "lon": -71.2738}, "task": {"start_pam": false, "type": "NONE"}}], "mission_name": "example survey", "movement": "TRANSIT", "recovery": {"recover_at_final_goal": true}, "repeats": 1, "segments": [{"lane_start_goal_indices": [1], "speed": 2, "start_goal_index": 0}], "speeds": {"stationkeep_outer": 1, "transit": 2}, "start": "START_IMMEDIATELY"}}]}, "target": {"bots": [1, 2]}}'
+            }
+        }];
     }
 }
 
@@ -346,12 +465,6 @@ message APIResponse
             [(jaia.field).rest_api.presence = GUARANTEED];
         repeated HubStatus hubs = 2
             [(jaia.field).rest_api.presence = GUARANTEED];
-
-        message BotMissionPlan
-        {
-            required int32 bot_id = 1;
-            required MissionPlan mission_plan = 2;
-        }
 
         repeated BotMissionPlan active_mission_plans = 4 [(jaia.field).rest_api = {
             doc: "Last mission plan sent to each bot, from any hub. It stays until a newer one is sent."
@@ -418,6 +531,10 @@ message APIResponse
         EngineeringStatuses engineering_status = 23 [(jaia.field).rest_api = {
             presence: GUARANTEED,
             doc: "Most recent engineering status of each bot. This is sent in response to a successful Request 'engineering_status' action."
+        }];
+        SurveyPlanResult survey_plan_result = 24 [(jaia.field).rest_api = {
+            presence: GUARANTEED,
+            doc: "Planned survey missions. This is sent in response to a successful Request 'survey_plan' action."
         }];
     }
 
