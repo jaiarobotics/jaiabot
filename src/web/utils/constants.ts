@@ -37,6 +37,7 @@ export const MAX_HISTORY = 15;
 export const MISSION_ENDPOINTS = 2;
 export const DEPTH_MAP_3D_NAME = "depth-map-3d";
 export const MAX_WAYPOINTS = 80;
+export const MIN_POINT_SPACING = 1; // meters
 export const MAX_LANES_PER_BOT = 7; // lane_start_goal_indices max_repeat in mission.proto
 export const MAX_SEGMENTS = 5; // segments max_repeat in mission.proto
 export const MAX_MISSION_SET_NAME_BYTES = 64; // mission_name max_length (UTF-8 bytes) in jaia_dccl.proto

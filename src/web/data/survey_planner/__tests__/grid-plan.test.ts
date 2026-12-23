@@ -179,3 +179,17 @@ describe("applySafetyReturnParameters", () => {
         });
     });
 });
+
+describe("setPointSpacing", () => {
+    test.each([
+        [25, 25],
+        [1, 1],
+        [0.5, 1],
+        [0.001, 1],
+        [0, 1],
+    ])("a spacing of %p m gives %p m", (requested, expected) => {
+        gridPlan.setPointSpacing(requested);
+
+        expect(gridPlan.getPointSpacing()).toBe(expected);
+    });
+});
