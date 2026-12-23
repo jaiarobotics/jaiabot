@@ -48,6 +48,7 @@ import {
     pamAudioPlayheadShape,
 } from "./PamAudioMap";
 import PamAudioPlotPopup, { OpenPamAudio, PAM_AUDIO_POPUP_WIDTH } from "./PamAudioPlotPopup";
+import { getPamAudioPlayhead, onPamAudioPlayhead, setPamAudioPlayhead } from "./PamAudioPlayhead";
 
 import "./Plots.css";
 
@@ -151,13 +152,13 @@ export function Plots(props: PlotsProps) {
     const [showMean, setShowMean] = React.useState(false);
     const [showStd, setShowStd] = React.useState(false);
     const [showPamAudio, setShowPamAudio] = React.useState(true);
-    const pamAudioPlayhead = React.useRef<number | null>(null);
-    const pamAudioShapes = () => [
-        ...(showPamAudio ? props.pamAudioBands.map(pamAudioBandShape) : []),
-        ...(pamAudioPlayhead.current === null
-            ? []
-            : [pamAudioPlayheadShape(pamAudioPlayhead.current)]),
-    ];
+    const pamAudioShapes = () => {
+        const playhead = getPamAudioPlayhead();
+        return [
+            ...(showPamAudio ? props.pamAudioBands.map(pamAudioBandShape) : []),
+            ...(playhead === null ? [] : [pamAudioPlayheadShape(playhead)]),
+        ];
+    };
     const [openPamAudio, setOpenPamAudio] = React.useState<OpenPamAudio | null>(null);
 
     // Read by the Plotly click handler, which is set up only when the plots are created
@@ -217,18 +218,22 @@ export function Plots(props: PlotsProps) {
         };
     }, []);
 
-    // Updated without re-rendering, as it moves several times a second while audio plays
-    function showPamAudioPlayhead(t: number | null) {
-        pamAudioPlayhead.current = t;
+    // Redrawn without re-rendering, as it moves several times a second while audio plays
+    function redrawPamAudioShapes() {
         const plot_div_element = document.getElementById("plot") as PlotlyHTMLElement;
         if (props.plots.length > 0 && plot_div_element?.layout) {
             Plotly.relayout(plot_div_element, { shapes: pamAudioShapes() });
         }
     }
 
+    // Kept current, as the subscription below outlives renders
+    const redraw = React.useRef(redrawPamAudioShapes);
+    redraw.current = redrawPamAudioShapes;
+    useEffect(() => onPamAudioPlayhead(() => redraw.current()), []);
+
     useEffect(() => {
-        if (openPamAudio === null && pamAudioPlayhead.current !== null) {
-            showPamAudioPlayhead(null);
+        if (openPamAudio === null && getPamAudioPlayhead() !== null) {
+            setPamAudioPlayhead(null);
         }
     }, [openPamAudio]);
 
@@ -397,10 +402,7 @@ export function Plots(props: PlotsProps) {
 
     useEffect(createPlots, [props.chosenLogs, props.plots]);
 
-    useEffect(
-        () => showPamAudioPlayhead(pamAudioPlayhead.current),
-        [props.pamAudioBands, showPamAudio],
-    );
+    useEffect(() => redrawPamAudioShapes(), [props.pamAudioBands, showPamAudio]);
 
     // When the user toggles showMean or showStd, update trace visibility without
     // re-rendering the whole plot.
@@ -926,7 +928,7 @@ export function Plots(props: PlotsProps) {
                         key={openPamAudio.recording.path}
                         {...openPamAudio}
                         onClose={() => setOpenPamAudio(null)}
-                        onPlayhead={showPamAudioPlayhead}
+                        onPlayhead={setPamAudioPlayhead}
                     />
                 )}
                 <div id="plot" key="plot" className="plot">

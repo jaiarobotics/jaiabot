@@ -1,4 +1,5 @@
 import Map from "ol/Map";
+import Overlay from "ol/Overlay";
 import Feature from "ol/Feature";
 import { LineString, Point } from "ol/geom";
 import { fromLonLat } from "ol/proj";
@@ -6,6 +7,7 @@ import { Icon, Stroke, Style } from "ol/style";
 
 import * as Popup from "../shared/Popup";
 import { PamAudioRecording, pamAudioDownloadURL } from "./PamAudioSelector";
+import { PLAYHEAD_UPDATE_MS, setPamAudioPlayhead } from "./PamAudioPlayhead";
 
 const pamAudioIcon = require("../shared/pamAudio.svg") as string;
 
@@ -180,12 +182,68 @@ export function pamAudioPopup(recording: PamAudioRecording): HTMLDivElement {
     actions.classList.add("pam-audio-popup-actions");
     actions.appendChild(download);
 
+    followPlayback(audio, recordingTimeRange(recording)?.[0]);
+
     for (const element of [audio, download]) {
         // A click elsewhere in the popup closes it
         element.addEventListener("click", (event) => event.stopPropagation());
     }
     popup.append(audio, actions);
     return popup;
+}
+
+// Players whose popup has closed; their pause event mustn't bring the playhead back
+const closedPlayers = new WeakSet<HTMLAudioElement>();
+
+/**
+ * Report where the audio is to the playhead while it plays, pauses or is moved
+ *
+ * @param {HTMLAudioElement} audio The player
+ * @param {number | undefined} start When the recording starts, in microseconds
+ */
+function followPlayback(audio: HTMLAudioElement, start: number | undefined) {
+    if (start === undefined) {
+        return;
+    }
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const show = () => {
+        if (!closedPlayers.has(audio)) {
+            setPamAudioPlayhead(start + audio.currentTime * 1e6);
+        }
+    };
+    const stop = () => {
+        clearInterval(timer);
+        timer = undefined;
+        show();
+    };
+    audio.addEventListener("playing", () => {
+        closedPlayers.delete(audio);
+        stop();
+        timer = setInterval(show, PLAYHEAD_UPDATE_MS);
+    });
+    audio.addEventListener("pause", stop);
+    audio.addEventListener("ended", stop);
+    audio.addEventListener("seeked", show);
+}
+
+/**
+ * Stop a PAM audio popup's player and clear the playhead whenever the popup leaves the map
+ *
+ * @param {Map} map The map
+ */
+export function stopPamAudioOnClose(map: Map) {
+    map.getOverlays().on("remove", (event) => {
+        const element = (event.element as Overlay).getElement();
+        if (!element?.classList.contains("pam-audio-popup")) {
+            return;
+        }
+        const audio = element.querySelector("audio");
+        if (audio) {
+            closedPlayers.add(audio);
+            audio.pause();
+        }
+        setPamAudioPlayhead(null);
+    });
 }
 
 /**

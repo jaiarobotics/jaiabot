@@ -48,7 +48,8 @@ import "../styles/JaiaMap.css";
 import { CustomAlert } from "../shared/CustomAlert";
 
 import { getBotPathColor } from "../shared/BotPathColors";
-import { closePamAudioPopups, createPamAudioFeatures } from "./PamAudioMap";
+import { closePamAudioPopups, createPamAudioFeatures, stopPamAudioOnClose } from "./PamAudioMap";
+import { onPamAudioPlayhead } from "./PamAudioPlayhead";
 import { PamAudioRecording } from "./PamAudioSelector";
 
 // Get date description from microsecond timestamp
@@ -175,6 +176,9 @@ export default class JaiaMap {
 
     constructor(openlayersMapDivId: string) {
         this.setupOpenlayersMap(openlayersMapDivId);
+        stopPamAudioOnClose(this.map);
+        // The bots are shown where they were at the moment being played
+        onPamAudioPlayhead((t) => this.updateBotMarkers(t ?? this.timestamp));
 
         document.addEventListener("keydown", (event) => {
             if (event.key === "Escape") {

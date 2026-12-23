@@ -13,7 +13,13 @@ import {
     pamAudioPopup,
     recordingTimeRange,
     recordingTrack,
+    stopPamAudioOnClose,
 } from "../client/src/ui/PamAudioMap";
+import {
+    getPamAudioPlayhead,
+    onPamAudioPlayhead,
+    setPamAudioPlayhead,
+} from "../client/src/ui/PamAudioPlayhead";
 import { pamAudioDownloadURL } from "../client/src/ui/PamAudioSelector";
 
 const START = Date.parse("2026-12-15T18:48:26.000Z") * 1000;
@@ -167,6 +173,85 @@ describe("PAM audio on the JDV map", () => {
             x0: new Date(START / 1e3),
             x1: new Date(START / 1e3),
             yref: "paper",
+        });
+    });
+
+    describe("playhead from the map popup", () => {
+        afterEach(() => {
+            jest.useRealTimers();
+            setPamAudioPlayhead(null);
+        });
+
+        test("follows the player while it plays and stays where it pauses", () => {
+            jest.useFakeTimers();
+            const audio = pamAudioPopup(RECORDING).querySelector("audio")!;
+
+            audio.dispatchEvent(new Event("playing"));
+            expect(getPamAudioPlayhead()).toBe(START);
+
+            audio.currentTime = 3;
+            jest.advanceTimersByTime(100);
+            expect(getPamAudioPlayhead()).toBe(START + 3e6);
+
+            audio.currentTime = 4;
+            audio.dispatchEvent(new Event("pause"));
+            audio.currentTime = 9;
+            jest.advanceTimersByTime(1000);
+            expect(getPamAudioPlayhead()).toBe(START + 4e6);
+
+            audio.dispatchEvent(new Event("seeked"));
+            expect(getPamAudioPlayhead()).toBe(START + 9e6);
+        });
+
+        test("closing the popup stops the player and clears the playhead", () => {
+            const map = makeMap();
+            stopPamAudioOnClose(map);
+            const popup = pamAudioPopup(RECORDING);
+            const audio = popup.querySelector("audio")!;
+            audio.pause = jest.fn(() => {
+                audio.dispatchEvent(new Event("pause"));
+            });
+            const heard = jest.fn();
+            const stopListening = onPamAudioPlayhead(heard);
+            map.addOverlay(new Overlay({ element: popup }));
+
+            audio.currentTime = 5;
+            audio.dispatchEvent(new Event("playing"));
+            closePamAudioPopups(map);
+            stopListening();
+
+            expect(audio.pause).toHaveBeenCalled();
+            expect(getPamAudioPlayhead()).toBeNull();
+            expect(heard).toHaveBeenLastCalledWith(null);
+        });
+
+        test("another popup leaving the map leaves the playhead alone", () => {
+            const map = makeMap();
+            stopPamAudioOnClose(map);
+            const other = new Overlay({ element: document.createElement("div") });
+            map.addOverlay(other);
+            setPamAudioPlayhead(START);
+
+            map.removeOverlay(other);
+
+            expect(getPamAudioPlayhead()).toBe(START);
+        });
+
+        test("plays again once a closed popup is reopened", () => {
+            const map = makeMap();
+            stopPamAudioOnClose(map);
+            const popup = pamAudioPopup(RECORDING);
+            const audio = popup.querySelector("audio")!;
+            audio.pause = jest.fn();
+            const overlay = new Overlay({ element: popup });
+            map.addOverlay(overlay);
+            map.removeOverlay(overlay);
+
+            map.addOverlay(overlay);
+            audio.currentTime = 2;
+            audio.dispatchEvent(new Event("playing"));
+
+            expect(getPamAudioPlayhead()).toBe(START + 2e6);
         });
     });
 });

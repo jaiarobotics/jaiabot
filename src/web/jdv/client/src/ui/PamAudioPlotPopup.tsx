@@ -2,10 +2,9 @@ import React, { useEffect } from "react";
 
 import { formatLength, recordingTimeRange } from "./PamAudioMap";
 import { PamAudioRecording, pamAudioDownloadURL } from "./PamAudioSelector";
+import { PLAYHEAD_UPDATE_MS } from "./PamAudioPlayhead";
 
 export const PAM_AUDIO_POPUP_WIDTH = 300;
-
-const PLAYHEAD_UPDATE_MS = 100;
 
 export interface OpenPamAudio {
     recording: PamAudioRecording;
