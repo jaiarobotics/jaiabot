@@ -1,9 +1,8 @@
 from typing import *
 from dataclasses import *
-import turf as measurement
 from copy import deepcopy
 from pprint import pprint
-from geojson import Point, Feature, LineString, FeatureCollection
+from geojson import Point, Feature, FeatureCollection
 
 import numpy as np
 import scipy.spatial
@@ -12,19 +11,12 @@ import random
 import geojson
 import logging
 
+from pyjaia import geodesy
+
 logger = logging.getLogger('drift_interpolation')
 logger.setLevel(logging.INFO)
 
-def _turf_units(units: str) -> str:
-    if units == 'm':
-        return 'meters'
-    if units == 'km':
-        return 'kilometers'
-    if units == 'mi':
-        return 'miles'
-    if units == 'nmi':
-        return 'nauticalmiles'
-    return units
+_METERS_PER_UNIT = {'m': 1, 'km': 1000, 'mi': 1609.344, 'nmi': 1852}
 
 
 def plotDrifts(driftsList: List[List["Drift"]]):
@@ -94,23 +86,9 @@ class LatLon:
     def list(self):
         return [self.lon, self.lat]
     
-    def feature(self):
-        return Feature(geometry=Point([self.lon, self.lat]))
-
     def distanceTo(self, other: "LatLon") -> float:
-        return measurement.distance(self.feature(), other.feature(), options={'units': 'meters'})
-    
-    def midpoint(self, other: "LatLon"):
-        midpointFeature = measurement.midpoint(self.feature(), other.feature())
-        return LatLon.fromList(midpointFeature.get('geometry').get('coordinates'))
-    
-    def rhumb_destination(self, distance: float, bearing: float):
-        x = measurement.rhumb_destination(
-            self.feature(),
-            options={'dist': distance, 'bearing': bearing, 'units': 'meters'}
-        )
-        return LatLon.fromList(x.get('geometry').get('coordinates'))
-    
+        return geodesy.distance(self.list(), other.list())
+
 
 @dataclass
 class Drift:
@@ -123,16 +101,14 @@ class Drift:
 
         Args:
             destinationDrift (Drift): The destination drift to interpolate toward.
-            distance (float): Distance along the rhumb line to the destination drift.
-            units (str, optional): Units of the distance. Defaults to 'km'.
+            distance (float): Distance along the great circle to the destination drift.
+            units (str, optional): Units of the distance: 'm', 'km', 'mi' or 'nmi'. Defaults to 'km'.
 
         Returns:
             Drift: A drift object that's interpolated between self and the destinationDrift drift object.
         """
 
-        lineString = LineString([self.location.list(), destinationDrift.location.list()])
-        lineLength = measurement.length(lineString, options={'units': _turf_units(units)})
-        otherWeight = distance / lineLength
+        otherWeight = distance * _METERS_PER_UNIT[units] / self.location.distanceTo(destinationDrift.location)
         return self.interpolateToFraction(destinationDrift, otherWeight)
 
     def interpolateToFraction(self, destinationDrift: "Drift", otherWeight: float):
@@ -145,12 +121,10 @@ class Drift:
         Returns:
             Drift: A drift object that's interpolated between self and the destinationDrift drift object.
         """
-        lineString = LineString([self.location.list(), destinationDrift.location.list()])
-        lineLength = measurement.length(lineString)
+        line = [self.location.list(), destinationDrift.location.list()]
         ourWeight = 1 - otherWeight
 
-        newFeature = measurement.along(lineString, dist=lineLength * otherWeight)
-        newLocation = LatLon.fromList(newFeature.get('geometry').get('coordinates'))
+        newLocation = LatLon.fromList(geodesy.along(line, geodesy.line_length(line) * otherWeight))
 
         return Drift(
             location=newLocation, 
@@ -229,8 +203,7 @@ def getInterpolatedDrifts(drifts: List[Drift], resolutionDistance: float=50):
 
     if len(drifts) == 2:
         # If we only have two points, then just interpolate along a line
-        lineString = LineString([drifts[0].location.list(), drifts[1].location.list()])
-        lineLength = measurement.length(lineString, options={'units': 'meters'})
+        lineLength = drifts[0].location.distanceTo(drifts[1].location)
 
         nPoints = interpolationPointCount(lineLength)
         actualDelta = lineLength / nPoints
@@ -345,23 +318,12 @@ def driftsToGeoJSON(drifts: List[Drift]):
     """
     features = []
     for drift in drifts:
-        # as points
         properties = {
             'type': 'drift',
             'speed': drift.speed,
             'heading': drift.heading
         }
         features.append(Feature(geometry=Point(drift.location.list()), properties=properties))
-
-        # as lines
-        # properties = {
-        #     'type': 'drift',
-        #     'speed': drift.speed,
-        #     'heading': drift.heading
-        # }
-        # start = drift.location
-        # end = start.rhumb_destination(drift.speed * 100, drift.heading)
-        # features.append(Feature(geometry=LineString([start.list(), end.list()]), properties=properties))
 
     return geojson.dumps(FeatureCollection(features=features))
 
