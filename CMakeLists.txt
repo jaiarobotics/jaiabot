@@ -35,7 +35,7 @@ include_directories("${DCCL_INCLUDE_DIR}")
 find_package(MOOS 10 REQUIRED)
 
 # find Goby3
-find_package(GOBY 3.7 REQUIRED zeromq moos)
+find_package(GOBY 3.8 REQUIRED zeromq moos)
 
 include_directories("${GOBY_INCLUDE_DIR}")
 
@@ -51,6 +51,10 @@ get_filename_component(project_BIN_DIR ${project_BUILD_DIR}/bin ABSOLUTE)
 get_filename_component(project_INC_DIR ${project_BUILD_DIR}/include ABSOLUTE)
 get_filename_component(project_SHARE_DIR ${project_BUILD_DIR}/share ABSOLUTE)
 file(MAKE_DIRECTORY ${project_SHARE_DIR})
+if(NOT GOBY_SOVERSION MATCHES "^[0-9]+\\.[0-9]+$")
+  message(FATAL_ERROR "Goby must export its major.minor ABI as GOBY_SOVERSION")
+endif()
+file(CONFIGURE OUTPUT "${project_SHARE_DIR}/jaiabot/config/goby-soversion" CONTENT "${GOBY_SOVERSION}\n")
 get_filename_component(project_INTERMEDIATE_DIR ${project_BUILD_DIR}/intermediate ABSOLUTE)
 file(MAKE_DIRECTORY ${project_INTERMEDIATE_DIR})
 

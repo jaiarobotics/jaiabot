@@ -38,7 +38,7 @@ Please visit our website to learn more: [Jaia Robotics](https://www.jaia.tech)
 | **Python**    | **3.14**          |
 | **C++**       | **C++23**                   |
 | **MOOS-IvP**  | **24.8.1**                    |
-| **Goby**      | **3.5.1**                     |
+| **Goby**      | **3.8.1**                     |
 | **Wt**        | **4.13.2**                    |
 | **Node.js**   | **26.8**                   |
 | **Languages**   | **C++, Python, TypeScript, Shell**                   |

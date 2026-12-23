@@ -3,6 +3,7 @@
 import argparse
 from enum import Enum
 import os
+from pathlib import Path
 import sys
 from string import Template
 import shutil
@@ -379,10 +380,16 @@ is_cloudhub=False
 jaia_bot_id=0
 jaia_hub_id=0
 jaia_fleet_id=dc_int('fleet_id')
+goby_soversion = ''
 
 if dc('type') == 'bot':
     jaia_type = Type.BOT
     jaia_bot_id = dc_int('bot_id')
+    goby_abi_file = Path(args.jaiabot_share_dir) / 'jaiabot/config/goby-soversion'
+    try:
+        goby_soversion = goby_abi_file.read_text().strip()
+    except OSError as error:
+        sys.exit(f'ERROR: Could not read the Goby ABI from {goby_abi_file}: {error.strerror}')
 elif dc('type') == 'hub':
     cloudhub_id=jaia_bounds('--cloudhub_id')
     jaia_hub_id = dc_int('hub_id')
@@ -652,7 +659,7 @@ jaiabot_apps = [
      'template': 'goby-app.service.in',
      'runs_on': [Type.BOT],
      'error_on_fail': 'ERROR__FAILED__GOBY_MOOS_GATEWAY',
-     'extra_service': 'Environment=GOBY_MOOS_GATEWAY_PLUGINS=libgoby_ivp_frontseat_moos_gateway_plugin.so.3.8:libjaiabot_moos_gateway_plugin.so.1',
+     'extra_service': f'Environment=GOBY_MOOS_GATEWAY_PLUGINS=libgoby_ivp_frontseat_moos_gateway_plugin.so.{goby_soversion}:libjaiabot_moos_gateway_plugin.so.1',
      'extra_unit': 'BindsTo=jaiabot_moosdb.service\nAfter=jaiabot_moosdb.service',
      'wanted_by': 'jaiabot_health.service'},
     {'exe': 'jaiabot_mission_manager',

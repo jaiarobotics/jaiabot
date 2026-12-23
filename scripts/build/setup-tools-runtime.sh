@@ -11,7 +11,7 @@ ${script_dir}/install-runtime-deps.sh jaiabot-python jaiabot-web jaiabot-embedde
 
 # useful on a development machine but not dependencies of any jaiabot package
 echo "Installing development tools"
-sudo apt-get install -y dccl5-apps i2c-tools libgoby3-moos libgoby3-moos-dev libxcb-xinerama0 \
+sudo apt-get install -y dccl5-apps i2c-tools libgoby3-moos-dev libxcb-xinerama0 \
      moos-ivp-gui opencpn parallel python3-dateutil python3-pyqt5 screen socat
 echo "Creating /etc/jaiabot directory"
 sudo install -d -m 0755 -o $USER /etc/jaiabot

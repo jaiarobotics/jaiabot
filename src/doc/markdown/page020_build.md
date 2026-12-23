@@ -29,10 +29,8 @@ gpg --keyserver keyserver.ubuntu.com --recv-keys ${GOBYSOFT_SIGNING_KEY} && gpg 
 # update apt
 sudo apt update
 # install the required dependencies
-sudo apt-get -y install libgoby3:amd64 \
-            libgoby3-dev:amd64 \
+sudo apt-get -y install libgoby3-dev:amd64 \
             libgoby3-moos-dev:amd64 \
-            libgoby3-moos:amd64 \
             libgoby3-gui-dev:amd64 \
             goby3-interfaces:amd64 \
             libnanopb-dev:amd64 \
